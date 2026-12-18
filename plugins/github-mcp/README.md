@@ -362,9 +362,10 @@ documentation asks, because pi loads the extension against its own copy and does
   tools. Pi declares codemode tools to the model only if `tool_search` loads them, and
   `hooks/prompts/host-pi.md` tells the model not to load them that way. A `tool_search` call aimed at
   another server's deferred tools can still load gh-tooling tools, because `tool_search` searches
-  every tool with `codemode` or `deferred` exposure; pi has no exposure that keeps a tool callable
-  from `codemode` but out of `tool_search`. The model calls the tools from scripts of pi's `codemode`
-  tool, as `tools.mcp__gh_tooling__<tool>(...)` and `tools.mcp__gh_tooling_write__<tool>(...)`. With
+  every tool with `codemode` or `deferred` exposure; pi has no exposure that keeps a tool undeclared,
+  callable from `codemode`, and out of `tool_search`. The model calls the tools from scripts of pi's
+  `codemode` tool, as `tools.mcp__gh_tooling__<tool>(...)` and
+  `tools.mcp__gh_tooling_write__<tool>(...)`. With
   `"autoEnableCodemode": false` beside `mcpServers` in pi's MCP configuration, pi does not activate
   `codemode` automatically. Unless `codemode` or `tool_search` is active through another
   setting or server, the model cannot reach the tools and pi warns once.
@@ -381,7 +382,9 @@ documentation asks, because pi loads the extension against its own copy and does
   `.pi/mcp.json`) overrides the extension's registration — this is how to change the exposure pi
   gives the server. The entry needs its own `command`, since it does not inherit the extension's,
   and must set `env: {"GITHUB_MCP_HOST": "pi"}`; without it the server uses the Claude Code config
-  order while the hooks use pi's.
+  order while the hooks use pi's. An override that sets another exposure (`deferred` or `direct`) is
+  unsupported, because `hooks/prompts/host-pi.md` and the block message direct the model to
+  `codemode` calls.
 - The servers need bash 4.1+ and jq 1.7+ on the `PATH` pi runs with.
 - pi support covers macOS and Linux.
 

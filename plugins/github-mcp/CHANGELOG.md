@@ -31,8 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the tools loaded through `tool_search`. The model calls the tools from scripts of pi's `codemode`
   tool instead of loading them with `tool_search`, which added their declarations mid-session and
   invalidated the prompt cache on providers that cannot add tools in place (#27). The pi block
-  message names each tool as the call form `tools.mcp__gh_tooling__<tool>(...)` or
-  `tools.mcp__gh_tooling_write__<tool>(...)` in a `codemode` script. A failed call reaches the script
+  message names the tool to use as the call form `tools.mcp__gh_tooling__<tool>(...)` or
+  `tools.mcp__gh_tooling_write__<tool>(...)` in a `codemode` script, and its hint writes tool names
+  that contain an underscore the same way. A failed call reaches the script
   as a returned value with `"isError":true`, or as a rejected call. With `"autoEnableCodemode": false`
   the tools are unreachable unless `codemode` or `tool_search` is active through another setting or
   server.

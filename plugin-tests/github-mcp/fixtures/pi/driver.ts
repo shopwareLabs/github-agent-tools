@@ -50,6 +50,15 @@ return JSON.stringify({ results, caught });
   { id: "codemode-script" },
 );
 
+// With block_api_tool_write, the api gate blocks this endpoint in favour of issue_comment.
+const apiIssueCommentPost = fauxToolCall(
+  "codemode",
+  {
+    code: `try { return { resolved: await tools.mcp__gh_tooling_write__api({ endpoint: "repos/${REPO}/issues/8/comments", method: "POST" }) }; } catch (error) { return { threw: error.message }; }`,
+  },
+  { id: "api-issue-comment-post" },
+);
+
 // Pi validates the arguments before the server runs, so a call without the required number rejects.
 const issueViewWithoutNumber = fauxToolCall(
   "codemode",
@@ -95,7 +104,9 @@ const prViewNotFound = codemodeCall(
   "pr-view-404",
 );
 
-const codemodeNoop = fauxToolCall("codemode", { code: "return 1;" }, { id: "codemode-noop" });
+function codemodeNoop(id: string): ToolCall {
+  return fauxToolCall("codemode", { code: "return 1;" }, { id });
+}
 
 /**
  * One assistant turn per model request; the last turn ends the run with plain text.
@@ -104,6 +115,7 @@ const SCENARIOS: Record<string, (ToolCall | ToolCall[] | string)[]> = {
   codemode: [
     prView,
     parallelPrViewsAndApiRead,
+    apiIssueCommentPost,
     issueViewWithoutNumber,
     ghPrViewInBash,
     prCommentEscaped,
@@ -113,7 +125,7 @@ const SCENARIOS: Record<string, (ToolCall | ToolCall[] | string)[]> = {
   ],
   "environment-leak": [ghPrViewInBash, "done"],
   "mcp-override": [prViewOfDisabledServer, ghPrViewInBash, "done"],
-  "tool-change": [codemodeNoop, "done"],
+  "tool-change": [codemodeNoop("codemode-noop-1"), codemodeNoop("codemode-noop-2"), "done"],
 };
 
 const scenarioTurns = SCENARIOS[SCENARIO];
@@ -122,8 +134,8 @@ if (scenarioTurns === undefined) {
 }
 const turns = scenarioTurns;
 
-// The tool-change scenario removes this tool after the first request, as a positive control for the
-// suite's check that no later system message adds or removes a tool.
+// The tool-change scenario removes this tool after the first request and adds it back after the
+// second, as a positive control for the suite's check that no later system message adds or removes a tool.
 const TOOL_REMOVED_MID_RUN = "read";
 
 export default function driver(pi: ExtensionAPI): void {
@@ -131,6 +143,9 @@ export default function driver(pi: ExtensionAPI): void {
     appendFileSync(TRACE, `${JSON.stringify(context.messages)}\n`);
     if (SCENARIO === "tool-change" && index === 0) {
       pi.setActiveTools(pi.getActiveTools().filter((name) => name !== TOOL_REMOVED_MID_RUN));
+    }
+    if (SCENARIO === "tool-change" && index === 1) {
+      pi.setActiveTools([...pi.getActiveTools(), TOOL_REMOVED_MID_RUN]);
     }
     return fauxAssistantMessage(typeof turn === "string" ? fauxText(turn) : turn);
   });

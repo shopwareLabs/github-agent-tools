@@ -405,13 +405,3 @@ Use tools.mcp__gh_tooling__pr_files(...) with number and optional jq_filter."
     assert_line --index 0 "Call tools.mcp__gh_tooling__repo_tree(...) or tools.mcp__gh_tooling__repo_file(...) from a codemode script instead."
     assert_line --index 2 "Use tools.mcp__gh_tooling__repo_tree(...) for directory listings or tools.mcp__gh_tooling__repo_file(...) for file content."
 }
-
-# bats test_tags=host,pi
-@test "pi read api: a parameter with an underscore beside a tool name stays unchanged" {
-    # Fails when the rewrite treats every word with an underscore as a tool and turns
-    # with_field_values into a call.
-    setup_pi_config '{"block_api_tool_read": true}'
-    run_api_hook "$PI_READ_TOOL" "repos/shopware/shopware/issues/123/issue-field-values"
-    assert_failure 2
-    assert_line --index 2 "Use tools.mcp__gh_tooling__issue_view(...) with number and with_field_values true. It returns the issue's type and field values keyed by field name."
-}

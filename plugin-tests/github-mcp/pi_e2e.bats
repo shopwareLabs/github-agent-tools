@@ -77,7 +77,7 @@ run_pi_scenario() {
     git -C "${run_dir}/project" remote add origin "https://github.com/${REPO_SLUG}.git"
     local config='{"block_api_tool_read": true}'
     if [[ "${scenario}" == "codemode" ]]; then
-        config='{"block_api_tool_read": true, "enable_write_server": true}'
+        config='{"block_api_tool_read": true, "block_api_tool_write": true, "enable_write_server": true}'
     fi
     printf '%s\n' "${config}" >"${run_dir}/project/.pi/.mcp-gh-tooling.json"
     ln -s "${FIXTURES_DIR}/gh-stub.sh" "${run_dir}/bin/gh"
@@ -235,7 +235,13 @@ assert_api_read_rejects_with_gate_message() {
 
     run jq -r '.caught' < <(codemode_output "$1" codemode-script)
     assert_output "${gate_message}"
-    refute_gh_invoked "$1" '^api( |$)'
+    refute_gh_invoked "$1" "^api ${FILES_ENDPOINT}( |$)"
+}
+
+assert_write_api_throws_block_message() {
+    assert_codemode_call_threw "$1" api-issue-comment-post \
+        "Call tools.mcp__gh_tooling_write__issue_comment(...) from a codemode script instead."
+    refute_gh_invoked "$1" "^api repos/${REPO_SLUG}/issues/8/comments( |$)"
 }
 
 assert_rejected_issue_view_throws() {
@@ -365,6 +371,12 @@ assert_pi_exits_cleanly() {
     assert_api_read_rejects_with_gate_message git-codemode
 }
 
+@test "git layout: a blocked write api call from a codemode script throws the block message before gh runs" {
+    # Fails when the extension's tool_call handler does not send the write server's api tool to the
+    # api gate, so the script reaches gh through it.
+    assert_write_api_throws_block_message git-codemode
+}
+
 @test "git layout: an issue_view call missing number throws pi's validation message in the codemode script" {
     # Fails when a call missing the required number resolves instead of throwing, when it throws
     # because the tool is missing from the script, or when it reaches gh.
@@ -418,7 +430,7 @@ assert_pi_exits_cleanly() {
     # Fails when the tool set changes mid-session, as when a handler calls pi.setActiveTools() after
     # the first request. Pi then appends a system message with toolsAdded or toolsRemoved, which
     # invalidates the prompt cache on providers that cannot change tools in place.
-    assert_no_later_system_message_changes_tools git-codemode 8
+    assert_no_later_system_message_changes_tools git-codemode 9
 }
 
 @test "git layout: pi exits 0" {
@@ -436,6 +448,10 @@ assert_pi_exits_cleanly() {
 
 @test "npm layout: api_read from a codemode script rejects with the gate's message before gh runs" {
     assert_api_read_rejects_with_gate_message npm-codemode
+}
+
+@test "npm layout: a blocked write api call from a codemode script throws the block message before gh runs" {
+    assert_write_api_throws_block_message npm-codemode
 }
 
 @test "npm layout: an issue_view call missing number throws pi's validation message in the codemode script" {
@@ -474,7 +490,7 @@ assert_pi_exits_cleanly() {
 
 @test "npm layout: no system message after a request's leading one adds or removes a tool" {
     # Fails when the npm package's extension changes the tool set mid-session.
-    assert_no_later_system_message_changes_tools npm-codemode 8
+    assert_no_later_system_message_changes_tools npm-codemode 9
 }
 
 @test "npm layout: pi exits 0" {
@@ -500,11 +516,12 @@ assert_pi_exits_cleanly() {
     refute_gh_invoked git-mcp-override '^pr view'
 }
 
-@test "tool change: a tool removed after the first request shows as a later system message removing it" {
+@test "tool change: a tool removed and added back mid-run shows as later system messages removing and adding it" {
     # Positive control for the no-tool-change tests above. Fails when later_system_tool_changes misses
-    # a mid-session tool change, which would let those tests pass on any run.
+    # a mid-session removal or addition, which would let those tests pass on any run. The third
+    # request carries the second's removal again, so the removal shows twice.
     run later_system_tool_changes git-tool-change
-    assert_output '[{"toolsAdded":[],"toolsRemoved":["read"]}]'
+    assert_output '[{"toolsAdded":[],"toolsRemoved":["read"]},{"toolsAdded":[],"toolsRemoved":["read"]},{"toolsAdded":["read"],"toolsRemoved":[]}]'
 }
 
 @test "mcp.json override: bash gh pr view is still blocked" {

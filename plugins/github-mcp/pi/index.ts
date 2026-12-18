@@ -26,7 +26,7 @@ function readAdditionalContext(stdout: string): string {
 }
 
 export default function githubMcp(pi: ExtensionAPI): void {
-  // A codemode script calls these tools without declaring them, so a call never changes the tool set mid-session.
+  // A codemode script's call declares no tool, so calling these tools from codemode leaves the tool set unchanged.
   pi.registerMcpServer("gh-tooling", {
     command: path.join(PLUGIN_ROOT, "mcp-server-gh", "server-read.sh"),
     description: "Remote GitHub data through the gh CLI, not local git.",
