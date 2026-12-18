@@ -24,6 +24,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `block_api_commands`) that edit a comment now redirect to `comment_edit`, and the block messages
   for `gh pr comment` and `gh issue comment` name `comment_edit` for editing an existing comment.
 
+### Changed
+
+- The oldest supported pi release is now 1.5.1, previously 1.0.0.
+- On pi the extension registers both servers with codemode exposure, previously deferred exposure with
+  the tools loaded through `tool_search`. The model calls the tools from scripts of pi's `codemode`
+  tool instead of loading them with `tool_search`, which added their declarations mid-session and
+  invalidated the prompt cache on providers that cannot add tools in place (#27). The pi block
+  message names each tool as the call form `tools.mcp__gh_tooling__<tool>(...)` or
+  `tools.mcp__gh_tooling_write__<tool>(...)` in a `codemode` script. A failed call reaches the script
+  as a returned value with `"isError":true`, or as a rejected call. With `"autoEnableCodemode": false`
+  the tools are unreachable unless `codemode` or `tool_search` is active through another setting or
+  server.
+- The block message carries only instructions. It no longer mocks the model or ends with a list of
+  reasons to use MCP tools.
+
 ## [5.0.1] - 2026-10-03
 
 ### Fixed

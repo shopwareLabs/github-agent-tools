@@ -140,16 +140,28 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
 }
 
 @test "Claude hook suggestions use the plugin-qualified tool namespace" {
+    # Fails when the tool keeps its server-ID form, which Claude Code does not expose, or when the
+    # message loses the command or the description.
     run_hook "check-gh-tools.sh" "gh pr view 14642"
     assert_failure 2
-    assert_output --partial "mcp__plugin_github-mcp_gh-tooling__pr_view"
+    assert_output "Use the mcp__plugin_github-mcp_gh-tooling__pr_view MCP tool instead.
+
+Bad command detected: gh pr view 14642
+
+Use pr_view with number, repo (or repository/owner+repo), and optional fields or comments parameters."
 }
 
 @test "Codex cwd loads .codex enforcement config and uses sanitized tool name" {
+    # Fails when the Codex message keeps the server-ID or plugin-qualified form, takes the pi
+    # codemode call form, or loses the command or the description.
     setup_codex_config "gh-tooling" '{"enforce_mcp_tools": true}'
     run_hook "check-gh-tools.sh" "gh pr view 14642"
     assert_failure 2
-    assert_output --partial "mcp__gh_tooling__pr_view"
+    assert_output "Use the mcp__gh_tooling__pr_view MCP tool instead.
+
+Bad command detected: gh pr view 14642
+
+Use pr_view with number, repo (or repository/owner+repo), and optional fields or comments parameters."
 }
 
 # Set the hook environment. Empty arguments leave the variable unset.
@@ -161,13 +173,62 @@ set_hook_env() {
 }
 
 # bats test_tags=host,pi
-@test "pi suggestions use the sanitized tool namespace" {
+@test "on pi the block message names the read tool as a codemode script calls it" {
+    # Fails when the pi message keeps the Claude Code or Codex form, or the tool name in the
+    # description is left bare, so the model has no call it can copy into a codemode script.
     set_hook_env "pi" "${BATS_TEST_TMPDIR}/pi-project" ""
 
     run_hook "check-gh-tools.sh" "gh pr view 14642"
 
     assert_failure 2
-    assert_output --partial "mcp__gh_tooling__pr_view"
+    assert_output "Call tools.mcp__gh_tooling__pr_view(...) from a codemode script instead.
+
+Bad command detected: gh pr view 14642
+
+Use tools.mcp__gh_tooling__pr_view(...) with number, repo (or repository/owner+repo), and optional fields or comments parameters."
+}
+
+# bats test_tags=host,pi
+@test "on pi a compound tool argument names each tool as a codemode call and keeps parameter names" {
+    # Fails when only the first side of "run_view or run_logs" is rewritten, or when a parameter
+    # with an underscore (failed_only, max_lines) is mistaken for a tool name.
+    set_hook_env "pi" "${BATS_TEST_TMPDIR}/pi-project" ""
+
+    run_hook "check-gh-tools.sh" "gh run view 21534190745"
+
+    assert_failure 2
+    assert_line --index 0 "Call tools.mcp__gh_tooling__run_view(...) or tools.mcp__gh_tooling__run_logs(...) from a codemode script instead."
+    assert_line --index 2 "Use tools.mcp__gh_tooling__run_view(...) for status summary or tools.mcp__gh_tooling__run_logs(...) (with failed_only and max_lines) for log output."
+}
+
+# bats test_tags=host,pi
+@test "on pi a single-word tool argument becomes a codemode call while the same word in prose stays" {
+    # Fails when the qualified single-word tool is left unrewritten, or when every occurrence of
+    # the word search, including the parameter name, is turned into a call.
+    set_hook_env "pi" "${BATS_TEST_TMPDIR}/pi-project" ""
+
+    run_hook "check-gh-tools.sh" "gh search prs timeout --repo shopware/shopware"
+
+    assert_failure 2
+    assert_line --index 0 "Call tools.mcp__gh_tooling__search(...) from a codemode script instead."
+    assert_line --index 2 "Use search with search, type (issues/prs), repo, state, and limit parameters."
+}
+
+# bats test_tags=host,pi
+@test "on pi a block still exits 2 with the names unrewritten when the tool catalogs cannot be read" {
+    # Fails when a catalog read failure escapes block_tool under set -e: pi lets a call through on
+    # any exit other than 2, so the gh command would run.
+    local plugin="${BATS_TEST_TMPDIR}/plugin"
+    mkdir -p "${plugin}"
+    cp -R "${PLUGIN_DIR}/hooks" "${SHARED_DIR}" "${plugin}/"
+    set_hook_env "pi" "${BATS_TEST_TMPDIR}/pi-project" ""
+    SCRIPTS_DIR="${plugin}/hooks/scripts"
+
+    run_hook "check-gh-tools.sh" "gh pr view 14642"
+
+    assert_failure 2
+    assert_line --index 0 "Call mcp__gh_tooling__pr_view from a codemode script instead."
+    assert_line --index 2 "Use pr_view with number, repo (or repository/owner+repo), and optional fields or comments parameters."
 }
 
 # ============================================================================

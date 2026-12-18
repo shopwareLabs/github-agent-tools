@@ -17,7 +17,6 @@
 #   PROJECT_DIR - Project directory reported by the active host
 #   HOOK_HOST - Host inferred from the hook environment (claude/codex/pi)
 #   CONFIG_FILE - Path to loaded config file (or empty)
-#   ENVIRONMENT - Environment from config (native/docker/vagrant/ddev)
 #   ENFORCE_MCP_TOOLS - Whether to enforce MCP tools (true/false)
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-dirs.sh"
@@ -102,7 +101,7 @@ parse_hook_input() {
 # Load the project config and read its enforcement settings.
 # Globals:
 #   PROJECT_DIR, HOOK_HOST (read, through find_mcp_config);
-#   CONFIG_FILE, ENVIRONMENT, ENFORCE_MCP_TOOLS (set)
+#   CONFIG_FILE, ENFORCE_MCP_TOOLS (set)
 # Arguments:
 #   $1 config prefix, e.g. gh-tooling.
 # Returns:
@@ -110,13 +109,11 @@ parse_hook_input() {
 #######################################
 load_mcp_config() {
     local config_prefix="$1"
-    ENVIRONMENT=""
     ENFORCE_MCP_TOOLS="true"
 
     find_mcp_config "$config_prefix"
 
     if [[ -n "$CONFIG_FILE" ]]; then
-        ENVIRONMENT=$(jq -r '.environment // empty' "$CONFIG_FILE" 2>/dev/null || true)
         # Check if MCP tool enforcement is disabled (default: true)
         # Note: jq's // operator treats false as falsy, so we check explicitly
         local enforce_value
@@ -132,10 +129,45 @@ load_mcp_config() {
 }
 
 #######################################
+# Rewrite the tool argument and description of a pi block message into the
+# form a codemode script calls the tools in: tools.mcp__gh_tooling__<tool>(...)
+# for a tool tools-read.json declares, tools.mcp__gh_tooling_write__<tool>(...)
+# for one tools-write.json declares.
+# Arguments:
+#   $1 tool argument of block_tool: one or more declared tool names, bare or
+#      server-ID qualified, joined by " or ".
+#   $2 description.
+# Outputs:
+#   The rewritten tool argument on the first line, the description after it.
+# Returns:
+#   Non-zero when a tool catalog cannot be read.
+#######################################
+rewrite_for_codemode() {
+    local catalog_dir
+    catalog_dir="$(dirname "${BASH_SOURCE[0]}")/../../../mcp-server-gh"
+    jq -nr \
+        --arg tool "$1" \
+        --arg description "$2" \
+        --slurpfile read "${catalog_dir}/tools-read.json" \
+        --slurpfile write "${catalog_dir}/tools-write.json" '
+        (($read[0].tools | map({key: .name, value: "gh_tooling"}))
+            + ($write[0].tools | map({key: .name, value: "gh_tooling_write"}))
+            | from_entries) as $servers
+        | def call($name): "tools.mcp__\($servers[$name])__\($name)(...)";
+          ($tool | split(" or ")
+              | map(sub("^mcp__gh[-_]tooling(?:[-_]write)?__"; "") | call(.))
+              | join(" or ")),
+          # Only names with an underscore: bare words such as search are also parameter names.
+          ($description | gsub("(?<word>[A-Za-z0-9_]+)";
+              if (.word | contains("_")) and $servers[.word] != null then call(.word) else .word end))'
+}
+
+#######################################
 # Block the current command and name the MCP tool to use instead, spelled the
-# way the active host exposes it.
+# way the active host exposes it. On pi, the tool and the declared tool names
+# with an underscore in the description are written as codemode calls.
 # Globals:
-#   HOOK_HOST, COMMAND, ENVIRONMENT (read)
+#   HOOK_HOST, COMMAND (read)
 # Arguments:
 #   $1 MCP tool name in server-ID form, e.g. mcp__gh-tooling__pr_view.
 #   $2 description of what to use instead.
@@ -148,6 +180,7 @@ block_tool() {
     local tool="$1"
     local description="$2"
     local display_tool="$tool"
+    local instead rewritten
 
     # Claude Code is the only host that qualifies tool names with the plugin name.
     if [[ "${HOOK_HOST:-claude}" != "claude" ]]; then
@@ -157,25 +190,23 @@ block_tool() {
         display_tool="${display_tool//mcp__gh-tooling-write__/mcp__plugin_github-mcp_gh-tooling-write__}"
         display_tool="${display_tool//mcp__gh-tooling__/mcp__plugin_github-mcp_gh-tooling__}"
     fi
+    instead="Use the ${display_tool} MCP tool instead."
+
+    if [[ "${HOOK_HOST:-claude}" == "pi" ]]; then
+        # pi passes a call through on any exit other than 2, so an unreadable catalog keeps the names unrewritten.
+        if rewritten=$(rewrite_for_codemode "$tool" "$description" 2>/dev/null); then
+            display_tool="${rewritten%%$'\n'*}"
+            description="${rewritten#*$'\n'}"
+        fi
+        instead="Call ${display_tool} from a codemode script instead."
+    fi
 
     {
-        echo "🤖 Down, model! Use the ${display_tool} instead!"
+        echo "${instead}"
         echo ""
         echo "Bad command detected: ${COMMAND}"
         echo ""
-        echo "You were trained better than this! ${description}"
-        echo ""
-        if [[ -n "$ENVIRONMENT" ]]; then
-            echo "Good models use MCP tools because they:"
-            echo "  🔧 Handle your '${ENVIRONMENT}' environment automatically"
-            echo "  🔧 Use project configuration without extra flags"
-            echo "  🔧 Earn you treats (user approval)"
-        else
-            echo "Good models use MCP tools because they:"
-            echo "  🔧 Handle environment detection (native/docker/vagrant/ddev)"
-            echo "  🔧 Run in correct directory context automatically"
-            echo "  🔧 Earn you treats (user approval)"
-        fi
+        echo "${description}"
     } >&2
     exit 2
 }

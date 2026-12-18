@@ -183,10 +183,10 @@ codex plugin add github-mcp@github-agent-tools
 ### Node and pi
 
 ```bash
-npm ci                                              # installs pi, TypeScript, and ESLint
-npx tsc --noEmit -p .                               # type-checks the extension and its tests
-npx eslint . --max-warnings 0                       # lints the same files (eslint.config.mjs)
-node --test 'plugin-tests/github-mcp/pi/*.test.ts'  # pi extension unit tests
+npm ci                 # installs pi, TypeScript, and ESLint
+npm run typecheck      # type-checks the extension and its tests
+npm run lint           # lints the same files (eslint.config.mjs)
+npm test               # pi extension unit tests
 ```
 
 `plugin-tests/github-mcp/pi_e2e.bats` drives the real `pi` binary against a scripted model and a
@@ -203,9 +203,14 @@ suite below. `pi_e2e.bats` needs GNU coreutils'
 
 Tests live in `plugin-tests/<name>/` mirroring the plugin structure and load the shared helper at
 `plugin-tests/test_helper/common_setup.bash` (it resolves the repo root by walking up to `.bats/`).
-CI (`.github/workflows/ci.yml`) runs `npm ci`, the type-check, ESLint, and the Node unit tests, then
-ShellCheck over `plugins plugin-tests .github/scripts`, `vendor-mcp-sdk.sh --check` for the
-vendored SDK copy, and BATS over `plugin-tests/` (including `pi_e2e.bats`); a separate `validate.yml` checks the issue-template dropdowns.
+CI (`.github/workflows/ci.yml`) runs the `bash` job as a matrix of two pi legs: the `oldest` leg
+installs the pi version in its `pi-version` and checks that it was installed, and the `latest` leg
+keeps the version pinned in `package.json`. Raise the oldest supported pi version by editing
+`pi-version` in `ci.yml` and the supported-versions statement in `plugins/github-mcp/README.md`
+§Supported versions. Each leg runs `npm ci`, the type-check, ESLint, the Node unit tests,
+ShellCheck over `plugins plugin-tests .github/scripts`, `vendor-mcp-sdk.sh --check` for the vendored
+SDK copy, and BATS over `plugin-tests/` (including `pi_e2e.bats`); a separate `validate.yml` checks
+the issue-template dropdowns.
 
 ### Pre-release checklist
 
@@ -213,9 +218,9 @@ vendored SDK copy, and BATS over `plugin-tests/` (including `pi_e2e.bats`); a se
 - [ ] Codex marketplace add, list, and plugin install smoke test passes
 - [ ] Plugin version bumped in the Claude Code and Codex manifests and root `package.json`, with a
       CHANGELOG entry
-- [ ] `npx tsc --noEmit -p .` passes
-- [ ] `npx eslint . --max-warnings 0` passes
-- [ ] `node --test 'plugin-tests/github-mcp/pi/*.test.ts'` passes
+- [ ] `npm run typecheck` passes
+- [ ] `npm run lint` passes
+- [ ] `npm test` passes
 - [ ] BATS green (`.bats/bats-core/bin/bats -r plugin-tests/`), including `pi_e2e.bats`
 - [ ] ShellCheck clean
 - [ ] Issue-template dropdowns up to date (`.github/scripts/validate-issue-templates.sh`)

@@ -20,7 +20,7 @@ The MCP servers use the assistant-neutral [Model Context Protocol](https://model
 
 ## ⚡ Quick Start
 
-**Packaged plugin requirements:** `gh` CLI authenticated (`gh auth login`), `jq`, and [Claude Code](https://docs.claude.com/en/docs/claude-code), [Codex](https://developers.openai.com/codex/cli/), or [pi](https://pi.dev).
+**Packaged plugin requirements:** `gh` CLI authenticated (`gh auth login`), `jq`, and [Claude Code](https://docs.claude.com/en/docs/claude-code), [Codex](https://developers.openai.com/codex/cli/), or [pi](https://pi.dev) in a [supported version](plugins/github-mcp/README.md#supported-versions).
 
 ### Claude Code
 

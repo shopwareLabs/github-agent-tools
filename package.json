@@ -23,12 +23,17 @@
     "plugins/github-mcp/CHANGELOG.md",
     "!**/*.log"
   ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test \"plugin-tests/github-mcp/pi/*.test.ts\""
+  },
   "engines": { "node": ">=22.19.0" },
   "publishConfig": { "access": "public" },
   "peerDependencies": { "@earendil-works/pi-coding-agent": "*" },
   "devDependencies": {
-    "@earendil-works/pi-ai": "1.0.0",
-    "@earendil-works/pi-coding-agent": "1.0.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.1",
     "eslint": "10.11.0",
