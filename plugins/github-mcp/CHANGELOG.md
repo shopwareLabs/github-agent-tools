@@ -26,7 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The oldest supported pi release is now 1.5.1, previously 1.0.0.
+- The oldest supported pi release is now 1.5.1, previously 1.0.0. **Breaking for** pi users on a
+  release older than 1.5.1: the package still installs there, because its peer range is `*`, but
+  CI no longer tests those releases.
 - On pi the extension registers both servers with codemode exposure, previously deferred exposure with
   the tools loaded through `tool_search`. The model calls the tools from scripts of pi's `codemode`
   tool instead of loading them with `tool_search`, which added their declarations mid-session and
@@ -34,9 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message names the tool to use as the call form `tools.mcp__gh_tooling__<tool>(...)` or
   `tools.mcp__gh_tooling_write__<tool>(...)` in a `codemode` script, and its hint writes tool names
   that contain an underscore the same way. A failed call reaches the script
-  as a returned value with `"isError":true`, or as a rejected call. With `"autoEnableCodemode": false`
-  the tools are unreachable unless `codemode` or `tool_search` is active through another setting or
-  server.
+  as a returned value with `"isError":true`, or as a rejected call. **Breaking for** pi setups with
+  `"autoEnableCodemode": false`: the tools are unreachable there unless `codemode` or `tool_search`
+  is active through another setting or server. Before, `tool_search` loaded them.
 - The block message carries only instructions. It no longer mocks the model or ends with a list of
   reasons to use MCP tools.
 
