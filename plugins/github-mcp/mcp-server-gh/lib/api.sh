@@ -15,7 +15,7 @@ tool_api_read() {
         return 1
     fi
 
-    tool_api "${args}" read
+    tool_api "${args}"
 }
 
 # Execute a raw GitHub API call using gh api.
@@ -28,10 +28,9 @@ tool_api_read() {
 #   repos/{owner}/{repo}/actions/runs/{run_id}/jobs
 #   repos/{owner}/{repo}/pulls/comments/{comment_id}
 #   search/issues (use -f q="..." for query params)
-# A GET request, or a second argument of read, builds the result the way read
-# tools do; the write server passes none.
+# A GET request builds the result the way read tools do.
 tool_api() {
-    local args="$1" mode="${2:-write}"
+    local args="$1" mode="write"
 
     local endpoint method jq_filter paginate fields suppress_errors fallback max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
