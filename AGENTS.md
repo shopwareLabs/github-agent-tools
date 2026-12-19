@@ -189,11 +189,6 @@ npm run lint           # lints the same files (eslint.config.mjs)
 npm test               # pi extension unit tests
 ```
 
-`plugin-tests/github-mcp/pi_e2e.bats` drives the real `pi` binary against a scripted model and a
-stubbed `gh`, in both the git-clone and npm-tarball install layouts. It runs as part of the BATS
-suite below. `pi_e2e.bats` needs GNU coreutils'
-`timeout` (or `gtimeout`) on PATH; on macOS, install it with `brew install coreutils`.
-
 ### BATS
 
 ```bash
@@ -209,7 +204,7 @@ keeps the version pinned in `package.json`. Raise the oldest supported pi versio
 `pi-version` in `ci.yml` and the supported-versions statement in `plugins/github-mcp/README.md`
 §Supported versions. Each leg runs `npm ci`, the type-check, ESLint, the Node unit tests,
 ShellCheck over `plugins plugin-tests .github/scripts`, `vendor-mcp-sdk.sh --check` for the vendored
-SDK copy, and BATS over `plugin-tests/` (including `pi_e2e.bats`); a separate `validate.yml` checks
+SDK copy, and BATS over `plugin-tests/`; a separate `validate.yml` checks
 the issue-template dropdowns.
 
 ### Pre-release checklist
@@ -221,7 +216,7 @@ the issue-template dropdowns.
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes
 - [ ] `npm test` passes
-- [ ] BATS green (`.bats/bats-core/bin/bats -r plugin-tests/`), including `pi_e2e.bats`
+- [ ] BATS green (`.bats/bats-core/bin/bats -r plugin-tests/`)
 - [ ] ShellCheck clean
 - [ ] Issue-template dropdowns up to date (`.github/scripts/validate-issue-templates.sh`)
 - [ ] Vendored SDK matches its lock (`.github/scripts/vendor-mcp-sdk.sh --check`)

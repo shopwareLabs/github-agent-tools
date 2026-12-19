@@ -19,8 +19,8 @@ export default tseslint.config(
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
 
-  // Core configuration for all TypeScript files. Everything here runs on Node: the pi extension,
-  // its unit tests, and the e2e driver.
+  // Core configuration for all TypeScript files. Everything here runs on Node: the pi extension
+  // and its unit tests.
   {
     files: ['**/*.ts'],
     languageOptions: {

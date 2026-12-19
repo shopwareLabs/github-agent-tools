@@ -14,7 +14,6 @@
   },
   "include": [
     "plugins/github-mcp/pi/**/*.ts",
-    "plugin-tests/github-mcp/pi/**/*.ts",
-    "plugin-tests/github-mcp/fixtures/pi/**/*.ts"
+    "plugin-tests/github-mcp/pi/**/*.ts"
   ]
 }

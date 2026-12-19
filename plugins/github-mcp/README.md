@@ -350,9 +350,10 @@ Use the identifiers exposed by the active host rather than copying the other hos
 
 ### Supported versions
 
-The oldest supported pi release is 1.5.1. CI tests the package against pi 1.5.1 and against the
-release pinned in `devDependencies`. Pi has shipped breaking changes in 1.x minor and patch
-releases, so a release newer than the pinned one is untested. The package declares
+The oldest supported pi release is 1.5.1. CI type-checks the extension against pi 1.5.1 and against
+the release pinned in `devDependencies`; no test runs the extension inside pi. Pi has shipped
+breaking changes in 1.x minor and patch releases, so a release newer than the pinned one is
+unchecked. The package declares
 `@earendil-works/pi-coding-agent` as a peer dependency with the range `*`, as pi's package
 documentation asks, because pi loads the extension against its own copy and does not check the range.
 

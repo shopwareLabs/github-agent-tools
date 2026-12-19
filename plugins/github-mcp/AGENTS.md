@@ -227,7 +227,6 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |
 | `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |
-| `pi_e2e.bats` | End-to-end `pi` binary runs against a scripted model and stubbed `gh`, in both git-clone and npm-install layouts, plus config-override cases. The `codemode` scenario sets `enable_write_server`, `block_api_tool_read` and `block_api_tool_write`, and runs in both layouts. It calls read tools from codemode scripts, including through `Promise.all`, and the write tool `pr_comment`. The `pr_comment` body, written as a string literal the way `hooks/prompts/host-pi.md` says, reaches `gh` as one argument byte for byte. A failed `pr_view` resolves to a value with `"isError":true`. A call missing a required argument throws pi's validation message. The gates block `api_read` and the write server's `api` from a script, a nested `bash` call from a script, and a direct `bash` call. The first request's declared tools, filtered to `codemode`, `tool_search` and gh-tooling names, are `codemode` alone. No system message after a request's leading one adds or removes a tool. The `tool-change` scenario is the positive control: it removes a tool after the first request and adds it back after the second |
 | `read_tools_escape_sequences.bats` | ANSI escape-sequence stripping and byte-for-byte downloads across `job_logs`, `api`, `repo_file` |
 | `read_tools_issue_schema.bats` | `issue_schema` org resolution, name filters, and merge output |
 | `read_tools_issue_view_fields.bats` | `issue_view`'s `with_field_values` REST merge, single-select option-name resolution, and validation |
@@ -253,8 +252,8 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 The vendored SDK's own surface — argument validation and logging — is tested upstream in
 `shopwareLabs/bash-mcp-sdk`, not here.
 
-Run tests: see root `AGENTS.md` §BATS and §Node and pi for the exact commands, the one-time BATS
-setup, and the `pi_e2e.bats` prerequisites (`npm ci`, GNU `timeout`/`gtimeout`).
+Run tests: see root `AGENTS.md` §BATS and §Node and pi for the exact commands, and the one-time BATS
+setup.
 
 ## External References
 
