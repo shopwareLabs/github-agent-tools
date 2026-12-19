@@ -220,6 +220,49 @@ _gh_capture_split() {
 }
 
 #######################################
+# Run a tool's gh command and build the tool's result from its stdout and
+# stderr. gh prints notices on stderr even when it succeeds (an agent hint
+# after gh pr view, for example), so a successful result leaves stderr out.
+# Globals:
+#   MCP_CALL_TMPDIR (read)
+# Arguments:
+#   $1 name of the caller's variable that receives the result,
+#   $2 read or write; on success a write result is stderr when stdout is
+#      empty, because gh pr close, gh issue close and similar commands print
+#      their only confirmation, or an "already closed" notice, on stderr,
+#   $3 tool name, for the log,
+#   $4... the command and its arguments.
+# Outputs:
+#   Logs the stderr a successful result leaves out.
+# Returns:
+#   The command's exit status. On failure the result holds stdout, then
+#   stderr, each when non-empty: gh api prints an HTTP error's JSON body on
+#   stdout and its reason on stderr.
+#######################################
+_gh_run_split() {
+    local __gh_rs_var="$1" __gh_rs_mode="$2" __gh_rs_tool="$3"
+    shift 3
+    local __gh_rs_out __gh_rs_err __gh_rs_exit=0
+    _gh_capture_split __gh_rs_out __gh_rs_err "$@" || __gh_rs_exit=$?
+
+    if [[ ${__gh_rs_exit} -ne 0 ]]; then
+        if [[ -n "${__gh_rs_out}" && -n "${__gh_rs_err}" ]]; then
+            printf -v "${__gh_rs_var}" '%s\n%s' "${__gh_rs_out}" "${__gh_rs_err}"
+        else
+            printf -v "${__gh_rs_var}" '%s' "${__gh_rs_out}${__gh_rs_err}"
+        fi
+        return "${__gh_rs_exit}"
+    fi
+
+    if [[ "${__gh_rs_mode}" == "write" && -z "${__gh_rs_out}" ]]; then
+        printf -v "${__gh_rs_var}" '%s' "${__gh_rs_err}"
+        return 0
+    fi
+    [[ -z "${__gh_rs_err}" ]] || log "INFO" "${__gh_rs_tool}: gh stderr left out of the result: ${__gh_rs_err//$'\n'/ }"
+    printf -v "${__gh_rs_var}" '%s' "${__gh_rs_out}"
+}
+
+#######################################
 # Run a gh issue/pr view command for the item's text preview, then again with
 # --comments for its comments. Without a TTY, gh prints only the comments when
 # given --comments, so the preview needs a call of its own. Each call's stderr

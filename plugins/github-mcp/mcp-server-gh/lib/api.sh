@@ -15,7 +15,7 @@ tool_api_read() {
         return 1
     fi
 
-    tool_api "${args}"
+    tool_api "${args}" read
 }
 
 # Execute a raw GitHub API call using gh api.
@@ -28,8 +28,10 @@ tool_api_read() {
 #   repos/{owner}/{repo}/actions/runs/{run_id}/jobs
 #   repos/{owner}/{repo}/pulls/comments/{comment_id}
 #   search/issues (use -f q="..." for query params)
+# A second argument of read builds the result the way read tools do; the
+# write server passes none.
 tool_api() {
-    local args="$1"
+    local args="$1" mode="${2:-write}"
 
     local endpoint method jq_filter paginate fields suppress_errors fallback max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
@@ -79,11 +81,7 @@ tool_api() {
 
     log "INFO" "api: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

@@ -94,11 +94,7 @@ _gh_issue_schema_fetch() {
 
     log "INFO" "issue_schema: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read issue_schema "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
         return ${__exit}

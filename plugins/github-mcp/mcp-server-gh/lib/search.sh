@@ -184,11 +184,7 @@ tool_search() {
 
     log "INFO" "search: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read search "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -260,11 +256,7 @@ tool_search_code() {
 
     log "INFO" "search_code: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read search_code "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -348,11 +340,7 @@ tool_search_repos() {
 
     log "INFO" "search_repos: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read search_repos "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -423,11 +411,7 @@ tool_search_commits() {
 
     log "INFO" "search_commits: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read search_commits "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -515,11 +499,7 @@ GRAPHQL
 
     log "INFO" "search_discussions: graphql search for '${search}'"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read search_discussions "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

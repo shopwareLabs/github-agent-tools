@@ -59,11 +59,7 @@ tool_pr_review_submit() {
 
         log "INFO" "pr_review_submit (simple): ${cmd[*]}"
         local __raw __exit=0
-        if [[ "${suppress_errors}" == "true" ]]; then
-            __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-        else
-            __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-        fi
+        _gh_run_split __raw write pr_review_submit "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -120,11 +116,7 @@ tool_pr_review_submit() {
 
     log "INFO" "pr_review_submit (batched): ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$(printf '%s' "${review_body}" | "${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$(printf '%s' "${review_body}" | "${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${review_body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -167,11 +159,7 @@ tool_pr_comment() {
 
     log "INFO" "pr_comment: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_comment "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -219,11 +207,7 @@ tool_pr_review_reply() {
 
     log "INFO" "pr_review_reply: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_review_reply "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

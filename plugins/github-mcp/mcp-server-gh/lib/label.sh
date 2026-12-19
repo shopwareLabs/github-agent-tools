@@ -33,11 +33,7 @@ tool_label_list() {
 
     log "INFO" "label_list: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read label_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -52,9 +48,9 @@ tool_label_list() {
 #   $1 JSON args string; $2 list parameter name (labels or assignees);
 #   $3 gh edit flag per value, e.g. --add-label or --remove-assignee.
 # Outputs:
-#   gh's output on stdout; on failure the fallback text when one is set,
-#   otherwise gh's error (its stdout only under suppress_errors) or a
-#   validation error.
+#   gh's output on stdout (its stderr when stdout is empty); on failure the
+#   fallback text when one is set, otherwise gh's stdout and stderr unless
+#   suppress_errors is set, or a validation error.
 # Returns:
 #   0 on success or when the fallback answers; 1 on a validation error;
 #   gh's exit status when gh fails without a fallback.
@@ -106,11 +102,7 @@ _gh_edit_list_param() {
 
     log "INFO" "${param_name}: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write "${param_name}" "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}

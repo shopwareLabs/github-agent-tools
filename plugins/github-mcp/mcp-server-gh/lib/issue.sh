@@ -68,10 +68,8 @@ tool_issue_view() {
         local __raw __exit=0
         if [[ -z "${fields}" && "${with_comments}" == "true" ]]; then
             __raw=$(_gh_view_with_comments "issue_view" "--- comments ---" "${cmd[@]}") || __exit=$?
-        elif [[ "${suppress_errors}" == "true" ]]; then
-            __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
         else
-            __raw=$("${cmd[@]}" 2>&1) || __exit=$?
+            _gh_run_split __raw read issue_view "${cmd[@]}" || __exit=$?
         fi
         if [[ ${__exit} -ne 0 ]]; then
             [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
@@ -123,11 +121,7 @@ _gh_issue_rest_issue() {
 
     log "INFO" "issue_view: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read issue_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"
         return ${__exit}
@@ -215,11 +209,7 @@ tool_issue_list() {
 
     log "INFO" "issue_list: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read issue_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

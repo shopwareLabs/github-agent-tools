@@ -49,6 +49,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same `]}` was appended to a caller-supplied `jq_filter`. The default is now assigned outside
   that expansion, and `jq_filter` is applied once by `gh` rather than a second time on the already
   filtered output.
+- Tool results no longer include what `gh` prints on stderr next to a successful command's
+  stdout. `gh` 2.108.0 prints a hint to listen for events instead of polling after commands such
+  as `gh pr view`, `gh pr create`, `gh run view`, and `gh api` reads of a pull request, when it
+  detects an agent caller. That hint became part of the result, and a `pr_view` with `fields` and
+  `jq_filter` failed with a jq parse error (#31).
+- A write tool whose `gh` command prints nothing on stdout returns what `gh` printed on stderr, so
+  `pr_close`, `pr_reopen`, `pr_ready`, and `issue_close` still report `gh`'s confirmation, or that
+  the pull request or issue already had that state. This now also holds with `suppress_errors`,
+  which used to make these results empty.
+- `project_status_set` finds the item when `gh project item-list` prints a notice on stderr.
+  Before, the notice made the item list unreadable and the tool reported the item as not in the
+  project.
 
 ## [5.0.1] - 2026-10-03
 

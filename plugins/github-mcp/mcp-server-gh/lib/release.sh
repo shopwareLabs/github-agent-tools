@@ -107,11 +107,7 @@ tool_release_list() {
         log "INFO" "release_list: ${cmd[*]}"
         __raw=""
         __exit=0
-        if [[ "${suppress_errors}" == "true" ]]; then
-            __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-        else
-            __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-        fi
+        _gh_run_split __raw read release_list "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
             [[ "${suppress_errors}" == "true" ]] && continue
