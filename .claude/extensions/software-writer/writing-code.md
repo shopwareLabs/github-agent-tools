@@ -2,7 +2,7 @@
 
 - `project.stacks` =
   - `bash` — `plugins/**/*.sh`, `.github/scripts/*.sh`, `plugin-tests/**/*.{bats,bash,sh}`
-  - `typescript` — `plugins/github-mcp/pi/*.ts`, `plugin-tests/github-mcp/{pi,fixtures/pi}/*.ts`; executed directly by Node ≥22.19 type stripping, no build step (`tsconfig.json`: `erasableSyntaxOnly`, `allowImportingTsExtensions`; relative imports keep the `.ts` extension)
+  - `typescript` — `plugins/github-mcp/pi/*.ts`, `plugin-tests/github-mcp/pi/*.ts`; executed directly by Node ≥22.19 type stripping, no build step (`tsconfig.json`: `erasableSyntaxOnly`, `allowImportingTsExtensions`; relative imports keep the `.ts` extension)
 - `code.primitives` =
   | Call shape | Raw primitive | Helper | Invariant carried |
   |---|---|---|---|
@@ -15,6 +15,7 @@
   | Locate the project config file | Hand-listed `.claude` / `.codex` / `.pi` candidate paths | `_load_gh_config` (`mcp-server-gh/lib/common.sh`, servers), `find_mcp_config` (`hooks/scripts/lib/common.sh`, hooks), both ordered by `github_mcp_config_dirs` (`shared/config-dirs.sh`) | The active host's directory takes priority, and servers and hooks agree on one host order |
   | Read a config key | `jq` on `$GH_TOOLING_CONFIG_FILE` | `_gh_config_value` (`lib/common.sh`) | Returns the default when the file is missing or the key empty |
   | Run a hook script from the pi extension | `child_process.spawn` | `runScript`, `runGate` (`plugins/github-mcp/pi/gate.ts`) | Never rejects; timeout kills the whole process group; sets `GITHUB_MCP_HOST=pi` and drops `CLAUDE_PROJECT_DIR`; blocks only on exit 2 |
+  | Reject a blocked Bash command or MCP `api` / `api_read` call | Ad hoc `echo … >&2; exit 2` | `block_tool <tool> <description>` (`hooks/scripts/lib/common.sh`), called by `check-gh-tools.sh` and `check-api-tools.sh` | Exit 2 is the block signal the host reads; the message names the tool the way the active host exposes it; on pi `rewrite_for_codemode` writes each declared tool in the tool argument (bare or server-ID qualified, joined by ` or `) and each declared tool name with an underscore in the description as `tools.mcp__gh_tooling__<tool>(...)` or `tools.mcp__gh_tooling_write__<tool>(...)`, leaving single-word names such as `search` in the description unchanged; a catalog read failure leaves the names unrewritten so the function still exits 2 |
   | Invoke `gh` | A command string | `local -a cmd=(gh …)` then `"${cmd[@]}"` | Arguments stay array elements; never `eval` |
 - `code.di_pattern` = TypeScript: the default export `githubMcp(pi: ExtensionAPI)` in `plugins/github-mcp/pi/index.ts` is the composition root; it computes script paths and timeouts and wires `pi.on(...)` handlers. Modules beside it (`gate.ts`) take script path, input, and timeout as parameters and hold no module-level state. Bash: a tool function `tool_<name>()` takes the JSON args string as `$1`; host and project context enter through environment variables set at the server or hook entry point (`GITHUB_MCP_HOST`, `CLAUDE_PROJECT_DIR`, `MCP_GH_TOOLING_CONFIG`, `GH_DEFAULT_REPO`, `PROJECT_ROOT`); `gh` resolves from PATH, so tests substitute a `gh()` function.
 - `code.export_conventions` =
@@ -24,7 +25,7 @@
 - `code.footgun_additions` =
   - `plugins/github-mcp/shared/mcpserver_core.sh` is vendored from `shopwareLabs/bash-mcp-sdk`: never edit it; protocol changes go upstream and arrive via `.mcp-sdk.lock` plus `.github/scripts/vendor-mcp-sdk.sh`.
   - pi extension `.ts` files run under Node type stripping: no `enum`, `namespace`, parameter properties, or other non-erasable syntax.
-  - A new runtime file outside the root `package.json` `files` globs is missing from the npm package; only `plugin-tests/github-mcp/pi_e2e.bats`, which runs pi against the packed tarball, surfaces it.
+  - A new runtime file outside the root `package.json` `files` globs is missing from the npm package, and no test surfaces it; check the file list of `npm pack --dry-run`.
   - Host-specific behavior branches only on `GITHUB_MCP_HOST` (servers) or `HOOK_HOST` (hooks); runtime scripts stay shared across Claude Code, Codex, and pi.
   - Adding or removing a plugin, MCP server, or hook requires running `.github/scripts/update-issue-templates.sh`; CI fails on stale issue-template dropdowns.
 - `comments.preserve_patterns` =
@@ -48,4 +49,4 @@
 
 ## Post-Step-6
 
-After editing a `.sh` file, run `shellcheck --shell=bash` on it; CI lints all of `plugins/`, `plugin-tests/`, and `.github/scripts/`. After editing a `.ts` file, run `npx tsc --noEmit -p .` and `npx eslint . --max-warnings 0`.
+After editing a `.sh` file, run `shellcheck --shell=bash` on it; CI lints all of `plugins/`, `plugin-tests/`, and `.github/scripts/`. After editing a `.ts` file, run `npm run typecheck` and `npm run lint`.

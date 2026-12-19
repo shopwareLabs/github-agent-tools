@@ -31,7 +31,7 @@ plugins/github-mcp/
 │       ├── check-gh-tools.sh           # Blocks common gh CLI bash commands (read + write)
 │       ├── check-api-tools.sh          # Blocks MCP api_read/api tool bypass of dedicated tools
 │       └── lib/
-│           └── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), block_tool()
+│           └── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), rewrite_for_codemode(), block_tool()
 │
 ├── shared/                             # SHARED FRAMEWORK (language-agnostic)
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
@@ -85,8 +85,8 @@ This plugin provides:
 - All hook types configurable via `enforce_mcp_tools: false` in `.mcp-gh-tooling.json`
 - **pi Extension** via `pi/index.ts` (the package entry point declared in root `package.json`'s
   `pi.extensions`), loaded only by pi:
-  - Registers both MCP servers with `exposure: "deferred"`, same command scripts as Claude Code and
-    Codex
+  - Registers both MCP servers with `exposure: "codemode"`, same command scripts as Claude Code and
+    Codex; the model calls the tools from scripts of pi's `codemode` tool
   - Runs `session-start.sh` on `session_start` and stores its directive for `before_agent_start`
   - Runs `check-gh-tools.sh`/`check-api-tools.sh` on `tool_call` through `pi/gate.ts`'s
     `runGate()`/`runScript()` in place of hooks.json's PreToolUse matchers
@@ -167,10 +167,6 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 6. Add tool definition to `mcp-server-gh/tools-read.json`
 7. If new file: source it in `mcp-server-gh/server-read.sh`
 8. Update README.md and REFERENCE.md
-9. Check that the tool name shares no word with the server descriptions in `pi/index.ts` or the
-   `instructions` in `config-read.json`/`config-write.json` — pi's `tool_search` adds those texts to
-   every tool's search text. `pi/tool-search-ranking.test.ts` checks this and that the new tool ranks
-   first for its own name.
 
 **Adding a new write tool:**
 1. Choose or create appropriate `mcp-server-gh/lib/<group>_write.sh`
@@ -179,10 +175,6 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 4. If new file: source it in `mcp-server-gh/server-write.sh`
 5. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
 6. Update README.md and REFERENCE.md
-7. Check that the tool name shares no word with the server descriptions in `pi/index.ts` or the
-   `instructions` in `config-read.json`/`config-write.json` — pi's `tool_search` adds those texts to
-   every tool's search text. `pi/tool-search-ranking.test.ts` checks this and that the new tool ranks
-   first for its own name.
 
 **Modifying the pi extension:**
 1. `pi/index.ts` registers the servers, runs the SessionStart directive, and wires the two gates —
@@ -235,7 +227,6 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |
 | `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |
-| `pi_e2e.bats` | End-to-end `pi` binary runs against a scripted model and stubbed `gh`, in both git-clone and npm-install layouts, plus codemode and config-override cases |
 | `read_tools_escape_sequences.bats` | ANSI escape-sequence stripping and byte-for-byte downloads across `job_logs`, `api`, `repo_file` |
 | `read_tools_issue_schema.bats` | `issue_schema` org resolution, name filters, and merge output |
 | `read_tools_issue_view_fields.bats` | `issue_view`'s `with_field_values` REST merge, single-select option-name resolution, and validation |
@@ -257,13 +248,12 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |
-| `pi/tool-search-ranking.test.ts` | Exact-name ranking with pi's own ranker over the real tool catalogs, server descriptions, and server instructions; and that no server description or instructions term matches a tool-name term |
 
 The vendored SDK's own surface — argument validation and logging — is tested upstream in
 `shopwareLabs/bash-mcp-sdk`, not here.
 
-Run tests: see root `AGENTS.md` §BATS and §Node and pi for the exact commands, the one-time BATS
-setup, and the `pi_e2e.bats` prerequisites (`npm ci`, GNU `timeout`/`gtimeout`).
+Run tests: see root `AGENTS.md` §BATS and §Node and pi for the exact commands, and the one-time BATS
+setup.
 
 ## External References
 

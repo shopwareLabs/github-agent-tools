@@ -4,11 +4,20 @@
   "enabledManagers": ["npm", "custom.regex"],
   "packageRules": [
     {
+      "description": "Pi has shipped breaking changes in 1.x minor and patch releases, so Pi updates stay in their own group, with minors and patches in separate PRs",
       "matchManagers": ["npm"],
       "matchDepTypes": ["devDependencies"],
-      "matchPackageNames": ["@earendil-works/pi-coding-agent", "@earendil-works/pi-ai"],
+      "matchPackageNames": ["@earendil-works/pi-coding-agent"],
       "groupName": "pi packages",
-      "rangeStrategy": "pin"
+      "rangeStrategy": "pin",
+      "separateMinorPatch": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchPackageNames": ["@earendil-works/pi-coding-agent"],
+      "matchUpdateTypes": ["minor"],
+      "addLabels": ["breaking"]
     },
     {
       "description": "typescript-eslint supports typescript only below 6.1.0; lift this once it supports 7.",

@@ -243,7 +243,8 @@ Blocks bash commands that match known `gh` subcommands and redirects to the corr
 Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `hooks/scripts/check-api-tools.sh`.
 
 On pi, the extension's `tool_call` handler runs `check-gh-tools.sh` and `check-api-tools.sh` and
-blocks the call when a script exits `2`.
+blocks the call when a script exits `2`. This covers calls a `codemode` script makes too: a blocked
+call throws in the script with the block message.
 
 A gate script blocks only by exiting `2`. Any other outcome — a crash, a timeout, a missing script —
 lets the call through, on every host.
@@ -347,17 +348,44 @@ Use the identifiers exposed by the active host rather than copying the other hos
 
 ## pi
 
-- Both servers are registered with `exposure: "deferred"`: pi lists `gh-tooling` and
-  `gh-tooling-write` in its system prompt's `mcp_servers` section, and a tool is undeclared — so
-  the model does not see it as a direct tool call option — until `tool_search` loads it. A codemode
-  script can call a deferred tool whether or not it has been declared.
-- An MCP result over 20 KB reaches the model with the middle cut out. Pass `max_lines`, `fields`,
-  or `jq_filter` to keep a result under that limit.
+### Supported versions
+
+The oldest supported pi release is 1.5.1. CI type-checks the extension against pi 1.5.1 and against
+the release pinned in `devDependencies`; no test runs the extension inside pi. Pi has shipped
+breaking changes in 1.x minor and patch releases, so a release newer than the pinned one is
+unchecked. The package declares
+`@earendil-works/pi-coding-agent` as a peer dependency with the range `*`, as pi's package
+documentation asks, because pi loads the extension against its own copy and does not check the range.
+
+### Tools
+
+- Both servers are registered with `exposure: "codemode"`: the tools are not among pi's declared
+  tools. Pi declares codemode tools to the model only if `tool_search` loads them, and
+  `hooks/prompts/host-pi.md` tells the model not to load them that way. A `tool_search` call aimed at
+  another server's deferred tools can still load gh-tooling tools, because `tool_search` searches
+  every tool with `codemode` or `deferred` exposure; pi has no exposure that keeps a tool undeclared,
+  callable from `codemode`, and out of `tool_search`. The model calls the tools from scripts of pi's
+  `codemode` tool, as `tools.mcp__gh_tooling__<tool>(...)` and
+  `tools.mcp__gh_tooling_write__<tool>(...)`. With
+  `"autoEnableCodemode": false` beside `mcpServers` in pi's MCP configuration, pi does not activate
+  `codemode` automatically. Unless `codemode` or `tool_search` is active through another
+  setting or server, the model cannot reach the tools and pi warns once.
+- A call the server reports as failed resolves in the script to a value with `"isError":true`. A
+  call pi rejects, for invalid arguments or a gate block, throws in the script.
+- On the default `codemode` route the model sees only the script's output. Beyond the script's
+  `max_output_tokens` (default 10,000 tokens), pi keeps the output's head and tail and tries to save
+  the full output to a temporary file named in the result. The script receives each tool's complete
+  result, so return only what the task needs, or use `max_lines`, `fields`, or `jq_filter`. When a
+  tool is called directly (a `direct` override or a `tool_search` load), a text result over 20 KB
+  reaches the model with its middle removed around a `…N chars truncated…` marker; pi tries to save
+  the full text to a temporary file named in the result.
 - A `gh-tooling` entry in pi's `mcp.json` (`~/.pi/agent/mcp.json` or a trusted project's
   `.pi/mcp.json`) overrides the extension's registration — this is how to change the exposure pi
   gives the server. The entry needs its own `command`, since it does not inherit the extension's,
   and must set `env: {"GITHUB_MCP_HOST": "pi"}`; without it the server uses the Claude Code config
-  order while the hooks use pi's.
+  order while the hooks use pi's. An override that sets another exposure (`deferred` or `direct`) is
+  unsupported, because `hooks/prompts/host-pi.md` and the block message direct the model to
+  `codemode` calls.
 - The servers need bash 4.1+ and jq 1.7+ on the `PATH` pi runs with.
 - pi support covers macOS and Linux.
 

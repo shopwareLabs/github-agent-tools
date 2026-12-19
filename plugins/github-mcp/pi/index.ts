@@ -26,18 +26,19 @@ function readAdditionalContext(stdout: string): string {
 }
 
 export default function githubMcp(pi: ExtensionAPI): void {
+  // A codemode script's call declares no tool, so calling these tools from codemode leaves the tool set unchanged.
   pi.registerMcpServer("gh-tooling", {
     command: path.join(PLUGIN_ROOT, "mcp-server-gh", "server-read.sh"),
     description: "Remote GitHub data through the gh CLI, not local git.",
     env: { GITHUB_MCP_HOST: "pi" },
-    exposure: "deferred",
+    exposure: "codemode",
   });
   pi.registerMcpServer("gh-tooling-write", {
     command: path.join(PLUGIN_ROOT, "mcp-server-gh", "server-write.sh"),
     description:
       "Changes to remote GitHub data through the gh CLI, not local git. Empty unless enable_write_server is true.",
     env: { GITHUB_MCP_HOST: "pi" },
-    exposure: "deferred",
+    exposure: "codemode",
   });
 
   let directive = "";

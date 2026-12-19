@@ -352,3 +352,56 @@ setup_write_blocking() {
     assert_failure 2
     assert_output --partial "pr_create"
 }
+
+# ============================================================================
+# pi: block messages name the tools as a codemode script calls them
+# ============================================================================
+
+PI_READ_TOOL="mcp__gh_tooling__api_read"
+PI_WRITE_TOOL="mcp__gh_tooling_write__api"
+
+# Point the hook at a pi project whose .pi config holds the given JSON.
+# Args: $1=JSON config
+setup_pi_config() {
+    unset CLAUDE_PROJECT_DIR
+    export GITHUB_MCP_HOST="pi"
+    export HOOK_CWD="${BATS_TEST_TMPDIR}/pi-project"
+    mkdir -p "${HOOK_CWD}/.pi"
+    printf '%s\n' "$1" > "${HOOK_CWD}/.pi/.mcp-gh-tooling.json"
+}
+
+# bats test_tags=host,pi
+@test "pi read api: the block message names pr_files as a codemode call and keeps jq_filter" {
+    # Fails when the pi message keeps the Codex form, or when the parameter jq_filter is rewritten
+    # as if it were a tool.
+    setup_pi_config '{"block_api_tool_read": true}'
+    run_api_hook "$PI_READ_TOOL" "repos/shopware/shopware/pulls/123/files"
+    assert_failure 2
+    assert_output "Call tools.mcp__gh_tooling__pr_files(...) from a codemode script instead.
+
+Bad command detected: api GET repos/shopware/shopware/pulls/123/files
+
+Use tools.mcp__gh_tooling__pr_files(...) with number and optional jq_filter."
+}
+
+# bats test_tags=host,pi
+@test "pi write api: the block message calls write tools on the write server and read tools on the read server" {
+    # Fails when every name is put on one server: the model would call tools.mcp__gh_tooling__comment_edit
+    # or tools.mcp__gh_tooling_write__issue_view, neither of which pi has.
+    setup_pi_config '{"block_api_tool_write": true}'
+    run_api_hook "$PI_WRITE_TOOL" "repos/shopware/shopware/issues/comments/456" "PATCH"
+    assert_failure 2
+    assert_line --index 0 "Call tools.mcp__gh_tooling_write__comment_edit(...) from a codemode script instead."
+    assert_line --index 2 "Use tools.mcp__gh_tooling_write__comment_edit(...) with the comment's url and the new body. Take the url from the comment's own url field in tools.mcp__gh_tooling__issue_view(...) or tools.mcp__gh_tooling__pr_view(...) with fields=comments, or from the one tools.mcp__gh_tooling_write__issue_comment(...) or tools.mcp__gh_tooling_write__pr_comment(...) returned."
+}
+
+# bats test_tags=host,pi
+@test "pi read api: a bare compound tool argument names both tools as codemode calls" {
+    # Fails when a bare tool argument is only rewritten when it carries a server prefix, or when
+    # the second side of "repo_tree or repo_file" is left bare.
+    setup_pi_config '{"block_api_tool_read": true}'
+    run_api_hook "$PI_READ_TOOL" "repos/shopware/shopware/contents/src"
+    assert_failure 2
+    assert_line --index 0 "Call tools.mcp__gh_tooling__repo_tree(...) or tools.mcp__gh_tooling__repo_file(...) from a codemode script instead."
+    assert_line --index 2 "Use tools.mcp__gh_tooling__repo_tree(...) for directory listings or tools.mcp__gh_tooling__repo_file(...) for file content."
+}

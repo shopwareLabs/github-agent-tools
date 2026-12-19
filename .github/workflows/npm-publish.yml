@@ -46,13 +46,13 @@ jobs:
         run: npm ci
 
       - name: Type-check
-        run: npx tsc --noEmit -p .
+        run: npm run typecheck
 
       - name: Lint
-        run: npx eslint . --max-warnings 0
+        run: npm run lint
 
       - name: Node unit tests
-        run: node --test 'plugin-tests/github-mcp/pi/*.test.ts'
+        run: npm test
 
       - name: BATS
         run: |
