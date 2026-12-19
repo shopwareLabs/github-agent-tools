@@ -627,15 +627,34 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
 # commit_pulls
 # =============================================================================
 
-@test "commit_pulls: succeeds and returns PR list output" {
-    GH_STUB_OUTPUT='[{"number":42}]'
-    run tool_commit_pulls '{"sha":"abc1234"}'
-    assert_success
-    assert_output '[{"number":42}]'
+# Filter a JSON body through the --jq argument gh receives, as `gh api --jq` does.
+# Args: $1 JSON body, $2... gh arguments.
+gh_respond_with_jq() {
+    local body="$1"
+    shift
+    local jq_arg=""
+    local prev=""
+    local arg
+    for arg in "$@"; do
+        [[ "${prev}" == "--jq" ]] && jq_arg="${arg}"
+        prev="${arg}"
+    done
+    printf '%s\n' "${body}" | jq -c "${jq_arg}"
 }
 
-@test "commit_pulls: custom jq_filter is applied to output" {
-    GH_STUB_OUTPUT='[{"number":42},{"number":43}]'
+@test "commit_pulls: default jq filter projects the PR list" {
+    gh() {
+        gh_respond_with_jq '[{"number":42,"title":"Fix","html_url":"https://example.invalid/pr/42","state":"closed"}]' "$@"
+    }
+    run tool_commit_pulls '{"sha":"abc1234"}'
+    assert_success
+    assert_output '[{"number":42,"title":"Fix","url":"https://example.invalid/pr/42","state":"closed"}]'
+}
+
+@test "commit_pulls: custom jq_filter is applied once" {
+    gh() {
+        gh_respond_with_jq '[{"number":42},{"number":43}]' "$@"
+    }
     run tool_commit_pulls '{"sha":"abc1234","jq_filter":".[1].number"}'
     assert_success
     assert_output "43"
