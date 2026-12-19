@@ -1,4 +1,4 @@
-# GH Tooling Setup (Claude Code only)
+# GH Tooling Setup
 
 ## Prerequisites
 
@@ -26,7 +26,7 @@
 
 ### .mcp-gh-tooling.json
 - **Required**: No (the MCP server works without it when gh is authenticated. Configuration is only needed to set a default repository or customize hook behavior.)
-- **Location**: Project root (higher-priority override: `.claude/.mcp-gh-tooling.json`)
+- **Location**: Project root (higher-priority host overrides: `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, `.pi/.mcp-gh-tooling.json`; the active host's directory has the highest priority, then the others in `.claude/`, `.codex/`, `.pi/` order)
 - **Schema reference**: `mcp-server-gh/mcp-gh-tooling.schema.json` in the github-mcp plugin
 
 #### Setup Questions
@@ -80,7 +80,9 @@
 | `block_api_tool_write` | boolean | `false` | Blocks gh api calls for write endpoints that have dedicated write server tools.                                       |
 | `labels`               | object  | —       | Map of label name to description. Helps the model understand what each label means when working with issues and PRs.  |
 
-## Permission Groups
+## Permission Groups (Claude Code only)
+
+These settings apply to `.claude/settings.local.json` in Claude Code. Skip this section on Codex and pi.
 
 ### GitHub read tools
 - **Recommended**: allow
@@ -152,17 +154,25 @@
 ## Validation
 
 ### MCP Server Connection
-- Use the `mcp__plugin_github-mcp_gh-tooling__pr_list` tool with state "open" and limit 1
+Call `pr_list` with state "open" and limit 1 using the active host's tool name:
+- Claude Code: `mcp__plugin_github-mcp_gh-tooling__pr_list`
+- Codex: `mcp__gh_tooling__pr_list`
+- pi: `tools.mcp__gh_tooling__pr_list` in a `codemode` script
 - **Pass**: Returns a list (even if empty) of pull requests
 - **Fail**: Connection error, authentication error, or "repo required" error
 - Common failure causes: gh not authenticated, default repo not set and no repo passed, gh CLI not installed
 
 ### Write Server Connection (when enabled)
-- Use the `mcp__plugin_github-mcp_gh-tooling-write__api` tool with endpoint "rate_limit" and method "GET"
+Call `api` with endpoint "rate_limit" and method "GET" using the active host's tool name:
+- Claude Code: `mcp__plugin_github-mcp_gh-tooling-write__api`
+- Codex: `mcp__gh_tooling_write__api`
+- pi: `tools.mcp__gh_tooling_write__api` in a `codemode` script
 - **Pass**: Returns rate limit JSON
 - **Fail**: Connection error or "Tool not found" (check enable_write_server in config)
 
 ## Post-Setup
 
-- Restart Claude Code after creating the configuration file. The MCP server is loaded at startup.
+- Claude Code: restart Claude Code after creating the configuration file. The MCP server is loaded at startup.
+- Codex: start a new Codex task. If the bundled hooks are not trusted yet, open `/hooks` to review and trust them.
+- pi: start a new pi session or run `/reload`.
 - If you created no configuration file (because gh is already authenticated and you don't need a default repo), no restart is necessary. The MCP server works with zero configuration.

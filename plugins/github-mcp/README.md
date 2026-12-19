@@ -55,19 +55,40 @@ Start a new Codex task after installation. Open `/hooks` to review and trust the
 See the root [README](../../README.md#pi) for the install commands. A new pi session or `/reload`
 loads the package.
 
-### Interactive Setup (Claude Code only)
+### Interactive Setup
 
-Install the `github-mcp-extension-setup` plugin, then ask Claude to help you set up github-mcp:
+The optional `github-mcp-extension-setup` plugin provides the `setting-up-github-mcp-extension`
+skill on Claude Code, Codex, and pi. It verifies prerequisites (`gh`, `jq`), optionally creates
+`.mcp-gh-tooling.json` with a default repository, pre-approves MCP tool permissions on Claude Code,
+and validates the result.
+
+#### Claude Code
 
 ```bash
 /plugin install github-mcp-extension-setup@github-agent-tools
 ```
 
+Ask Claude to help you set up github-mcp:
+
 ```
 Help me set up github-mcp
 ```
 
-The `setting-up-github-mcp-extension` skill verifies prerequisites (`gh`, `jq`) and optionally creates a config file with a default repository. It uses Claude Code-specific interaction and permission settings, so it is not listed in the Codex marketplace. Codex and pi users configure the plugin manually as described below.
+#### Codex
+
+```bash
+codex plugin add github-mcp-extension-setup@github-agent-tools
+```
+
+Start a new Codex task and ask Codex to *"set up github-mcp"*.
+
+#### pi
+
+The root package ships the skill. From the project root, run:
+
+```
+/skill:setting-up-github-mcp-extension
+```
 
 ### Verification
 

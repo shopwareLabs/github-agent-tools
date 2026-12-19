@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.0.0] - 2026-12-19
 
 ### Added
 
@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `api` write tool (under `block_api_tool_write`) and raw `gh api` calls (under
   `block_api_commands`) that edit a comment now redirect to `comment_edit`, and the block messages
   for `gh pr comment` and `gh issue comment` name `comment_edit` for editing an existing comment.
+- The npm package ships the `setting-up-github-mcp-extension` skill through `pi.skills`, so pi
+  loads the setup skill from the same package without a second extension. The optional
+  `github-mcp-extension-setup` plugin now also works on Codex and is listed in the Codex
+  marketplace.
 
 ### Changed
 

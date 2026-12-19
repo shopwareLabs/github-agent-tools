@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-19
+
+### Added
+- Setup works on Claude Code, Codex, and pi. The plugin is listed in the Codex marketplace and
+  its skill ships in the root pi package, where `/skill:setting-up-github-mcp-extension` runs it.
+  The skill detects the active host, pre-approves permissions only on Claude Code, names the
+  host-specific MCP tool forms during validation, and reports host-specific post-setup steps.
+
 ## [2.0.0] - 2026-12-19
 
 ### Changed

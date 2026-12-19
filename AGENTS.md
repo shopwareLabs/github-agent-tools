@@ -19,13 +19,14 @@ are plain stdio [MCP](https://modelcontextprotocol.io/) servers that every host 
 Code uses `.claude-plugin/marketplace.json`, `.claude-plugin/plugin.json`, and `.mcp.json`; Codex
 uses `.agents/plugins/marketplace.json` and `.codex-plugin/plugin.json`; pi installs the repository
 root as an npm package and loads its extension from the package entry point
-`plugins/github-mcp/pi/index.ts`, declared in root `package.json`'s `pi.extensions`. The hook
-definition and scripts are shared. Keep the MCP server scripts and hook behavior as the single core
-for every host.
+`plugins/github-mcp/pi/index.ts`, declared in root `package.json`'s `pi.extensions`. The root
+package also lists `plugins/github-mcp-extension-setup/skills` in `pi.skills`, so pi loads the setup
+skill from the same package and keeps one pi extension. The hook definition and scripts are shared.
+Keep the MCP server scripts and hook behavior as the single core for every host.
 
-The separate `github-mcp-extension-setup` plugin remains Claude Code-only because its skill uses Claude Code
-interaction and permission-setting features. Do not list it in the Codex marketplace unless that
-runtime is ported and tested independently.
+The separate `github-mcp-extension-setup` plugin is a cross-host skill plugin: it provides the
+interactive setup skill for Claude Code, Codex, and pi. It has no MCP server or hooks, and pi loads
+its skill through root `package.json` rather than a second extension.
 
 ## Runtime files vs developer documentation
 
@@ -54,20 +55,20 @@ guides or architecture notes, edit the docs.
 
 ## Repository Architecture
 
-The repository exposes host-specific marketplace registries. Claude Code lists both plugins;
-Codex lists only the compatible `github-mcp` plugin. Each entry points at the shared plugin root,
-where that host's `plugin.json` provides the full metadata and runtime wiring.
+The repository exposes host-specific marketplace registries. Claude Code and Codex both list both
+plugins. Each entry points at the shared plugin root, where that host's `plugin.json` provides the
+full metadata and runtime wiring.
 
 ```
-.agents/plugins/marketplace.json         # Codex registry → github-mcp
+.agents/plugins/marketplace.json         # Codex registry → github-mcp + github-mcp-extension-setup
 .claude-plugin/marketplace.json          # Claude Code registry → github-mcp + github-mcp-extension-setup
 plugins/
   github-mcp/                            # THE PLUGIN: GitHub CLI MCP servers + enforcement hooks
     .claude-plugin/plugin.json           # Claude Code metadata
     .codex-plugin/plugin.json            # Codex metadata + MCP registrations
     .mcp.json · hooks/ · mcp-server-gh/ · shared/ · docs
-  github-mcp-extension-setup/            # optional Claude Code-only setup skill
-    .claude-plugin/plugin.json · skills/
+  github-mcp-extension-setup/            # optional cross-host setup skill
+    .claude-plugin/plugin.json · .codex-plugin/plugin.json · skills/
 plugin-tests/                            # BATS suites (mirror the plugin structure)
 .github/ISSUE_TEMPLATE/                  # GitHub issue forms; dropdowns generated from the plugins
 ```
@@ -91,9 +92,9 @@ and release version aligned, while allowing host-specific component registration
 - **Hooks** (`hooks/hooks.json` + scripts) — a SessionStart directive plus PreToolUse enforcement
   that redirects `gh` bash calls to the MCP tools.
 
-`github-mcp-extension-setup` is a Claude Code-only skill plugin: it bundles the `setting-up-github-mcp-extension` skill,
-whose reference file is a byte-identical copy of `plugins/github-mcp/SETUP.md`. It has no MCP
-servers or hooks and is meant to be installed for setup and uninstalled afterward.
+`github-mcp-extension-setup` is a cross-host skill plugin: it bundles the `setting-up-github-mcp-extension`
+skill, whose reference file is a byte-identical copy of `plugins/github-mcp/SETUP.md`. It has no
+MCP servers or hooks and is meant to be installed for setup and uninstalled afterward.
 
 For adding or modifying tools, the authoritative guide is the plugin's own navigation doc:
 `plugins/github-mcp/AGENTS.md` (tool dispatch convention, where each `tool_*()` lives, how to
@@ -140,9 +141,9 @@ convention. Update `plugins/github-mcp/README.md` and `REFERENCE.md` when tool b
 
 Edit the version in `plugins/github-mcp/.claude-plugin/plugin.json`,
 `plugins/github-mcp/.codex-plugin/plugin.json`, and root `package.json`, then add a matching
-`plugins/github-mcp/CHANGELOG.md` entry. `github-mcp-extension-setup` is versioned independently in its own
-Claude Code manifest and `CHANGELOG.md`; keep the `version` in each of its skills' SKILL.md
-frontmatter equal to that manifest version.
+`plugins/github-mcp/CHANGELOG.md` entry. `github-mcp-extension-setup` is versioned independently in
+its Claude Code and Codex manifests and `CHANGELOG.md`; keep the `version` in its skill's SKILL.md
+frontmatter equal to its manifest version.
 
 ### Issue templates
 
@@ -162,9 +163,10 @@ fails the build if any dropdown is out of date.
 Choose the supported hosts first. Add the corresponding `.claude-plugin/plugin.json` and/or
 `.codex-plugin/plugin.json`, then register the plugin only in each compatible host marketplace.
 Keep shared runtime files host-neutral and keep host-specific launch wiring in the manifests. pi has
-no per-plugin manifest: root `package.json` is the one pi package, and its `files` and
-`pi.extensions` ship only `github-mcp`, so bringing another plugin to pi means extending that
-package. Run the relevant host validation and `.github/scripts/update-issue-templates.sh`.
+no per-plugin manifest: root `package.json` is the one pi package, and its `files`, `pi.extensions`
+and `pi.skills` ship `github-mcp` (one pi extension) plus the `github-mcp-extension-setup` skill.
+Bringing another plugin to pi means extending that package. Run the relevant host validation and
+`.github/scripts/update-issue-templates.sh`.
 
 ## Testing & Validation
 
@@ -179,6 +181,7 @@ claude plugin validate .                 # validate marketplace + plugin structu
 codex plugin marketplace add /path/to/github-agent-tools
 codex plugin list --available --json     # inspect the resolved Codex marketplace
 codex plugin add github-mcp@github-agent-tools
+codex plugin add github-mcp-extension-setup@github-agent-tools
 ```
 
 ### Node and pi
@@ -212,8 +215,9 @@ the issue-template dropdowns.
 
 - [ ] `claude plugin validate .` passes
 - [ ] Codex marketplace add, list, and plugin install smoke test passes
-- [ ] Plugin version bumped in the Claude Code and Codex manifests and root `package.json`, with a
-      CHANGELOG entry
+- [ ] `github-mcp` version bumped in its Claude Code and Codex manifests and root `package.json`
+      with a CHANGELOG entry; `github-mcp-extension-setup` version bumped in its two manifests and
+      CHANGELOG with a matching skill version when it changes
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes
 - [ ] `npm test` passes
@@ -234,11 +238,11 @@ then `/plugin install github-mcp@github-agent-tools`. Codex installs with
 pi installs the repository as the npm package `@shopwarelabs/github-agent-tools`, with
 `pi install npm:@shopwarelabs/github-agent-tools` or `pi install git:github.com/shopwareLabs/github-agent-tools`.
 `.github/workflows/npm-publish.yml` publishes on a pushed tag matching `v*`: it type-checks, lints, runs
-the Node unit tests and the full BATS suite, checks the tag against `package.json` and both plugin
-manifests' versions, then runs `npm publish` using npm trusted publishing (no stored npm token).
+the Node unit tests and the full BATS suite, checks the tag against `package.json` and both
+`github-mcp` plugin manifests' versions, then runs `npm publish` using npm trusted publishing (no stored npm token).
 It skips `npm publish` when that version is already on the registry, as the hand-published first
 version is, and fails if the registry lookup itself fails.
-Releasing a version bumps `package.json`, both plugin manifests, and
+Releasing a version bumps `package.json`, both `github-mcp` plugin manifests, and
 `plugins/github-mcp/CHANGELOG.md` in one commit, then tags `v<version>` on that commit and pushes
 the tag. Bootstrap, once: a maintainer with publish rights in the `@shopwarelabs` npm organization
 publishes the first version by hand from a clean checkout of its release tag with `npm publish`,

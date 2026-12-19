@@ -1,7 +1,7 @@
 {
   "name": "@shopwarelabs/github-agent-tools",
-  "version": "5.0.1",
-  "description": "GitHub CLI MCP servers for pull requests, issues, CI, and repositories, with enforcement that keeps the agent on the MCP tools.",
+  "version": "6.0.0",
+  "description": "GitHub CLI MCP servers for pull requests, issues, CI, and repositories, with enforcement that keeps the agent on the MCP tools, and an interactive setup skill for Claude Code, Codex, and pi.",
   "type": "module",
   "license": "MIT",
   "author": { "name": "Shopware Labs", "url": "https://github.com/shopwareLabs" },
@@ -11,6 +11,7 @@
   "keywords": ["pi-package", "github", "gh", "mcp"],
   "pi": {
     "extensions": ["./plugins/github-mcp/pi/index.ts"],
+    "skills": ["./plugins/github-mcp-extension-setup/skills"],
     "image": "https://raw.githubusercontent.com/shopwareLabs/github-agent-tools/main/.github/assets/social-preview.png"
   },
   "files": [
@@ -21,6 +22,9 @@
     "plugins/github-mcp/README.md",
     "plugins/github-mcp/REFERENCE.md",
     "plugins/github-mcp/CHANGELOG.md",
+    "plugins/github-mcp-extension-setup/skills/",
+    "plugins/github-mcp-extension-setup/README.md",
+    "plugins/github-mcp-extension-setup/CHANGELOG.md",
     "!**/*.log"
   ],
   "scripts": {
