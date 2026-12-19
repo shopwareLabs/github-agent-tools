@@ -132,7 +132,9 @@ Tools in `tools-read.json` and `tools-write.json` map to bash functions with `to
 
 ### Standard execution block
 
-Runs the command through `_gh_run_split __raw <read|write> <tool> "${cmd[@]}" || __exit=$?` in `lib/common.sh`, which captures stdout and stderr apart. The tool process's own stderr joins its result, so leaving stderr uncaptured does not keep it out. On success the result is stdout: gh prints notices on stderr even then, such as an agent hint after `gh pr view`. A `write` result is stderr when stdout is empty, because `gh pr close` and similar commands print their only confirmation there. On failure the result is stdout, then stderr: `gh api` prints an HTTP error's JSON body on stdout and the reason on stderr. The block then returns `fallback` when set, otherwise echoes `__raw` unless `suppress_errors` is set. On success a read tool passes `__raw` through `_gh_post_process()`. A command that reads a body from stdin gets it by redirect, `< <(printf '%s' "${body}")`: in a pipeline the helper runs in a subshell and cannot set `__raw`.
+Runs the command through `_gh_run_split __raw <read|write> <tool> "${cmd[@]}" || __exit=$?` in `lib/common.sh`, which captures stdout and stderr apart. The tool process's own stderr joins its result, so leaving stderr uncaptured does not keep it out. On success the result is stdout: gh prints notices on stderr even then, such as an agent hint after `gh pr view`. On success, a `write` result is stderr when stdout is empty, because `gh pr close` and similar commands print their only confirmation there. On failure the result is stdout, then stderr: `gh api` prints an HTTP error's JSON body on stdout and the reason on stderr.
+
+On failure the block then returns `fallback` when set, otherwise echoes `__raw` unless `suppress_errors` is set. On success a read tool passes `__raw` through `_gh_post_process()`. A command that reads a body from stdin gets it by redirect, `< <(printf '%s' "${body}")`: in a pipeline the helper runs in a subshell and cannot set `__raw`.
 
 Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rather than the tool's own output, capture it with `_gh_capture_split` so a gh warning on stderr never becomes part of the value.
 
@@ -171,10 +173,11 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 **Adding a new write tool:**
 1. Choose or create appropriate `mcp-server-gh/lib/<group>_write.sh`
 2. Add `tool_<name>()` function using bash arrays for gh CLI args
-3. Add tool definition to `mcp-server-gh/tools-write.json`
-4. If new file: source it in `mcp-server-gh/server-write.sh`
-5. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
-6. Update README.md and REFERENCE.md
+3. Use the standard execution block (`_gh_run_split` with `write`, plus suppress_errors/fallback) instead of a bare `"${cmd[@]}"`
+4. Add tool definition to `mcp-server-gh/tools-write.json`
+5. If new file: source it in `mcp-server-gh/server-write.sh`
+6. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
+7. Update README.md and REFERENCE.md
 
 **Modifying the pi extension:**
 1. `pi/index.ts` registers the servers, runs the SessionStart directive, and wires the two gates —
@@ -224,7 +227,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `api_read_restriction.bats` | `api_read`'s GET-only method allow-list versus `api`'s full method access |
 | `check_api_tools.bats` | Dedicated API-tool enforcement for the Claude Code tool namespace and the sanitized one Codex and pi share |
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
-| `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure, and stdin bodies passed to gh unchanged |
+| `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
 | `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |
 | `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |

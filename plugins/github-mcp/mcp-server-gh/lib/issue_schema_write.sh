@@ -289,8 +289,6 @@ _gh_issue_schema_write() {
     _gh_run_split __raw write "${tool}" "${cmd[@]}" < <(printf '%s' "${body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
-        # gh api prints an HTTP error's JSON body on stdout, so discarding
-        # stderr alone would still return the error.
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
         return ${__exit}
     fi

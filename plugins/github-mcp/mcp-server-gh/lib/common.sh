@@ -223,8 +223,6 @@ _gh_capture_split() {
 # Run a tool's gh command and build the tool's result from its stdout and
 # stderr. gh prints notices on stderr even when it succeeds (an agent hint
 # after gh pr view, for example), so a successful result leaves stderr out.
-# Globals:
-#   MCP_CALL_TMPDIR (read)
 # Arguments:
 #   $1 name of the caller's variable that receives the result,
 #   $2 read or write; on success a write result is stderr when stdout is

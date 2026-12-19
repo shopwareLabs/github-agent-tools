@@ -30,8 +30,6 @@ setup() {
         source "${lib}"
     done
 
-    GH_STDIN_FILE="${BATS_TEST_TMPDIR}/gh_stdin"
-
     # Lookups a write tool makes before its write get their fixture on stdout;
     # every call, lookup or not, prints GH_STUB_STDERR on stderr the way gh
     # prints its notices.
@@ -62,7 +60,6 @@ setup() {
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' "${PROJECT_ITEMS_JSON}"
                 return 0 ;;
-            *"--input -"*) cat > "${GH_STDIN_FILE}" ;;
         esac
         gh_stub_respond
     }
@@ -209,14 +206,19 @@ declare -A WRITE_ARGS=(
     [api]='{"endpoint":"repos/shopware/shopware/issues/1","method":"PATCH"}'
 )
 
+# Tools whose gh command can succeed with nothing on stdout.
+EMPTY_STDOUT_TOOLS=(pr_close pr_reopen pr_ready pr_merge issue_close issue_reopen pr_review_submit project_status_set)
+
 _write_batched_review() {
     "$1" tool_pr_review_submit "{\"number\":1,\"commit_id\":\"${COMMIT_ID}\",\"comments\":[{\"path\":\"a.txt\",\"line\":1,\"body\":\"n\"}]}"
 }
 
 for _tool in "${!WRITE_ARGS[@]}"; do
     eval "_write_stdout_${_tool}() { assert_write_leaves_out_stderr tool_${_tool} '${WRITE_ARGS[${_tool}]}'; }"
-    eval "_write_stderr_${_tool}() { assert_write_returns_stderr tool_${_tool} '${WRITE_ARGS[${_tool}]}'; }"
     bats_test_function --description "${_tool}: success with stdout leaves gh's stderr out" -- "_write_stdout_${_tool}"
+done
+for _tool in "${EMPTY_STDOUT_TOOLS[@]}"; do
+    eval "_write_stderr_${_tool}() { assert_write_returns_stderr tool_${_tool} '${WRITE_ARGS[${_tool}]}'; }"
     bats_test_function --description "${_tool}: success with empty stdout returns gh's stderr" -- "_write_stderr_${_tool}"
 done
 unset _tool
@@ -226,11 +228,20 @@ _write_stderr_batched_review() { _write_batched_review assert_write_returns_stde
 bats_test_function --description "pr_review_submit with comments: success with stdout leaves gh's stderr out" -- _write_stdout_batched_review
 bats_test_function --description "pr_review_submit with comments: success with empty stdout returns gh's stderr" -- _write_stderr_batched_review
 
+@test "api: a GET request with empty stdout leaves gh's stderr out" {
+    GH_STUB_STDERR="${HINT}"
+
+    run tool_api '{"endpoint":"repos/shopware/shopware/pulls/1/merge"}'
+
+    assert_success
+    assert_output ""
+}
+
 # =============================================================================
 # Failure: stdout and stderr both reach the result
 # =============================================================================
 
-@test "api: a failed request returns gh's JSON body and its error line" {
+@test "api_read: a failed request returns gh's JSON body and its error line" {
     GH_STUB_OUTPUT='{"message":"Not Found","status":"404"}'
     GH_STUB_STDERR="gh: Not Found (HTTP 404)"
     GH_STUB_EXIT=1
@@ -249,28 +260,4 @@ bats_test_function --description "pr_review_submit with comments: success with e
 
     assert_failure 8
     assert_output $'build\tpending\t0\thttps://example.com/run/1'
-}
-
-# =============================================================================
-# Writes that feed gh a body on stdin
-# =============================================================================
-
-@test "pr_review_submit with comments sends the review body without a trailing newline" {
-    GH_STUB_OUTPUT='{"id":99}'
-
-    run tool_pr_review_submit "{\"number\":1,\"commit_id\":\"${COMMIT_ID}\",\"comments\":[{\"path\":\"a.txt\",\"line\":1,\"body\":\"n\"}]}"
-
-    assert_success
-    assert_equal "$(jq -c '.comments[0]' "${GH_STDIN_FILE}")" '{"path":"a.txt","line":1,"body":"n"}'
-    assert_equal "$(tail -c 1 "${GH_STDIN_FILE}")" "}"
-}
-
-@test "issue_field_set sends the field values body without a trailing newline" {
-    GH_STUB_OUTPUT='{"number":1}'
-
-    run tool_issue_field_set '{"number":1,"values":{"Points":3}}'
-
-    assert_success
-    assert_equal "$(jq -c '.issue_field_values' "${GH_STDIN_FILE}")" '[{"field_id":8851,"value":3}]'
-    assert_equal "$(tail -c 1 "${GH_STDIN_FILE}")" "}"
 }

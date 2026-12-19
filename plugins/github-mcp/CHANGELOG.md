@@ -55,9 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detects an agent caller. That hint became part of the result, and a `pr_view` with `fields` and
   `jq_filter` failed with a jq parse error (#31).
 - A write tool whose `gh` command prints nothing on stdout returns what `gh` printed on stderr, so
-  `pr_close`, `pr_reopen`, `pr_ready`, and `issue_close` still report `gh`'s confirmation, or that
-  the pull request or issue already had that state. This now also holds with `suppress_errors`,
-  which used to make these results empty.
+  `pr_close`, `pr_reopen`, `pr_ready`, `pr_merge`, `issue_close`, and `issue_reopen` still report
+  `gh`'s confirmation, or that the pull request or issue already had that state. This now also
+  holds with `suppress_errors`, which used to make these results empty.
 - `project_status_set` finds the item when `gh project item-list` prints a notice on stderr.
   Before, the notice made the item list unreadable and the tool reported the item as not in the
   project.

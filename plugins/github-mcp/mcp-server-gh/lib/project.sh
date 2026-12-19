@@ -291,9 +291,14 @@ tool_project_status_set() {
     fi
 
     # Find the item ID by listing project items and matching the URL
-    local item_id item_list item_list_err
+    local item_id item_list item_list_err item_list_exit=0
     _gh_capture_split item_list item_list_err \
-        gh project item-list "${project_number}" --owner "${effective_owner}" --format json || true
+        gh project item-list "${project_number}" --owner "${effective_owner}" --format json || item_list_exit=$?
+    if [[ ${item_list_exit} -ne 0 ]]; then
+        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list project items: ${item_list_err:-${item_list}}"
+        return 1
+    fi
     item_id=$(printf '%s' "${item_list}" | \
         jq -r --arg url "${item_url}" '.items[] | select(.content.url == $url) | .id' 2>/dev/null) || true
 

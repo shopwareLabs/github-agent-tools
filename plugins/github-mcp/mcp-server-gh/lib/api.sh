@@ -2,7 +2,7 @@
 # Raw GitHub API tool for gh-tooling MCP server
 # Tools: api
 
-# Read-only API tool. Identical to tool_api but restricted to GET method.
+# Read-only API tool. Refuses every method but GET, then runs tool_api.
 # Used by the read server to prevent write operations through the API escape hatch.
 tool_api_read() {
     local args="$1"
@@ -28,8 +28,8 @@ tool_api_read() {
 #   repos/{owner}/{repo}/actions/runs/{run_id}/jobs
 #   repos/{owner}/{repo}/pulls/comments/{comment_id}
 #   search/issues (use -f q="..." for query params)
-# A second argument of read builds the result the way read tools do; the
-# write server passes none.
+# A GET request, or a second argument of read, builds the result the way read
+# tools do; the write server passes none.
 tool_api() {
     local args="$1" mode="${2:-write}"
 
@@ -64,6 +64,7 @@ tool_api() {
             return 1
             ;;
     esac
+    [[ "${method}" == "GET" ]] && mode="read"
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
 

@@ -10,7 +10,7 @@ All gh-tooling MCP tools accept these parameters:
 
 | Parameter         | Type    | Default | Description                                                             |
 |-------------------|---------|---------|-------------------------------------------------------------------------|
-| `suppress_errors` | boolean | `false` | Silence stderr; errors produce empty output instead of an error message |
+| `suppress_errors` | boolean | `false` | A failure produces empty output instead of an error message             |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
 A successful call builds its result from what `gh` prints on stdout. Notices `gh` prints on stderr, such as its hint to listen for pull request events instead of polling, are left out, so they never reach a `jq_filter`.
@@ -584,7 +584,7 @@ All gh-tooling-write MCP tools except `comment_edit` accept these parameters. `c
 | `suppress_errors` | boolean | `false` | A failure produces empty output instead of an error message             |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
-A successful call returns what `gh` prints on stdout. When stdout is empty, it returns what `gh` prints on stderr instead: `gh pr close`, `gh pr reopen`, `gh pr ready` and `gh issue close` print their confirmation, or a notice that the item already had that state, only there.
+A successful call returns what `gh` prints on stdout. When stdout is empty, it returns what `gh` prints on stderr instead: `gh pr close`, `gh pr reopen`, `gh pr ready`, `gh pr merge`, `gh issue close` and `gh issue reopen` print their confirmation, or a notice that the item already had that state, only there. An `api` GET request returns stdout alone, like a read tool.
 
 Unknown parameters are rejected at the MCP layer (`additionalProperties: false`), the same as on the read server. A misspelled or unsupported field (e.g. `body_file` on `pr_edit`) returns an error naming the allowed parameters instead of being silently dropped from the write.
 
