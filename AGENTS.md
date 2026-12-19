@@ -123,8 +123,9 @@ file in the same PR — the lock and the vendored copy have to move together or 
 
 Use conventional-commit format. The `commit-message-writer:writing-commit-messages` skill is
 available globally and can generate them. If project-specific rules are needed, put the shared
-overlay at `.claude/hook-contexts/writing-commit-messages.md`: Claude Code delivers it through
-project hooks, while Codex requires a root `AGENTS.override.md` reference. Do not `git add` or
+overlay at `.agents/extensions/commit-message-writer/writing-commit-messages.md`: Claude Code
+and pi read it through the `commit-message-writer` plugin and package, while Codex requires a root
+`AGENTS.override.md` reference. Do not `git add` or
 commit until asked.
 
 ## Development Workflow
