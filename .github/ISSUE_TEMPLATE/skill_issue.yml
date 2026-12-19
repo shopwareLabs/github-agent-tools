@@ -31,7 +31,7 @@ body:
       label: "Which skill?"
       description: "Select the plugin and skill that had issues"
       options:
-        - plugin-setup / github-mcp-setting-up
+        - github-mcp-extension-setup / setting-up-github-mcp-extension
         - Other
     validations:
       required: true
@@ -184,7 +184,7 @@ body:
     attributes:
       label: "Plugin Version"
       description: "Run `/plugin list` and paste the version shown for this plugin"
-      placeholder: "e.g., plugin-setup@1.0.0"
+      placeholder: "e.g., github-mcp-extension-setup@2.0.0"
     validations:
       required: true
 

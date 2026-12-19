@@ -8,7 +8,7 @@ plugins/github-mcp/
 ├── REFERENCE.md                        # Full tool parameter docs and examples
 ├── AGENTS.md                           # LLM navigation guide (this file)
 ├── CHANGELOG.md                        # Version history
-├── SETUP.md                            # Interactive setup procedure (kept byte-identical to plugin-setup's copy)
+├── SETUP.md                            # Interactive setup procedure (kept byte-identical to github-mcp-extension-setup's copy)
 │
 ├── .claude-plugin/plugin.json          # Claude Code plugin manifest
 ├── .codex-plugin/plugin.json           # Codex plugin manifest + inline MCP registrations

@@ -1,14 +1,14 @@
 ---
-name: github-mcp-setting-up
-version: 1.0.0
+name: setting-up-github-mcp-extension
+version: 2.0.0
 description: Use this skill when the user just installed the github-mcp plugin and needs to configure it, asks "help me set up github-mcp" or for guidance on configuring GitHub tooling for this session, or when the github-mcp MCP tools fail with authentication or missing-repo errors. Verifies the gh CLI is installed and authenticated, checks that jq is available, and optionally creates .mcp-gh-tooling.json to set a default repository, enable the write server, and configure label definitions.
 model: sonnet
 allowed-tools: Bash, Read, Write, Glob, AskUserQuestion
 ---
 
-# Plugin Setup
+# Setting Up the github-mcp Extension
 
-Interactive setup assistant. Read references/plugin-setup.md for all plugin-specific details including prerequisites, configuration files, validation steps, and post-setup instructions.
+Interactive setup assistant. Read references/extension-setup.md for all plugin-specific details including prerequisites, configuration files, validation steps, and post-setup instructions.
 
 ## Workflow
 

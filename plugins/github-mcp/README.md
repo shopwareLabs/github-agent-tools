@@ -57,17 +57,17 @@ loads the package.
 
 ### Interactive Setup (Claude Code only)
 
-Install the `plugin-setup` plugin, then ask Claude to help you set up github-mcp:
+Install the `github-mcp-extension-setup` plugin, then ask Claude to help you set up github-mcp:
 
 ```bash
-/plugin install plugin-setup@github-agent-tools
+/plugin install github-mcp-extension-setup@github-agent-tools
 ```
 
 ```
 Help me set up github-mcp
 ```
 
-The `github-mcp-setting-up` skill verifies prerequisites (`gh`, `jq`) and optionally creates a config file with a default repository. It uses Claude Code-specific interaction and permission settings, so it is not listed in the Codex marketplace. Codex and pi users configure the plugin manually as described below.
+The `setting-up-github-mcp-extension` skill verifies prerequisites (`gh`, `jq`) and optionally creates a config file with a default repository. It uses Claude Code-specific interaction and permission settings, so it is not listed in the Codex marketplace. Codex and pi users configure the plugin manually as described below.
 
 ### Verification
 

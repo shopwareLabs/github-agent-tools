@@ -13,6 +13,6 @@
   },
   "plugins": [
     { "name": "github-mcp", "source": "./plugins/github-mcp" },
-    { "name": "plugin-setup", "source": "./plugins/plugin-setup" }
+    { "name": "github-mcp-extension-setup", "source": "./plugins/github-mcp-extension-setup" }
   ]
 }

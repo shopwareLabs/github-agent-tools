@@ -47,16 +47,16 @@
   | `README.md` | Marketplace pitch, per-host install commands, component summary, pointers into plugin docs | Root README | enforced |
   | `AGENTS.md` | Three-host model, runtime-vs-docs file split, repository architecture, development workflow, version bumps, test commands, pre-release checklist, release and distribution | Architecture document | enforced |
   | `AGENTS.override.md` | Codex root override: delegates to `AGENTS.md` and registers the software-writer extension blocks | LLM override instruction file | enforced |
-  | `CLAUDE.md`, `plugins/plugin-setup/CLAUDE.md` | Nothing; a one-line `@AGENTS.md` import. Gitignored and local to each checkout: never the home for a shared fact | LLM pointer file | not applicable |
+  | `CLAUDE.md`, `plugins/github-mcp-extension-setup/CLAUDE.md` | Nothing; a one-line `@AGENTS.md` import. Gitignored and local to each checkout: never the home for a shared fact | LLM pointer file | not applicable |
   | `plugins/github-mcp/README.md` | Configuration keys and lookup order, tool catalog and tool counts, write server, label semantics, enforcement layers, blocked commands, pi notes, troubleshooting, dependencies | Module README | enforced, except the install command blocks in §Quick Start and the opening disclaimer callout: exempt duplicates of the root README because this file is the npm package homepage and must stand alone |
   | `plugins/github-mcp/AGENTS.md` | Plugin file layout, config-loading internals, protocol flow, tool dispatch convention, standard execution block, task-to-file navigation, suite-to-coverage table | Module architecture and navigation document | enforced |
   | `plugins/github-mcp/REFERENCE.md` | Per-tool parameters and examples | Reference | enforced |
-  | `plugins/github-mcp/SETUP.md`, `plugins/plugin-setup/skills/github-mcp-setting-up/references/plugin-setup.md` | Interactive setup procedure, permission groups | Guide; byte-identical copy | exempt: kept byte-identical to each other |
-  | `plugins/plugin-setup/README.md` | Setup-plugin skill usage and behavior; points to the root README for plugin installation and to `plugins/plugin-setup/AGENTS.md` for skill layout and sync | Module README | enforced |
-  | `plugins/plugin-setup/AGENTS.md` | Skill layout, setup-copy sync procedure, design decisions | Module navigation document | enforced |
-  | `plugins/github-mcp/CHANGELOG.md`, `plugins/plugin-setup/CHANGELOG.md` | Released changes per version, under `## [Unreleased]` and dated `## [x.y.z] - YYYY-MM-DD` headings | Changelog | exempt: each entry restates what its release changed |
+  | `plugins/github-mcp/SETUP.md`, `plugins/github-mcp-extension-setup/skills/setting-up-github-mcp-extension/references/extension-setup.md` | Interactive setup procedure, permission groups | Guide; byte-identical copy | exempt: kept byte-identical to each other |
+  | `plugins/github-mcp-extension-setup/README.md` | Extension setup plugin skill usage and behavior; points to the root README for plugin installation and to `plugins/github-mcp-extension-setup/AGENTS.md` for skill layout and sync | Module README | enforced |
+  | `plugins/github-mcp-extension-setup/AGENTS.md` | Skill layout, setup-copy sync procedure, design decisions | Module navigation document | enforced |
+  | `plugins/github-mcp/CHANGELOG.md`, `plugins/github-mcp-extension-setup/CHANGELOG.md` | Released changes per version, under `## [Unreleased]` and dated `## [x.y.z] - YYYY-MM-DD` headings | Changelog | exempt: each entry restates what its release changed |
 
-  Runtime prompt text under `plugins/github-mcp/hooks/prompts/*.md` and `plugins/plugin-setup/skills/*/SKILL.md` are runtime files, not documentation surfaces.
+  Runtime prompt text under `plugins/github-mcp/hooks/prompts/*.md` and `plugins/github-mcp-extension-setup/skills/*/SKILL.md` are runtime files, not documentation surfaces.
 
 ## Post-Step-6
 

@@ -3,7 +3,7 @@
 # GitHub Agent Tools - Technical Reference
 
 This repository packages the `github-mcp` plugin — GitHub CLI tools delivered over MCP — as its
-own installable marketplace, alongside a small optional `plugin-setup` helper. It was extracted
+own installable marketplace, alongside a small optional `github-mcp-extension-setup` helper. It was extracted
 from [shopwareLabs/ai-coding-tools](https://github.com/shopwareLabs/ai-coding-tools).
 
 > **Plugin name vs. server names.** The installable plugin is `github-mcp`, but its two MCP
@@ -23,7 +23,7 @@ root as an npm package and loads its extension from the package entry point
 definition and scripts are shared. Keep the MCP server scripts and hook behavior as the single core
 for every host.
 
-The separate `plugin-setup` plugin remains Claude Code-only because its skill uses Claude Code
+The separate `github-mcp-extension-setup` plugin remains Claude Code-only because its skill uses Claude Code
 interaction and permission-setting features. Do not list it in the Codex marketplace unless that
 runtime is ported and tested independently.
 
@@ -43,7 +43,7 @@ directly — treat them as you would any source file. For `github-mcp` these are
 
 The `github-mcp` plugin ships MCP servers, hooks, and (for pi) the extension that adapts them —
 no skills, slash commands, or agents.
-The separate `plugin-setup` plugin ships one skill (`github-mcp-setting-up`); its `skills/*/SKILL.md`
+The separate `github-mcp-extension-setup` plugin ships one skill (`setting-up-github-mcp-extension`); its `skills/*/SKILL.md`
 is a runtime file. If `github-mcp` gains its own `skills/*/SKILL.md`, `commands/*.md`, or
 `agents/*.md` later, those are runtime files too.
 
@@ -60,13 +60,13 @@ where that host's `plugin.json` provides the full metadata and runtime wiring.
 
 ```
 .agents/plugins/marketplace.json         # Codex registry → github-mcp
-.claude-plugin/marketplace.json          # Claude Code registry → github-mcp + plugin-setup
+.claude-plugin/marketplace.json          # Claude Code registry → github-mcp + github-mcp-extension-setup
 plugins/
   github-mcp/                            # THE PLUGIN: GitHub CLI MCP servers + enforcement hooks
     .claude-plugin/plugin.json           # Claude Code metadata
     .codex-plugin/plugin.json            # Codex metadata + MCP registrations
     .mcp.json · hooks/ · mcp-server-gh/ · shared/ · docs
-  plugin-setup/                          # optional Claude Code-only setup skill
+  github-mcp-extension-setup/            # optional Claude Code-only setup skill
     .claude-plugin/plugin.json · skills/
 plugin-tests/                            # BATS suites (mirror the plugin structure)
 .github/ISSUE_TEMPLATE/                  # GitHub issue forms; dropdowns generated from the plugins
@@ -91,7 +91,7 @@ and release version aligned, while allowing host-specific component registration
 - **Hooks** (`hooks/hooks.json` + scripts) — a SessionStart directive plus PreToolUse enforcement
   that redirects `gh` bash calls to the MCP tools.
 
-`plugin-setup` is a Claude Code-only skill plugin: it bundles the `github-mcp-setting-up` skill,
+`github-mcp-extension-setup` is a Claude Code-only skill plugin: it bundles the `setting-up-github-mcp-extension` skill,
 whose reference file is a byte-identical copy of `plugins/github-mcp/SETUP.md`. It has no MCP
 servers or hooks and is meant to be installed for setup and uninstalled afterward.
 
@@ -140,7 +140,7 @@ convention. Update `plugins/github-mcp/README.md` and `REFERENCE.md` when tool b
 
 Edit the version in `plugins/github-mcp/.claude-plugin/plugin.json`,
 `plugins/github-mcp/.codex-plugin/plugin.json`, and root `package.json`, then add a matching
-`plugins/github-mcp/CHANGELOG.md` entry. `plugin-setup` is versioned independently in its own
+`plugins/github-mcp/CHANGELOG.md` entry. `github-mcp-extension-setup` is versioned independently in its own
 Claude Code manifest and `CHANGELOG.md`; keep the `version` in each of its skills' SKILL.md
 frontmatter equal to that manifest version.
 
