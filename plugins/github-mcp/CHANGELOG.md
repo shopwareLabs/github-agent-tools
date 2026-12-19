@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The block message carries only instructions. It no longer mocks the model or ends with a list of
   reasons to use MCP tools.
 
+### Fixed
+
+- `commit_pulls` now sends a valid `jq` filter to `gh`. Bash ended the inline default
+  filter at the object literal's first `}`, which turned the default's closing `}]` into `]}`, and
+  the same `]}` was appended to a caller-supplied `jq_filter`. The default is now assigned outside
+  that expansion, and `jq_filter` is applied once by `gh` rather than a second time on the already
+  filtered output.
+
 ## [5.0.1] - 2026-10-03
 
 ### Fixed

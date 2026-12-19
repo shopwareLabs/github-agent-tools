@@ -27,7 +27,11 @@ tool_commit_pulls() {
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1
 
-    local effective_jq="${jq_filter:-[.[] | {number: .number, title: .title, url: .html_url, state: .state}]}"
+    # Keep the default out of ${jq_filter:-...}, which bash ends at the object's }.
+    local effective_jq="${jq_filter}"
+    if [[ -z "${effective_jq}" ]]; then
+        effective_jq='[.[] | {number: .number, title: .title, url: .html_url, state: .state}]'
+    fi
 
     local -a cmd=("gh" "api" "repos/${effective_repo}/commits/${sha}/pulls" "--jq" "${effective_jq}")
 
@@ -42,5 +46,5 @@ tool_commit_pulls() {
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
-    _gh_post_process "${__raw}" "${jq_filter}" "" "" "" "" ""
+    echo "${__raw}"
 }
