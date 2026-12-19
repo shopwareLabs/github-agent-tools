@@ -286,15 +286,9 @@ _gh_issue_schema_write() {
 
     log "INFO" "${tool}: ${cmd[*]} ${body}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$(printf '%s' "${body}" | "${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$(printf '%s' "${body}" | "${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write "${tool}" "${cmd[@]}" < <(printf '%s' "${body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
-        # gh api prints an HTTP error's JSON body on stdout, so discarding
-        # stderr alone would still return the error.
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
         return ${__exit}
     fi

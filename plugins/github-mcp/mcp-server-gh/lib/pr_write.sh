@@ -64,11 +64,7 @@ tool_pr_create() {
 
     log "INFO" "pr_create: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_create "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -131,11 +127,7 @@ tool_pr_edit() {
 
     log "INFO" "pr_edit: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_edit "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -172,11 +164,7 @@ tool_pr_ready() {
 
     log "INFO" "pr_ready: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_ready "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -235,11 +223,7 @@ tool_pr_merge() {
 
     log "INFO" "pr_merge: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_merge "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -279,11 +263,7 @@ tool_pr_close() {
 
     log "INFO" "pr_close: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_close "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -320,11 +300,7 @@ tool_pr_reopen() {
 
     log "INFO" "pr_reopen: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write pr_reopen "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

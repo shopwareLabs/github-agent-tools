@@ -2,7 +2,7 @@
 # Raw GitHub API tool for gh-tooling MCP server
 # Tools: api
 
-# Read-only API tool. Identical to tool_api but restricted to GET method.
+# Read-only API tool. Refuses every method but GET, then runs tool_api.
 # Used by the read server to prevent write operations through the API escape hatch.
 tool_api_read() {
     local args="$1"
@@ -28,8 +28,9 @@ tool_api_read() {
 #   repos/{owner}/{repo}/actions/runs/{run_id}/jobs
 #   repos/{owner}/{repo}/pulls/comments/{comment_id}
 #   search/issues (use -f q="..." for query params)
+# A GET request builds the result the way read tools do.
 tool_api() {
-    local args="$1"
+    local args="$1" mode="write"
 
     local endpoint method jq_filter paginate fields suppress_errors fallback max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
@@ -62,6 +63,7 @@ tool_api() {
             return 1
             ;;
     esac
+    [[ "${method}" == "GET" ]] && mode="read"
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
 
@@ -79,11 +81,7 @@ tool_api() {
 
     log "INFO" "api: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

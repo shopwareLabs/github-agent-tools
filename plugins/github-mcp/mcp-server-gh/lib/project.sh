@@ -41,11 +41,7 @@ tool_project_list() {
 
     log "INFO" "project_list: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read project_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -84,11 +80,7 @@ tool_project_view() {
 
     log "INFO" "project_view: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read project_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -229,11 +221,7 @@ tool_project_item_add() {
 
     log "INFO" "project_item_add: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write project_item_add "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
@@ -303,8 +291,15 @@ tool_project_status_set() {
     fi
 
     # Find the item ID by listing project items and matching the URL
-    local item_id
-    item_id=$(gh project item-list "${project_number}" --owner "${effective_owner}" --format json 2>&1 | \
+    local item_id item_list item_list_err item_list_exit=0
+    _gh_capture_split item_list item_list_err \
+        gh project item-list "${project_number}" --owner "${effective_owner}" --format json || item_list_exit=$?
+    if [[ ${item_list_exit} -ne 0 ]]; then
+        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list project items: ${item_list_err:-${item_list}}"
+        return 1
+    fi
+    item_id=$(printf '%s' "${item_list}" | \
         jq -r --arg url "${item_url}" '.items[] | select(.content.url == $url) | .id' 2>/dev/null) || true
 
     if [[ -z "${item_id}" ]]; then
@@ -322,11 +317,7 @@ tool_project_status_set() {
 
     log "INFO" "project_status_set: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw write project_status_set "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}

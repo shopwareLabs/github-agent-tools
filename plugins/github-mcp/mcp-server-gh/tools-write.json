@@ -42,7 +42,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -106,7 +106,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -160,7 +160,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -188,7 +188,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -240,7 +240,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -272,7 +272,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -300,7 +300,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -350,7 +350,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -400,7 +400,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -437,7 +437,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -465,7 +465,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -497,7 +497,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -576,7 +576,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -608,7 +608,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -744,7 +744,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -824,7 +824,7 @@
           "number": { "type": ["integer", "string"], "description": "Issue number." },
           "type": { "type": ["string", "null"], "description": "Issue type name, or null to clear the issue's type." },
           "repo": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json." },
-          "suppress_errors": { "type": "boolean", "description": "Discard stderr output. When true, gh errors are silenced.", "default": false },
+          "suppress_errors": { "type": "boolean", "description": "When true, gh errors are silenced.", "default": false },
           "fallback": { "type": "string", "description": "Text to return if the gh command fails (non-zero exit)." }
         },
         "additionalProperties": false
@@ -840,7 +840,7 @@
           "number": { "type": ["integer", "string"], "description": "Issue number." },
           "values": { "type": "object", "description": "The complete set of field values, keyed by field name: single-select takes an option name, multi-select takes an array of option names, date takes 'YYYY-MM-DD', number takes a number, text takes a string. Pass {} to clear every field value." },
           "repo": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json." },
-          "suppress_errors": { "type": "boolean", "description": "Discard stderr output. When true, gh errors are silenced.", "default": false },
+          "suppress_errors": { "type": "boolean", "description": "When true, gh errors are silenced.", "default": false },
           "fallback": { "type": "string", "description": "Text to return if the gh command fails (non-zero exit)." }
         },
         "additionalProperties": false

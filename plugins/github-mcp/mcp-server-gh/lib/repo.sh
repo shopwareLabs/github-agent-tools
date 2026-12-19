@@ -29,11 +29,7 @@ tool_repo_tree() {
         cmd=("gh" "api" "repos/${owner}/${repo}/git/trees/${tree_ref}?recursive=1")
 
         log "INFO" "repo_tree (recursive): ${cmd[*]}"
-        if [[ "${suppress_errors}" == "true" ]]; then
-            __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-        else
-            __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-        fi
+        _gh_run_split __raw read repo_tree "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -62,11 +58,7 @@ tool_repo_tree() {
         cmd=("gh" "api" "${endpoint}")
 
         log "INFO" "repo_tree: ${cmd[*]}"
-        if [[ "${suppress_errors}" == "true" ]]; then
-            __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-        else
-            __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-        fi
+        _gh_run_split __raw read repo_tree "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
@@ -169,11 +161,7 @@ tool_repo_file() {
 
     log "INFO" "repo_file: ${cmd[*]}"
     local __raw __exit=0
-    if [[ "${suppress_errors}" == "true" ]]; then
-        __raw=$("${cmd[@]}" 2>/dev/null) || __exit=$?
-    else
-        __raw=$("${cmd[@]}" 2>&1) || __exit=$?
-    fi
+    _gh_run_split __raw read repo_file "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

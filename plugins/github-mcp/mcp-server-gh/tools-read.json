@@ -40,7 +40,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -126,7 +126,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -192,7 +192,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -238,7 +238,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -293,7 +293,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -343,7 +343,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -388,7 +388,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -433,7 +433,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -497,7 +497,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -558,7 +558,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -607,7 +607,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -688,7 +688,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -762,7 +762,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -849,7 +849,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message.",
             "default": false
           },
           "fallback": {
@@ -886,7 +886,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -955,7 +955,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -992,7 +992,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -1026,7 +1026,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -1082,7 +1082,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -1189,7 +1189,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1260,7 +1260,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1339,7 +1339,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1405,7 +1405,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1462,7 +1462,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1555,7 +1555,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1648,7 +1648,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr. In batch mode, a repo whose lookup fails is skipped instead of failing the whole call.",
+            "description": "When true, gh errors are silenced. In batch mode, a repo whose lookup fails is skipped instead of failing the whole call.",
             "default": false
           },
           "fallback": {
@@ -1709,7 +1709,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output. When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
             "default": false
           },
           "fallback": {
@@ -1745,7 +1745,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1777,7 +1777,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1816,7 +1816,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {
@@ -1870,7 +1870,7 @@
           },
           "suppress_errors": {
             "type": "boolean",
-            "description": "Discard stderr output.",
+            "description": "When true, gh errors are silenced.",
             "default": false
           },
           "fallback": {

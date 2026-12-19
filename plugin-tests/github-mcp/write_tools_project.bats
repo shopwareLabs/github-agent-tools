@@ -177,3 +177,16 @@ setup() {
     assert_failure
     assert_output --partial "not found in project"
 }
+
+@test "project_status_set returns gh's error when item-list fails" {
+    gh() {
+        if [[ "$*" == *"item-list"* ]]; then
+            printf '%s\n' "HTTP 401: Bad credentials" >&2
+            return 1
+        fi
+        return 0
+    }
+    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done"}'
+    assert_failure
+    assert_output --partial "could not list project items: HTTP 401"
+}
