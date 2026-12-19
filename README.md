@@ -31,6 +31,8 @@ The MCP servers use the assistant-neutral [Model Context Protocol](https://model
 
 Restart Claude Code after installation for the MCP servers to initialize.
 
+Optional setup: install `github-mcp-extension-setup@github-agent-tools` with `/plugin install github-mcp-extension-setup@github-agent-tools`, ask Claude to *"set up github-mcp"*, then uninstall it when setup is complete.
+
 ### Codex
 
 ```bash
@@ -39,6 +41,8 @@ codex plugin add github-mcp@github-agent-tools
 ```
 
 Start a new Codex task after installation. Open `/hooks` to review and trust the bundled enforcement hooks; Codex skips untrusted plugin hooks.
+
+Optional setup: run `codex plugin add github-mcp-extension-setup@github-agent-tools`, then ask Codex to *"set up github-mcp"*. Uninstall the setup plugin when setup is complete.
 
 ### pi
 
@@ -58,9 +62,10 @@ Run one of the two, never both: installing from both sources loads the extension
 
 A new pi session or `/reload` loads the package.
 
+The package also ships the `setting-up-github-mcp-extension` skill. Run `/skill:setting-up-github-mcp-extension` from the project root to configure `.mcp-gh-tooling.json` interactively.
+
 The read server (`gh-tooling`) is always active. The write server (`gh-tooling-write`) is opt-in via `enable_write_server: true` in a `.mcp-gh-tooling.json` config file. Configuration is optional — the read server works out of the box when `gh` is authenticated.
 
-**Optional Claude Code setup:** the companion `github-mcp-extension-setup` plugin remains Claude Code-only because it uses Claude Code interaction and permission settings. Install it with `/plugin install github-mcp-extension-setup@github-agent-tools`, ask Claude to *"set up github-mcp"*, then uninstall it when setup is complete. Codex and pi users configure `.mcp-gh-tooling.json` manually as described in the plugin guide.
 
 ## 🧩 What's Inside
 
@@ -68,6 +73,7 @@ The read server (`gh-tooling`) is always active. The write server (`gh-tooling-w
 |------------|------------------------------------------------------------------------------------------------------|
 | 🔌 MCP     | Two servers: `gh-tooling` (read tools) and `gh-tooling-write` (write tools, gated)                    |
 | 🪝 Hooks   | SessionStart directive + PreToolUse enforcement that redirects `gh` bash calls to the MCP tools       |
+| 🧭 Setup   | Optional interactive setup skill for Claude Code, Codex, and pi                                |
 
 See [plugins/github-mcp/README.md](./plugins/github-mcp/README.md) for full configuration, the complete tool reference, and troubleshooting. See [plugins/github-mcp/REFERENCE.md](./plugins/github-mcp/REFERENCE.md) for per-tool parameter docs.
 

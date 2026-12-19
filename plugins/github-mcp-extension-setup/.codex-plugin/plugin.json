@@ -1,0 +1,21 @@
+{
+  "name": "github-mcp-extension-setup",
+  "version": "2.1.0",
+  "description": "Interactive setup skill for the github-mcp plugin on Claude Code, Codex, and pi.",
+  "author": {
+    "name": "Shopware Labs"
+  },
+  "license": "MIT",
+  "keywords": ["setup", "configuration", "github-mcp", "gh", "mcp", "skill"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "GitHub MCP Extension Setup",
+    "shortDescription": "Configure github-mcp for the current project.",
+    "longDescription": "Adds an interactive setup skill that verifies prerequisites, optionally creates .mcp-gh-tooling.json, pre-approves permissions on Claude Code, and validates the MCP servers across Claude Code, Codex, and pi.",
+    "developerName": "Shopware Labs",
+    "category": "Development",
+    "capabilities": ["Skill", "Setup"],
+    "websiteURL": "https://github.com/shopwareLabs/github-agent-tools",
+    "defaultPrompt": ["Set up github-mcp for this project."]
+  }
+}

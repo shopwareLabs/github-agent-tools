@@ -1,7 +1,7 @@
 {
   "name": "github-mcp-extension-setup",
-  "version": "2.0.0",
-  "description": "Interactive setup skill for the github-mcp plugin. Install it alongside github-mcp, ask Claude to \"set up github-mcp\", then uninstall it once configuration is complete.",
+  "version": "2.1.0",
+  "description": "Interactive setup skill for the github-mcp plugin on Claude Code, Codex, and pi. Install it alongside github-mcp, run the setup skill, then uninstall it once configuration is complete.",
   "author": {
     "name": "Shopware Labs"
   },

@@ -1,8 +1,10 @@
 # GitHub MCP Extension Setup
 
-Claude Code-only interactive setup skill for the [`github-mcp`](../github-mcp) plugin. Install this plugin alongside `github-mcp` and ask Claude to walk you through configuration. Uninstall it once setup is complete to keep the skill description surface small.
+Interactive setup skill for the [`github-mcp`](../github-mcp) plugin on Claude Code, Codex, and pi. Install it alongside `github-mcp` and run the setup skill to walk through configuration. Uninstall it once setup is complete to keep the skill description surface small.
 
 ## ⚡ Quick Start
+
+### Claude Code
 
 ```bash
 /plugin install github-mcp-extension-setup@github-agent-tools
@@ -14,13 +16,29 @@ Then ask Claude to set up the plugin you just installed:
 Help me set up github-mcp
 ```
 
+### Codex
+
+```bash
+codex plugin add github-mcp-extension-setup@github-agent-tools
+```
+
+Start a new Codex task and ask Codex to *"set up github-mcp"*.
+
+### pi
+
+The root `@shopwarelabs/github-agent-tools` package ships this skill. From the project root, run:
+
+```
+/skill:setting-up-github-mcp-extension
+```
+
 ## 🧩 Skills
 
 | Skill                              | Trigger                   | Source plugin |
 |------------------------------------|---------------------------|---------------|
 | `setting-up-github-mcp-extension`  | "set up github-mcp"       | `github-mcp`  |
 
-The skill checks prerequisites (`gh`, `jq`), creates or updates `.mcp-gh-tooling.json`, pre-approves the MCP tool permissions in `.claude/settings.local.json`, validates the result, and reports any remaining manual steps.
+The skill checks prerequisites (`gh`, `jq`), creates or updates `.mcp-gh-tooling.json`, pre-approves the MCP tool permissions in `.claude/settings.local.json` on Claude Code, validates the result, and reports the remaining host-specific manual steps.
 
 ## 🔗 How it stays in sync
 

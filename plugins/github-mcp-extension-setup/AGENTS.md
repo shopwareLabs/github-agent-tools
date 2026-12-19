@@ -4,7 +4,8 @@
 
 ```
 plugins/github-mcp-extension-setup/
-├── .claude-plugin/plugin.json    # Plugin metadata
+├── .claude-plugin/plugin.json    # Claude Code plugin metadata
+├── .codex-plugin/plugin.json     # Codex plugin metadata and skill registration
 ├── CHANGELOG.md                  # Version history
 ├── CLAUDE.md                     # Points to AGENTS.md
 ├── AGENTS.md                     # This file
@@ -38,6 +39,7 @@ When another plugin in this repo gains a `SETUP.md`:
 ## Key design decisions
 
 - **SETUP.md stays in the source plugin**, not here. The source plugin owns its setup procedure; this plugin only hosts the interactive skill that consumes it.
-- **Skill version matches this plugin's version**, not the source plugin's. Bump the skill's `version` frontmatter and `.claude-plugin/plugin.json` together.
+- **Skill version matches this plugin's version**, not the source plugin's. Bump the skill's `version` frontmatter and both plugin manifests together.
+- **Host coverage**: the skill runs on Claude Code, Codex, and pi. Every host configures `.mcp-gh-tooling.json`; only Claude Code pre-approves permissions in `.claude/settings.local.json`. The plugin is listed in the Claude Code and Codex marketplaces, and the root package ships its skill through `pi.skills`.
 - **Plugin-specific description** drives auto-routing. The description must name the source plugin (`github-mcp`) and likely user phrasing ("set up github-mcp") so the skill activates.
 - **No runtime components** — only a skill. No MCP server, no hooks, no commands, no agents. This keeps the plugin safe to uninstall after setup without disrupting `github-mcp`.
