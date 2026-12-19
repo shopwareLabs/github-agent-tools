@@ -34,7 +34,7 @@ body:
       description: "Select the plugin containing the component"
       options:
         - github-mcp
-        - plugin-setup
+        - github-mcp-extension-setup
         - Other
     validations:
       required: true

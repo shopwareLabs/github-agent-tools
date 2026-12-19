@@ -5,10 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-19
 
 ### Changed
-- The setup reference (`references/plugin-setup.md`) now includes the `comment_edit` permission
+- Renamed the plugin from `plugin-setup` to `github-mcp-extension-setup` and the skill from
+  `github-mcp-setting-up` to `setting-up-github-mcp-extension`. The skill's reference file moved
+  from `references/plugin-setup.md` to `references/extension-setup.md`.
+- The setup reference (`references/extension-setup.md`) now includes the `comment_edit` permission
   pattern, and the description of its "PR reviews and comments" group now mentions editing an
   existing comment.
 
