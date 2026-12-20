@@ -10,3 +10,5 @@ external-sources=true
 #   plugins/ and .github/scripts/ are clean without this — it only silences test-scaffolding
 #   false positives.
 disable=SC1091,SC2034,SC2329
+# SC2338: prefer == over = in bash test comparisons (ShellCheck 0.12.0 optional check).
+enable=require-double-equals
