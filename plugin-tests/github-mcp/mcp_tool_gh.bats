@@ -879,7 +879,7 @@ gh_respond_with_jq() {
 }
 
 # Scope: an owner/repo value in repo, then owner + bare repo, then owner alone,
-# then GH_DEFAULT_REPO. GH_DEFAULT_REPO is shopware/shopware in each test.
+# then GH_DEFAULT_REPO. GH_DEFAULT_REPO is shopware/shopware in each test unless the test clears it.
 _scope_argv_code()    { printf 'search\ncode\n%s\n--limit\n30\n--json\nrepository,path,textMatches\n--\ntest' "$1"; }
 _scope_argv_commits() { printf 'search\ncommits\n%s\n--limit\n20\n--json\nsha,commit\n--\ntest' "$1"; }
 
@@ -910,6 +910,8 @@ _test_scope_repo_beats_default() {
     GH_DEFAULT_REPO="shopware/shopware"
     assert_search_argv "tool_$1" '{"search":"test","repo":"acme/app"}' "$("_scope_argv_${1#search_}" $'--repo\nacme/app')"
 }
+_test_scope_none_code()    { GH_DEFAULT_REPO=""; assert_search_argv tool_search_code '{"search":"test"}' $'search\ncode\n--limit\n30\n--json\nrepository,path,textMatches\n--\ntest'; }
+_test_scope_none_commits() { GH_DEFAULT_REPO=""; assert_search_argv tool_search_commits '{"search":"test"}' $'search\ncommits\n--limit\n20\n--json\nsha,commit\n--\ntest'; }
 
 bats_test_function --description "search_code: an explicit owner beats GH_DEFAULT_REPO"           -- _test_scope_owner_beats_default search_code
 bats_test_function --description "search_commits: an explicit owner beats GH_DEFAULT_REPO"        -- _test_scope_owner_beats_default search_commits
@@ -921,6 +923,8 @@ bats_test_function --description "search_code: a user login with an underscore i
 bats_test_function --description "search_code: owner with a bare repo name searches owner/repo"   -- _test_scope_split_form search_code
 bats_test_function --description "search_commits: owner with a bare repo name searches owner/repo" -- _test_scope_split_form search_commits
 bats_test_function --description "search_commits: an explicit repo beats GH_DEFAULT_REPO"         -- _test_scope_repo_beats_default search_commits
+bats_test_function --description "search_code: an unscoped search adds no scope argument" -- _test_scope_none_code
+bats_test_function --description "search_commits: an unscoped search adds no scope argument" -- _test_scope_none_commits
 
 @test "search_code: a bare repo name without owner is rejected before gh runs" {
     gh() { touch "${BATS_TEST_TMPDIR}/gh_called"; echo '[]'; }
