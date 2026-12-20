@@ -613,6 +613,64 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
 }
 
 # =============================================================================
+# fields — tested via tool_api_read and tool_api
+# =============================================================================
+
+# Run a JSON body through the single --jq expression gh receives, failing on a
+# repeated --jq option the way gh's flag parser does.
+gh_respond_with_single_jq() {
+    local body="$1"
+    shift
+    local jq_arg="" jq_count=0 prev=""
+    local arg
+    for arg in "$@"; do
+        if [[ "${prev}" == "--jq" ]]; then
+            jq_arg="${arg}"
+            jq_count=$((jq_count + 1))
+        fi
+        prev="${arg}"
+    done
+    if [[ ${jq_count} -gt 1 ]]; then
+        echo "error: --jq flag repeated" >&2
+        return 1
+    fi
+    printf '%s\n' "${body}" | jq -c "${jq_arg}"
+}
+
+@test "api_read: fields selects the named JSON fields" {
+    gh() {
+        gh_respond_with_single_jq '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z","body":"text"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,created_at"}'
+    assert_success
+    assert_output '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z"}'
+}
+
+@test "api: fields trims spaces around field names" {
+    gh() {
+        gh_respond_with_single_jq '{"id":1,"title":"Fix","state":"open"}' "$@"
+    }
+    run tool_api '{"endpoint":"repos/shopware/shopware/pulls","method":"POST","fields":"id, title"}'
+    assert_success
+    assert_output '{"id":1,"title":"Fix"}'
+}
+
+@test "api_read: fields and jq_filter apply in one --jq, filter over selected fields" {
+    gh() {
+        gh_respond_with_single_jq '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z","body":"text"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,created_at","jq_filter":"{comment: .id, body: .body}"}'
+    assert_success
+    assert_output '{"comment":2080158371,"body":null}'
+}
+
+@test "api_read: fields rejects an empty field name" {
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,"}'
+    assert_failure
+    assert_output --partial "Invalid fields"
+}
+
+# =============================================================================
 # grep_pattern — tested via tool_run_logs
 # =============================================================================
 

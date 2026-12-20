@@ -1691,7 +1691,7 @@
           },
           "fields": {
             "type": "string",
-            "description": "Comma-separated fields for --jq '{field1, field2}' selection. Use 'jq_filter' for complex expressions."
+            "description": "Comma-separated JSON fields to return (e.g. 'id,created_at'). Use 'jq_filter' for complex expressions."
           },
           "max_lines": {
             "type": "integer",

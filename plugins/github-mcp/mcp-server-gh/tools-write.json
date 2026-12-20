@@ -19,7 +19,7 @@
           },
           "fields": {
             "type": "string",
-            "description": "jq expression for --jq flag on the gh api call."
+            "description": "Comma-separated JSON fields to return (e.g. 'id,created_at'). Use 'jq_filter' for complex expressions."
           },
           "jq_filter": {
             "type": "string",

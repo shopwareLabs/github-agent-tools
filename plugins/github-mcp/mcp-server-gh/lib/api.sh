@@ -67,6 +67,38 @@ tool_api() {
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
 
+    local fields_jq=""
+    if [[ -n "${fields}" ]]; then
+        local field rest="${fields},"
+        local -a field_names=()
+        while [[ -n "${rest}" ]]; do
+            field="${rest%%,*}"
+            rest="${rest#*,}"
+            field="${field#"${field%%[![:space:]]*}"}"
+            field="${field%"${field##*[![:space:]]}"}"
+            if [[ -z "${field}" ]]; then
+                echo "Error: Invalid fields: pass comma-separated field names (e.g. 'id,created_at'), got: '${fields}'"
+                return 1
+            fi
+            field_names+=("${field}")
+        done
+        fields_jq=$(jq -crn '$ARGS.positional
+            | map("\(@json): .[\(@json)]")
+            | "{" + join(", ") + "}"' --args "${field_names[@]}") || {
+            echo "Error: could not build a jq selection for fields: '${fields}'"
+            return 1
+        }
+    fi
+
+    local jq_expression="${jq_filter}"
+    if [[ -n "${fields_jq}" ]]; then
+        if [[ -n "${jq_filter}" ]]; then
+            jq_expression="(${fields_jq}) | (${jq_filter})"
+        else
+            jq_expression="${fields_jq}"
+        fi
+    fi
+
     local -a cmd=("gh" "api" "${endpoint}")
 
     # The endpoint is caller-chosen, so the body may be raw non-JSON (job logs,
@@ -76,8 +108,7 @@ tool_api() {
 
     [[ "${method}" != "GET" ]] && cmd+=("-X" "${method}")
     [[ "${paginate}" == "true" ]] && cmd+=("--paginate")
-    [[ -n "${fields}" ]] && cmd+=("--jq" "${fields}")
-    [[ -n "${jq_filter}" ]] && cmd+=("--jq" "${jq_filter}")
+    [[ -n "${jq_expression}" ]] && cmd+=("--jq" "${jq_expression}")
 
     log "INFO" "api: ${cmd[*]}"
     local __raw __exit=0
