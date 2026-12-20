@@ -114,13 +114,27 @@ assert_tool_ran() {
 @test "write server refuses an api call that posts through a body with no method" {
     write_config '{"enable_write_server": true, "block_api_tool_write": true}'
 
-    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues", "body": {"title": "Release notes"}}'
+    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues", "body": "{\"title\": \"Release notes\"}"}'
     assert_success
 
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
     [[ "${text}" == *"Use the issue_create MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
+}
+
+# Fails if a body overrides an explicit PATCH method, so the comment_edit rule is missed.
+@test "write server refuses a PATCH comment edit with a body" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues/comments/123", "method": "PATCH", "body": {"body": "Updated comment"}}'
+    assert_success
+
+    [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
+    local text
+    text=$(jq -r '.result.content[0].text' <<<"${output}")
+    [[ "${text}" == *"Use the comment_edit MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 

@@ -310,14 +310,19 @@ load_validator_for() {
     assert_output ""
 }
 
-@test "api refuses a body that is neither a string nor an object" {
-    # Fails if the body schema drops its type and lets a number or array reach gh as a payload.
+@test "api refuses an array body" {
+    # Fails if the body schema drops its type and lets an array reach gh as a payload.
     load_validator_for "$WRITE_TOOLS"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "body": [1, 2]}'
 
     assert_failure
     assert_output --partial "body expected string or object, got array"
+}
+
+@test "api refuses a number body" {
+    # Fails if the body schema drops its type and lets a number reach gh as a payload.
+    load_validator_for "$WRITE_TOOLS"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "body": 7}'
 

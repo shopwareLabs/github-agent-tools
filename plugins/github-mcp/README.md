@@ -210,7 +210,7 @@ Configuration is loaded in the following priority order:
 | Assignees    | `assignee_add`, `assignee_remove`                                            |
 | Sub-issues   | `sub_issue_add`, `sub_issue_remove`                                          |
 | Projects     | `project_item_add`, `project_status_set`                                     |
-| Raw API      | `api` (all HTTP methods, JSON request body, GraphQL)                         |
+| Raw API      | `api` (all HTTP methods, JSON request bodies, GraphQL)                       |
 
 ## Write Server
 
@@ -352,7 +352,7 @@ With `block_api_commands: true`, additionally blocks `gh api` bash calls for end
 
 ### Optional: MCP API Tool Blocking
 
-With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP.
+With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. The rules match REST endpoint paths; calls to endpoint `graphql`, including mutations, are not inspected.
 
 ### Commands NOT Blocked
 

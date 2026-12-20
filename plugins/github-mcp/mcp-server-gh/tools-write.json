@@ -13,7 +13,7 @@
           },
           "method": {
             "type": "string",
-            "description": "HTTP method. Defaults to GET, or to POST when 'body' is set and 'method' is omitted.",
+            "description": "HTTP method. Defaults to GET, or to POST when a non-empty 'body' is set and 'method' is omitted.",
             "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"]
           },
           "body": {

@@ -48,6 +48,18 @@ github_mcp_api_effective_method() {
     printf '%s\n' "${method}"
 }
 
+#######################################
+# Whether an api call carries a request body. A body counts when it is a
+# non-empty string or an object.
+# Arguments:
+#   $1 the call's arguments JSON.
+# Outputs:
+#   true or false.
+#######################################
+github_mcp_api_has_body() {
+    jq -r '(.body // "") != ""' <<<"$1"
+}
+
 # Whether text matches an extended regular expression. A here-string rather
 # than a pipe: under pipefail, grep -q closing the pipe early could fail the
 # writer and turn a match into a miss.
@@ -192,7 +204,46 @@ github_mcp_api_tool_rule() {
 
         # Issue metadata, including the issue type (PATCH)
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/issues/[0-9]+(\?|$)'; then
-            printf '%s\n' "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, or issue_type_set for the issue type."
+            printf '%s\n' "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, issue_type_set for the issue type, or issue_close/issue_reopen for state."
+            return 0
+        fi
+
+        # PR metadata (PATCH)
+        if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/pulls/[0-9]+/?$'; then
+            printf '%s\n' "pr_edit or pr_close or pr_reopen" "Use pr_edit for title, body, base, labels, and assignees, pr_close or pr_reopen for state."
+            return 0
+        fi
+
+        # Issue/PR labels
+        if [[ "${method}" == "POST" || "${method}" == "PUT" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/labels(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "label_remove" "Use label_remove with number, type, and labels."
+            else
+                printf '%s\n' "label_add" "Use label_add with number, type, and labels."
+            fi
+            return 0
+        fi
+
+        # Issue/PR assignees
+        if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/assignees(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "assignee_remove" "Use assignee_remove with number, type, and assignees."
+            else
+                printf '%s\n' "assignee_add" "Use assignee_add with number, type, and assignees."
+            fi
+            return 0
+        fi
+
+        # Sub-issues
+        if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/sub_issues?(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "sub_issue_remove" "Use sub_issue_remove with issue_number and sub_issue_number."
+            else
+                printf '%s\n' "sub_issue_add" "Use sub_issue_add with issue_number and sub_issue_number."
+            fi
             return 0
         fi
 

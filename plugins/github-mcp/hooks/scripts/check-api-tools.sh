@@ -18,17 +18,19 @@ source "${SCRIPT_DIR}/../../shared/api-tool-rules.sh"
 
 INPUT=$(cat)
 resolve_hook_context "$INPUT"
-IFS=$'\t' read -r TOOL_NAME ENDPOINT HAS_BODY METHOD < <(
+IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
     printf '%s' "$INPUT" | jq -r '[
         (.tool_name // ""),
         (.tool_input.endpoint // ""),
-        ((.tool_input.body // "") != ""),
         (.tool_input.method // "")
     ] | @tsv'
 )
 
 # Need endpoint to check
 [[ -z "$ENDPOINT" ]] && exit 0
+
+TOOL_INPUT=$(printf '%s' "$INPUT" | jq -c '.tool_input // {}')
+HAS_BODY=$(github_mcp_api_has_body "${TOOL_INPUT}")
 
 # Determine read vs write server
 IS_WRITE="false"

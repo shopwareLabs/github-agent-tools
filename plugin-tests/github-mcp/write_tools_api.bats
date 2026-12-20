@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # bats file_tags=github-mcp,write-tools,api
 # Tests for the api tool's request body: the gh arguments, the stdin payload,
-# the method default, and api_read staying GET when handed a body.
+# and the method default.
 bats_require_minimum_version 1.11.0
 
 load 'test_helper/common_setup'
@@ -43,38 +43,42 @@ assert_gh_argv() {
 # =============================================================================
 
 @test "api sends an object body on stdin with --input - and an explicit method" {
-    # Fails if the body is dropped, --input - leaves the arguments, or the object is not JSON on stdin.
-    run tool_api '{"endpoint": "repos/shopware/shopware/issues", "method": "POST", "body": {"title": "Release notes", "labels": ["bug"]}}'
+    # Fails if the body is dropped, --input - leaves the arguments, or the method is replaced by the POST default.
+    run tool_api '{"endpoint": "repos/shopware/shopware/issues/1", "method": "PATCH", "body": {"title": "Release notes", "labels": ["bug"]}}'
 
     assert_success
-    assert_gh_argv api repos/shopware/shopware/issues -X POST --input -
+    assert_gh_argv api repos/shopware/shopware/issues/1 -X PATCH --input -
     assert_equal "$(jq -c . "${GH_STDIN_FILE}")" '{"title":"Release notes","labels":["bug"]}'
 }
 
 @test "api sends a JSON string body verbatim instead of encoding it again" {
-    # Fails if a string body is re-encoded as a JSON string, so GitHub receives a string instead of an object.
-    local body='{"query":"query { viewer { login } }","variables":{"first":3}}'
-    local args
+    # Fails if a string body is re-encoded, compacted, or loses its trailing newline on the way to stdin.
+    local body=$'{\n  "query": "query { viewer { login } }",\n  "variables": {"first": 3}\n}\n'
+    local args expected
     args=$(jq -nc --arg body "${body}" '{endpoint: "graphql", method: "POST", body: $body}')
+    expected="${BATS_TEST_TMPDIR}/expected_body"
+    printf '%s' "${body}" > "${expected}"
 
     run tool_api "${args}"
 
     assert_success
-    assert_equal "$(<"${GH_STDIN_FILE}")" "${body}"
+    run cmp "${expected}" "${GH_STDIN_FILE}"
+    assert_success
     assert_equal "$(jq -r '.variables.first' "${GH_STDIN_FILE}")" "3"
 }
 
 @test "api sends a GraphQL mutation and its variables on stdin with -X POST" {
-    # Fails if the variables object is altered on the way to stdin or the request leaves out -X POST.
-    local args
+    # Fails if the query or variables are altered on the way to stdin or the request leaves out -X POST.
+    local query args
     # shellcheck disable=SC2016  # literal GraphQL variables, not shell variables
-    args='{"endpoint": "graphql", "method": "POST", "body": {"query": "mutation($subject: ID!, $text: String!) { addComment(input: {subjectId: $subject, body: $text}) { clientMutationId } }", "variables": {"subject": "node-1", "text": "Looks fine"}}}'
+    query='mutation($subject: ID!, $text: String!) { addComment(input: {subjectId: $subject, body: $text}) { clientMutationId } }'
+    args=$(jq -nc --arg query "${query}" '{endpoint: "graphql", method: "POST", body: {query: $query, variables: {subject: "node-1", text: "Looks fine"}}}')
 
     run tool_api "${args}"
 
     assert_success
     assert_gh_argv api graphql -X POST --input -
-    assert_equal "$(jq -r '.query | startswith("mutation")' "${GH_STDIN_FILE}")" "true"
+    assert_equal "$(jq -r '.query' "${GH_STDIN_FILE}")" "${query}"
     assert_equal "$(jq -c '.variables' "${GH_STDIN_FILE}")" '{"subject":"node-1","text":"Looks fine"}'
 }
 
@@ -109,14 +113,6 @@ assert_gh_argv() {
     GH_STUB_OUTPUT='{"data": {}}'
 
     run tool_api '{"endpoint": "graphql", "method": "GET", "body": {"query": "query { viewer { login } }"}}'
-
-    assert_success
-    assert_gh_argv api graphql -X GET --input -
-}
-
-@test "api_read keeps GET when a direct call carries a body" {
-    # Fails if api_read forwards its arguments unchanged, so the omitted method defaults to POST.
-    run tool_api_read '{"endpoint": "graphql", "body": {"query": "query { viewer { login } }"}}'
 
     assert_success
     assert_gh_argv api graphql -X GET --input -

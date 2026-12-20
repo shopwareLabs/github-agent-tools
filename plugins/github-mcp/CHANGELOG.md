@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The write server's `api` tool takes a `body` parameter, an object or a JSON string, that it sends
   to `gh api` on stdin through `--input -`. It covers REST writes that need a JSON payload and
-  GraphQL queries and mutations at endpoint `graphql`. When `body` is set and `method` is omitted,
-  the request is a POST, and `block_api_tool_write` judges it as one. `api_read` takes no body and
-  stays GET-only.
+  GraphQL queries and mutations at endpoint `graphql`. When a non-empty `body` is set and `method` is
+  omitted, the tool and both API gates resolve the request method to POST. `api_read` takes no body
+  and stays GET-only.
 - The read and write servers enforce `block_api_tool_read` and `block_api_tool_write` themselves.
   A blocked `api_read` or `api` call returns the block message as an error result without running
   `gh`, so MCP clients that run no plugin hooks are covered too. Both flags still default to

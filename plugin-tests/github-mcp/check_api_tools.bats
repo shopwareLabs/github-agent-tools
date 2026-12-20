@@ -25,6 +25,15 @@ run_api_hook() {
     run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
 }
 
+run_api_hook_with_body() {
+    local tool_name="$1" endpoint="$2" method="$3" body="$4"
+    local input
+    input=$(jq -cn --arg tool_name "$tool_name" --arg endpoint "$endpoint" --arg method "$method" --argjson body "$body" \
+        --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {endpoint: $endpoint, method: $method, body: $body}}')
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
+}
+
 READ_TOOL="mcp__plugin_github-mcp_gh-tooling__api_read"
 WRITE_TOOL="mcp__plugin_github-mcp_gh-tooling-write__api"
 CODEX_READ_TOOL="mcp__gh_tooling__api_read"
@@ -208,6 +217,85 @@ setup_write_blocking() {
     run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
     assert_failure 2
     assert_output --partial "issue_create"
+}
+
+@test "write api: blocks issues with a serialized string body and no method → suggests issue_create" {
+    # Fails if the hook treats a JSON string body as absent and resolves the call to GET.
+    setup_write_blocking
+    local body='{"title": "Release notes"}'
+    local input
+    input=$(jq -cn --arg tool_name "$WRITE_TOOL" --arg body "$body" --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {endpoint: "repos/shopware/shopware/issues", body: $body}}')
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
+    assert_failure 2
+    assert_output --partial "issue_create"
+}
+
+@test "write api: blocks PATCH issues/comments/ID with a body → suggests comment_edit" {
+    # Fails if a body replaces an explicit PATCH method and the call slips past the comment_edit rule.
+    setup_write_blocking
+    local input
+    input=$(jq -cn --arg tool_name "$WRITE_TOOL" --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {endpoint: "repos/shopware/shopware/issues/comments/123", method: "PATCH", body: {body: "Updated comment"}}}')
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
+    assert_failure 2
+    assert_output --partial "comment_edit"
+}
+
+@test "write api: blocks POST issues/N/labels with a body → suggests label_add" {
+    # Fails if the body-enabled labels write has no label_add rule.
+    setup_write_blocking
+    run_api_hook_with_body "$WRITE_TOOL" "repos/shopware/shopware/issues/123/labels" "POST" '{"labels":["bug"]}'
+    assert_failure 2
+    assert_output --partial "label_add"
+}
+
+@test "write api: blocks DELETE issues/N/labels/NAME → suggests label_remove" {
+    # Fails if DELETE on the labels path falls into the label_add branch.
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/labels/bug" "DELETE"
+    assert_failure 2
+    assert_output --partial "label_remove"
+}
+
+@test "write api: blocks POST issues/N/assignees with a body → suggests assignee_add" {
+    # Fails if the body-enabled assignees write has no assignee_add rule.
+    setup_write_blocking
+    run_api_hook_with_body "$WRITE_TOOL" "repos/shopware/shopware/issues/123/assignees" "POST" '{"assignees":["octocat"]}'
+    assert_failure 2
+    assert_output --partial "assignee_add"
+}
+
+@test "write api: blocks DELETE issues/N/assignees → suggests assignee_remove" {
+    # Fails if DELETE on the assignees path falls into the assignee_add branch.
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/assignees" "DELETE"
+    assert_failure 2
+    assert_output --partial "assignee_remove"
+}
+
+@test "write api: blocks POST issues/N/sub_issues with a body → suggests sub_issue_add" {
+    # Fails if the body-enabled sub-issue write has no sub_issue_add rule.
+    setup_write_blocking
+    run_api_hook_with_body "$WRITE_TOOL" "repos/shopware/shopware/issues/123/sub_issues" "POST" '{"sub_issue_id":456}'
+    assert_failure 2
+    assert_output --partial "sub_issue_add"
+}
+
+@test "write api: blocks DELETE issues/N/sub_issue → suggests sub_issue_remove" {
+    # Fails if DELETE on the sub-issue path falls into the sub_issue_add branch.
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/sub_issue" "DELETE"
+    assert_failure 2
+    assert_output --partial "sub_issue_remove"
+}
+
+@test "write api: blocks PATCH pulls/N with a body → suggests pr_edit" {
+    # Fails if the body-enabled PR metadata write has no pr_edit rule.
+    setup_write_blocking
+    run_api_hook_with_body "$WRITE_TOOL" "repos/shopware/shopware/pulls/123" "PATCH" '{"title":"Fix"}'
+    assert_failure 2
+    assert_output --partial "pr_edit"
 }
 
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {

@@ -31,7 +31,7 @@ mcp_before_tool_call() {
 
     local method has_body endpoint
     method=$(jq -r '.method // ""' <<<"$2")
-    has_body=$(jq -r '(.body // "") != ""' <<<"$2")
+    has_body=$(github_mcp_api_has_body "$2")
     method=$(github_mcp_api_effective_method "${method}" "${has_body}" "${is_write}")
     endpoint=$(jq -r '.endpoint // ""' <<<"$2")
     [[ -n "${endpoint}" ]] || return 0

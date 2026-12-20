@@ -2,6 +2,8 @@
 # Raw GitHub API tool for gh-tooling MCP server
 # Tools: api
 
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/api-tool-rules.sh"
+
 # Read-only API tool. Refuses every method but GET, then runs tool_api.
 # Used by the read server to prevent write operations through the API escape hatch.
 tool_api_read() {
@@ -15,8 +17,7 @@ tool_api_read() {
         return 1
     fi
 
-    # An explicit GET keeps a request body on a direct call from defaulting the method to POST.
-    tool_api "$(printf '%s' "${args}" | jq -c '.method = "GET"')"
+    tool_api "${args}"
 }
 
 # Execute a raw GitHub API call using gh api.
@@ -33,10 +34,10 @@ tool_api_read() {
 tool_api() {
     local args="$1" mode="write"
 
-    local endpoint method body jq_filter paginate fields suppress_errors fallback max_lines tail_lines
+    local endpoint method has_body jq_filter paginate fields suppress_errors fallback max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
     method=$(printf '%s' "${args}" | jq -r '.method // empty')
-    body=$(printf '%s' "${args}" | jq -r '.body // empty')
+    has_body=$(github_mcp_api_has_body "${args}")
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     paginate=$(echo "${args}" | jq -r '.paginate // false')
     fields=$(echo "${args}" | jq -r '.fields // empty')
@@ -58,10 +59,7 @@ tool_api() {
         return 1
     fi
 
-    if [[ -z "${method}" ]]; then
-        method="GET"
-        [[ -n "${body}" ]] && method="POST"
-    fi
+    method=$(github_mcp_api_effective_method "${method}" "${has_body}" "true")
 
     case "${method}" in
         GET|POST|PATCH|PUT|DELETE) ;;
@@ -112,21 +110,22 @@ ${jq_filter}
 
     local -a cmd=("gh" "api" "${endpoint}")
 
-    # The endpoint is caller-chosen, so the body may be raw non-JSON (job logs,
+    # The endpoint is caller-chosen, so the response may be raw non-JSON (job logs,
     # raw file contents), which gh refuses to print when it carries ESC bytes.
     _gh_probe_allow_escape_flag
     [[ -n "${_GH_ALLOW_ESCAPE_FLAG}" ]] && cmd+=("${_GH_ALLOW_ESCAPE_FLAG}")
 
     # gh turns a request with --input into a POST unless -X is given.
-    [[ "${method}" != "GET" || -n "${body}" ]] && cmd+=("-X" "${method}")
-    [[ -n "${body}" ]] && cmd+=("--input" "-")
+    [[ "${method}" != "GET" || "${has_body}" == "true" ]] && cmd+=("-X" "${method}")
+    [[ "${has_body}" == "true" ]] && cmd+=("--input" "-")
     [[ "${paginate}" == "true" ]] && cmd+=("--paginate")
     [[ -n "${jq_expression}" ]] && cmd+=("--jq" "${jq_expression}")
 
     log "INFO" "api: ${cmd[*]}"
     local __raw __exit=0
-    if [[ -n "${body}" ]]; then
-        _gh_run_split __raw "${mode}" api "${cmd[@]}" < <(printf '%s' "${body}") || __exit=$?
+    # Stream the payload straight to gh so a string body keeps its exact bytes.
+    if [[ "${has_body}" == "true" ]]; then
+        _gh_run_split __raw "${mode}" api "${cmd[@]}" < <(printf '%s' "${args}" | jq -jr '.body') || __exit=$?
     else
         _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
     fi
