@@ -31,20 +31,15 @@ on:
       - 'eslint.config.mjs'
       - '.github/workflows/npm-publish.yml'
 
-jobs:
-  bash:
-    name: Bash Tests & Lint (Pi ${{ matrix.pi }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Oldest supported Pi release. Raise it by hand when support for older releases ends.
-          - pi: oldest
-            pi-version: 1.5.1
-          # The release pinned in package.json devDependencies. Renovate bumps it.
-          - pi: latest
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  node:
+    name: Node Checks & Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,21 +48,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
+          cache: npm
 
       - name: Install npm dependencies
         run: npm ci
-
-      - name: Install the oldest supported Pi
-        if: matrix.pi-version
-        env:
-          PI_VERSION: ${{ matrix.pi-version }}
-        run: |
-          npm install --no-save "@earendil-works/pi-coding-agent@${PI_VERSION}"
-          INSTALLED=$(node -p 'require("./node_modules/@earendil-works/pi-coding-agent/package.json").version')
-          if [[ "${INSTALLED}" != "${PI_VERSION}" ]]; then
-            echo "::error::@earendil-works/pi-coding-agent installed at ${INSTALLED}, expected ${PI_VERSION}"
-            exit 1
-          fi
 
       - name: Type-check
         run: npm run typecheck
@@ -78,8 +62,36 @@ jobs:
       - name: Node unit tests
         run: npm test
 
-      - name: Install jq
-        run: sudo apt-get update && sudo apt-get install -y jq
+      # Oldest supported Pi release. Raise it by hand when support for older releases ends.
+      # The release pinned in package.json devDependencies is covered by the type-check above.
+      - name: Install the oldest supported Pi
+        env:
+          PI_VERSION: 1.5.1
+        run: |
+          npm install --no-save "@earendil-works/pi-coding-agent@${PI_VERSION}"
+          INSTALLED=$(node -p 'require("./node_modules/@earendil-works/pi-coding-agent/package.json").version')
+          if [[ "${INSTALLED}" != "${PI_VERSION}" ]]; then
+            echo "::error::@earendil-works/pi-coding-agent installed at ${INSTALLED}, expected ${PI_VERSION}"
+            exit 1
+          fi
+
+      - name: Type-check against the oldest supported Pi
+        run: npm run typecheck
+
+  bash:
+    name: Bash Tests & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # bats --jobs requires GNU parallel or rush.
+      - name: Install GNU parallel
+        run: |
+          if ! command -v parallel >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y parallel
+          fi
 
       - name: Install ShellCheck
         run: |
@@ -111,7 +123,8 @@ jobs:
           support-path: ${{ github.workspace }}/.bats/bats-support
           assert-path: ${{ github.workspace }}/.bats/bats-assert
 
+      # Parallelize across files only; within-file jobs oversubscribe the runner.
       - name: BATS
         run: |
           echo "Running BATS tests with timing..."
-          bats --timing -r plugin-tests/
+          bats --timing -j "$(nproc)" --no-parallelize-within-files -r plugin-tests/

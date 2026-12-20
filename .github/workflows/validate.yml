@@ -31,6 +31,9 @@ on:
       - 'plugins/**/agents/**'
       - 'plugins/**/.mcp.json'
       - 'plugins/**/hooks/hooks.json'
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -39,9 +42,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y jq
 
       - name: Validate issue templates
         run: .github/scripts/validate-issue-templates.sh

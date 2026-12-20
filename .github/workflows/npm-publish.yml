@@ -22,13 +22,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          cache: npm
 
       # Trusted publishing needs npm 11.5.1 or later.
       - name: Update npm
         run: npm install -g npm@11.21.0
-
-      - name: Install jq
-        run: sudo apt-get update && sudo apt-get install -y jq
 
       - name: Setup BATS
         uses: bats-core/bats-action@77d6fb60505b4d0d1d73e48bd035b55074bbfb43 # 4.0.0
@@ -54,10 +52,18 @@ jobs:
       - name: Node unit tests
         run: npm test
 
+      # bats --jobs requires GNU parallel or rush.
+      - name: Install GNU parallel
+        run: |
+          if ! command -v parallel >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y parallel
+          fi
+
+      # Parallelize across files only; within-file jobs oversubscribe the runner.
       - name: BATS
         run: |
           echo "Running BATS tests with timing..."
-          bats --timing -r plugin-tests/
+          bats --timing -j "$(nproc)" --no-parallelize-within-files -r plugin-tests/
 
       - name: Verify tag matches package and plugin manifest versions
         run: |
