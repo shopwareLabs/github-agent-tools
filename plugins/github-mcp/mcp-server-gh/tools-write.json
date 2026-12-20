@@ -413,7 +413,7 @@
     },
     {
       "name": "issue_close",
-      "description": "Close an issue. Optionally specify a reason (completed or not_planned) and post a comment when closing.",
+      "description": "Close an issue. Optionally specify a reason (completed, not_planned, or duplicate) and post a comment when closing.",
       "inputSchema": {
         "type": "object",
         "required": ["number"],
@@ -425,7 +425,7 @@
           "reason": {
             "type": "string",
             "description": "Reason for closing the issue.",
-            "enum": ["completed", "not_planned"]
+            "enum": ["completed", "not_planned", "duplicate"]
           },
           "comment": {
             "type": "string",

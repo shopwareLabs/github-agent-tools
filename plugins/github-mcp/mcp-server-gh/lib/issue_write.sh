@@ -123,8 +123,23 @@ tool_issue_edit() {
     echo "${__raw}"
 }
 
-# Close an issue.
-# Maps to: gh issue close <number> [--reason completed|not_planned] [--comment ...] [--repo ...]
+#######################################
+# Close an issue, optionally posting a closing comment.
+# Globals:
+#   GH_DEFAULT_REPO (read)
+# Arguments:
+#   $1 JSON object: number (required); reason (completed, not_planned, or
+#      duplicate), comment, repo, suppress_errors, fallback (all optional).
+#      The schema validator enforces the reason values; not_planned goes to
+#      gh as "not planned". gh posts comment before it closes the issue.
+# Outputs:
+#   An error message for a missing or invalid number or an invalid repo. On
+#   success, gh's confirmation. When gh fails, the fallback if set, else gh's
+#   output unless suppress_errors is true.
+# Returns:
+#   0 on success or when fallback is set and gh fails; 1 when number is missing
+#   or invalid or repo is invalid; otherwise gh's exit status.
+#######################################
 tool_issue_close() {
     local args="$1"
 
@@ -142,10 +157,8 @@ tool_issue_close() {
     fi
     _gh_validate_number "${number}" "number" || return 1
 
-    if [[ -n "${reason}" && "${reason}" != "completed" && "${reason}" != "not_planned" ]]; then
-        echo "Error: reason must be one of: completed, not_planned"
-        return 1
-    fi
+    # gh takes "not planned" with a space; the tool schema spells it not_planned
+    [[ "${reason}" == "not_planned" ]] && reason="not planned"
 
     local effective_repo
     effective_repo=$(_gh_resolve_repo "${repo}")
