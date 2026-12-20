@@ -18,11 +18,12 @@ source "${SCRIPT_DIR}/../../shared/api-tool-rules.sh"
 
 INPUT=$(cat)
 resolve_hook_context "$INPUT"
-IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
+IFS=$'\t' read -r TOOL_NAME ENDPOINT HAS_BODY METHOD < <(
     printf '%s' "$INPUT" | jq -r '[
         (.tool_name // ""),
         (.tool_input.endpoint // ""),
-        (.tool_input.method // "GET")
+        ((.tool_input.body // "") != ""),
+        (.tool_input.method // "")
     ] | @tsv'
 )
 
@@ -34,6 +35,7 @@ IS_WRITE="false"
 if [[ "$TOOL_NAME" == *"gh-tooling-write"* || "$TOOL_NAME" == *"gh_tooling_write"* ]]; then
     IS_WRITE="true"
 fi
+METHOD=$(github_mcp_api_effective_method "$METHOD" "$HAS_BODY" "$IS_WRITE")
 
 # Load config
 load_mcp_config "gh-tooling"

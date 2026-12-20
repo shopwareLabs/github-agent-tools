@@ -29,8 +29,10 @@ mcp_before_tool_call() {
     [[ -n "${GH_TOOLING_CONFIG_FILE:-}" && -f "${GH_TOOLING_CONFIG_FILE}" ]] || return 0
     github_mcp_api_tool_blocking "${GH_TOOLING_CONFIG_FILE}" "${is_write}" || return 0
 
-    local method endpoint
-    method=$(jq -r '.method // "GET"' <<<"$2")
+    local method has_body endpoint
+    method=$(jq -r '.method // ""' <<<"$2")
+    has_body=$(jq -r '(.body // "") != ""' <<<"$2")
+    method=$(github_mcp_api_effective_method "${method}" "${has_body}" "${is_write}")
     endpoint=$(jq -r '.endpoint // ""' <<<"$2")
     [[ -n "${endpoint}" ]] || return 0
 

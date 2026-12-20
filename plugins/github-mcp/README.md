@@ -28,7 +28,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 - **Assignees** via `assignee_add`, `assignee_remove`
 - **Sub-issues** via `sub_issue_add`, `sub_issue_remove` (GraphQL)
 - **Projects** via `project_item_add`, `project_status_set` (name-to-ID resolution)
-- **Full API access** via `api` (all HTTP methods)
+- **Full API access** via `api` (all HTTP methods, JSON request bodies, GraphQL)
 
 ## Quick Start
 
@@ -210,7 +210,7 @@ Configuration is loaded in the following priority order:
 | Assignees    | `assignee_add`, `assignee_remove`                                            |
 | Sub-issues   | `sub_issue_add`, `sub_issue_remove`                                          |
 | Projects     | `project_item_add`, `project_status_set`                                     |
-| Raw API      | `api` (all HTTP methods)                                                     |
+| Raw API      | `api` (all HTTP methods, JSON request body, GraphQL)                         |
 
 ## Write Server
 

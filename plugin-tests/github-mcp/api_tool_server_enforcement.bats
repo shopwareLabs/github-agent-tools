@@ -110,6 +110,20 @@ assert_tool_ran() {
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
+# Fails when the hook resolves an omitted method to GET for a call that carries a body, which lets a write past the block.
+@test "write server refuses an api call that posts through a body with no method" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues", "body": {"title": "Release notes"}}'
+    assert_success
+
+    [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
+    local text
+    text=$(jq -r '.result.content[0].text' <<<"${output}")
+    [[ "${text}" == *"Use the issue_create MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
+}
+
 # Fails when the read server's api_read reads block_api_tool_write instead of its own flag.
 @test "block_api_tool_write leaves the read server's api_read running" {
     write_config '{"enable_write_server": true, "block_api_tool_write": true}'

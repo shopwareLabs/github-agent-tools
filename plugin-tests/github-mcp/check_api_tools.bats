@@ -199,6 +199,17 @@ setup_write_blocking() {
     assert_output --partial "issue_create"
 }
 
+@test "write api: blocks issues with a body and no method → suggests issue_create" {
+    # Fails if the hook resolves an omitted method to GET for a call that carries a body, which lets a write past the block.
+    setup_write_blocking
+    local input
+    input=$(jq -cn --arg tool_name "$WRITE_TOOL" --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {endpoint: "repos/shopware/shopware/issues", body: {title: "Release notes"}}}')
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
+    assert_failure 2
+    assert_output --partial "issue_create"
+}
+
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/comments" "POST"

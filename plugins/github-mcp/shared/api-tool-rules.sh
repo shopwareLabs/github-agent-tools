@@ -27,6 +27,27 @@ github_mcp_api_tool_blocking() {
     [[ "${enabled}" == "true" ]]
 }
 
+#######################################
+# The HTTP method an api call uses. An omitted method is POST on the write
+# server's api when the call carries a body, and GET otherwise.
+# Arguments:
+#   $1 the method argument, empty when omitted.
+#   $2 true when the call sets a non-empty body.
+#   $3 true for the write server's api, false for the read server's api_read.
+# Outputs:
+#   The method.
+#######################################
+github_mcp_api_effective_method() {
+    local method="$1"
+    local has_body="$2"
+    local is_write="$3"
+    if [[ -z "${method}" ]]; then
+        method="GET"
+        [[ "${has_body}" == "true" && "${is_write}" == "true" ]] && method="POST"
+    fi
+    printf '%s\n' "${method}"
+}
+
 # Whether text matches an extended regular expression. A here-string rather
 # than a pipe: under pipefail, grep -q closing the pipe early could fail the
 # writer and turn a match into a miss.

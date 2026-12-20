@@ -290,6 +290,51 @@ load_validator_for() {
     assert_output --partial "values.Teams[1] expected string, got number"
 }
 
+@test "api accepts an object body" {
+    # Fails if the body is declared as a string alone, which refuses the object form of a payload.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "api" '{"endpoint": "graphql", "method": "POST", "body": {"query": "query { viewer { login } }", "variables": {"first": 3}}}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "api accepts a JSON string body" {
+    # Fails if the body is declared as an object alone, which refuses a payload the client serialized.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "api" '{"endpoint": "graphql", "body": "{\"query\": \"query { viewer { login } }\"}"}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "api refuses a body that is neither a string nor an object" {
+    # Fails if the body schema drops its type and lets a number or array reach gh as a payload.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "api" '{"endpoint": "graphql", "body": [1, 2]}'
+
+    assert_failure
+    assert_output --partial "body expected string or object, got array"
+
+    run validate_tool_arguments "api" '{"endpoint": "graphql", "body": 7}'
+
+    assert_failure
+    assert_output --partial "body expected string or object, got number"
+}
+
+@test "api_read refuses a body at the schema" {
+    # Fails if body is added to the read server's api_read, which is GET-only.
+    load_validator_for "$READ_TOOLS"
+
+    run validate_tool_arguments "api_read" '{"endpoint": "graphql", "body": {"query": "query { viewer { login } }"}}'
+
+    assert_failure
+    assert_output --partial "Unknown parameter(s): body"
+}
+
 @test "api_read accepts an explicit GET method" {
     load_validator_for "$READ_TOOLS"
 
