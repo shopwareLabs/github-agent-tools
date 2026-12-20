@@ -298,6 +298,12 @@ bats_test_function \
     "gh api repos/shopware/shopware/pulls/14642/reviews" \
     "pr_reviews"
 
+bats_test_function \
+    --description "blocks gh api .../pulls/N/comments?per_page=100 → suggests pr_comments" \
+    -- gh_api_hook_blocks \
+    "gh api repos/shopware/shopware/pulls/14642/comments?per_page=100" \
+    "pr_comments"
+
 # comment_edit redirects: the method flag before or after the endpoint, and the
 # reviews/ID PUT must not fall through to pr_reviews.
 gh_api_edit_blocks() {
@@ -401,6 +407,13 @@ bats_test_function \
 @test "allows gh api .../issues/N/timeline with block_api_commands (no dedicated tool)" {
     setup_config "gh-tooling" '{"enforce_mcp_tools": true, "block_api_commands": true}'
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/issues/8498/timeline"
+    assert_success
+}
+
+@test "allows gh api .../pulls/N/reviews/ID/comments with block_api_commands (no dedicated tool)" {
+    # Fails if the reviews pattern matches by prefix and blocks the comments of one review.
+    setup_config "gh-tooling" '{"enforce_mcp_tools": true, "block_api_commands": true}'
+    run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/reviews/777/comments --paginate"
     assert_success
 }
 

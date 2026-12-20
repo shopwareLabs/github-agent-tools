@@ -242,23 +242,24 @@ if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
             "Use comment_edit with the review's url and the new body."
     fi
 
-    # PR inline review comments → pr_comments
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/comments' <<< "$COMMAND"; then
+    # PR inline review comments → pr_comments. The comment and review patterns end
+    # at the endpoint, so a review's own comments (reviews/ID/comments) pass.
+    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/comments/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_comments" \
             "Use pr_comments with number and optional jq_filter or paginate parameters."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews' <<< "$COMMAND"; then
+    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews(/[0-9]+)?/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_reviews" \
             "Use pr_reviews with number and optional jq_filter."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/files' <<< "$COMMAND"; then
+    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/files/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_files" \
             "Use pr_files with number and optional jq_filter."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/commits' <<< "$COMMAND"; then
+    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/commits/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_commits" \
             "Use pr_commits with number and optional jq_filter."
     fi

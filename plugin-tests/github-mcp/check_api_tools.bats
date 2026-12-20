@@ -61,6 +61,23 @@ setup_read_blocking() {
     assert_output --partial "pr_reviews"
 }
 
+# A single review and a query string on the list endpoint keep their dedicated tool.
+_test_pr_route_blocked() {
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "$1"
+    assert_failure 2
+    assert_output --partial "$2"
+}
+bats_test_function --description "read api: blocks pulls/N/reviews/ID → suggests pr_reviews" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/reviews/456" "pr_reviews"
+bats_test_function --description "read api: blocks pulls/N/comments with a query string → suggests pr_comments" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/comments?per_page=100" "pr_comments"
+
+@test "read api: allows pulls/N/reviews/ID/comments, which has no dedicated tool" {
+    # Fails if the reviews rule matches by prefix and blocks the comments of one review.
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456/comments"
+    assert_success
+}
+
 @test "read api: blocks actions/jobs/N/logs → suggests job_logs" {
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/actions/jobs/456/logs"
@@ -139,6 +156,43 @@ bats_test_function --description "read api: blocks issues/N with gh's placeholde
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/actions/runs/123/jobs"
     assert_success
+}
+
+# A route named only in the query string of a path with no dedicated tool. The
+# call is allowed when the rules match the path alone and blocked when they match
+# the raw endpoint.
+_test_read_query_text_allowed() {
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "$1"
+    assert_success
+}
+bats_test_function --description "read api: allows a pulls/N/comments route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/pulls/123/comments"
+bats_test_function --description "read api: allows a pulls/N/reviews route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/pulls/123/reviews"
+bats_test_function --description "read api: allows a pulls/N/files route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/pulls/123/files"
+bats_test_function --description "read api: allows a pulls/N/commits route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/pulls/123/commits"
+bats_test_function --description "read api: allows an actions/jobs/N/logs route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/actions/jobs/456/logs"
+bats_test_function --description "read api: allows an actions/jobs/N route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/actions/jobs/456"
+bats_test_function --description "read api: allows a check-runs/N/annotations route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/check-runs/789/annotations"
+bats_test_function --description "read api: allows a commits/SHA/pulls route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/commits/15a7c2bb86/pulls"
+bats_test_function --description "read api: allows a git/trees/ route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/git/trees/main"
+bats_test_function --description "read api: allows a contents/ route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/contents/src"
+bats_test_function --description "read api: allows a labels route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/labels"
+bats_test_function --description "read api: allows an issues/N/issue-field-values route that is only query text" -- _test_read_query_text_allowed "search/issues?q=repos/shopware/shopware/issues/123/issue-field-values"
+bats_test_function --description "read api: allows an orgs/N/issue-types route that is only query text" -- _test_read_query_text_allowed "search/issues?q=orgs/shopware/issue-types"
+bats_test_function --description "read api: allows an orgs/N/issue-fields route that is only query text" -- _test_read_query_text_allowed "search/issues?q=orgs/shopware/issue-fields"
+
+@test "read api: allows search/labels, which has no dedicated tool" {
+    # Fails if the labels rule matches any path ending in labels.
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "search/labels?q=bug"
+    assert_success
+}
+
+@test "read api: blocks repos/O/R/labels → suggests label_list" {
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "repos/shopware/shopware/labels"
+    assert_failure 2
+    assert_output --partial "label_list"
 }
 
 @test "read api: allows when block_api_tool_read is false" {

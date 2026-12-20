@@ -111,6 +111,8 @@ Use gh-tooling pr_checks with number 14642
 
 Get inline review comments (code-level) for a PR.
 
+An inline comment's `position` is a diff-relative index into the PR diff, not a file line number. Use `line` or `original_line` for the file line.
+
 ```
 Use gh-tooling pr_comments with number 14642
 Use gh-tooling pr_comments with number 14642 and jq_filter ".[] | {path, body, line, user: .user.login}"
@@ -119,6 +121,8 @@ Use gh-tooling pr_comments with number 14642 and jq_filter ".[] | {path, body, l
 ### `pr_reviews`
 
 Get review decisions for a pull request.
+
+Review objects carry no `position`. The `position` of an inline review comment, read with `pr_comments`, is a diff-relative index into the PR diff, not a file line number.
 
 ```
 Use gh-tooling pr_reviews with number 14642
@@ -704,6 +708,8 @@ Use gh-tooling-write pr_reopen with number 14642
 Submit a review on a pull request, optionally batching inline code comments in a single call. Mirrors the web UI flow: start a review, attach line comments, submit with an event.
 
 When `comments` is omitted, acts as a plain event-only review submission (uses `gh pr review`). When `comments` is provided, posts the full review via the REST reviews endpoint; `commit_id` is auto-fetched from the PR head if not given. Use ```suggestion blocks inside a comment body for one-click suggested changes.
+
+Submit inline review comments through this tool with its `comments` parameter. Never hand review comments to the user to copy and paste.
 
 ```
 Use gh-tooling-write pr_review_submit with number 14642 and event "approve"
