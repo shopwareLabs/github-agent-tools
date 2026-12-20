@@ -74,6 +74,17 @@ assert_tool_fallback() {
     assert_output "fallback text"
 }
 
+# Assert an explicit fallback value is returned verbatim on failure, including
+# the empty string and a string that echo would parse as an option.
+# Usage: assert_tool_fallback_output <tool_fn> <args_json> <expected>
+assert_tool_fallback_output() {
+    local fn="$1" args="$2" expected="$3"
+    GH_STUB_EXIT=1
+    run "${fn}" "${args}"
+    assert_success
+    assert_equal "${output}" "${expected}"
+}
+
 # Assert invalid jq_filter is rejected before calling gh.
 # Usage: assert_tool_jq_validation <tool_fn> <args_json>
 assert_tool_jq_validation() {
@@ -201,6 +212,62 @@ bats_test_function --description "job_view: fallback on failure returns text"   
 bats_test_function --description "job_logs: fallback on failure returns text"        -- _test_fallback_job_logs
 bats_test_function --description "job_annotations: fallback on failure returns text" -- _test_fallback_job_annotations
 bats_test_function --description "search: fallback on failure returns text"          -- _test_fallback_search
+
+_test_fallback_empty_pr_checks()       { assert_tool_fallback_output tool_pr_checks '{"number":"123","fallback":""}' ""; }
+_test_fallback_empty_pr_comments()     { assert_tool_fallback_output tool_pr_comments '{"number":"123","fallback":""}' ""; }
+_test_fallback_empty_pr_reviews()      { assert_tool_fallback_output tool_pr_reviews '{"number":"123","fallback":""}' ""; }
+_test_fallback_empty_pr_files()        { assert_tool_fallback_output tool_pr_files '{"number":"123","fallback":""}' ""; }
+_test_fallback_empty_pr_commits()      { assert_tool_fallback_output tool_pr_commits '{"number":"123","fallback":""}' ""; }
+_test_fallback_empty_pr_list()         { assert_tool_fallback_output tool_pr_list '{"fallback":""}' ""; }
+_test_fallback_empty_issue_view()      { assert_tool_fallback_output tool_issue_view '{"number":"42","fallback":""}' ""; }
+_test_fallback_empty_issue_list()      { assert_tool_fallback_output tool_issue_list '{"fallback":""}' ""; }
+_test_fallback_empty_run_view()        { assert_tool_fallback_output tool_run_view '{"run_id":"12345","fallback":""}' ""; }
+_test_fallback_empty_job_view()        { assert_tool_fallback_output tool_job_view '{"job_id":"99","fallback":""}' ""; }
+_test_fallback_empty_job_logs()        { assert_tool_fallback_output tool_job_logs '{"job_id":"99","fallback":""}' ""; }
+_test_fallback_empty_job_annotations() { assert_tool_fallback_output tool_job_annotations '{"check_run_id":"99","fallback":""}' ""; }
+_test_fallback_empty_search()          { assert_tool_fallback_output tool_search '{"search":"test","fallback":""}' ""; }
+
+bats_test_function --description "pr_checks: explicit empty fallback returns empty success on failure"       -- _test_fallback_empty_pr_checks
+bats_test_function --description "pr_comments: explicit empty fallback returns empty success on failure"     -- _test_fallback_empty_pr_comments
+bats_test_function --description "pr_reviews: explicit empty fallback returns empty success on failure"      -- _test_fallback_empty_pr_reviews
+bats_test_function --description "pr_files: explicit empty fallback returns empty success on failure"        -- _test_fallback_empty_pr_files
+bats_test_function --description "pr_commits: explicit empty fallback returns empty success on failure"      -- _test_fallback_empty_pr_commits
+bats_test_function --description "pr_list: explicit empty fallback returns empty success on failure"         -- _test_fallback_empty_pr_list
+bats_test_function --description "issue_view: explicit empty fallback returns empty success on failure"      -- _test_fallback_empty_issue_view
+bats_test_function --description "issue_list: explicit empty fallback returns empty success on failure"      -- _test_fallback_empty_issue_list
+bats_test_function --description "run_view: explicit empty fallback returns empty success on failure"        -- _test_fallback_empty_run_view
+bats_test_function --description "job_view: explicit empty fallback returns empty success on failure"        -- _test_fallback_empty_job_view
+bats_test_function --description "job_logs: explicit empty fallback returns empty success on failure"        -- _test_fallback_empty_job_logs
+bats_test_function --description "job_annotations: explicit empty fallback returns empty success on failure" -- _test_fallback_empty_job_annotations
+bats_test_function --description "search: explicit empty fallback returns empty success on failure"          -- _test_fallback_empty_search
+
+_test_fallback_dash_n_pr_checks()       { assert_tool_fallback_output tool_pr_checks '{"number":"123","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_pr_comments()     { assert_tool_fallback_output tool_pr_comments '{"number":"123","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_pr_reviews()      { assert_tool_fallback_output tool_pr_reviews '{"number":"123","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_pr_files()        { assert_tool_fallback_output tool_pr_files '{"number":"123","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_pr_commits()      { assert_tool_fallback_output tool_pr_commits '{"number":"123","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_pr_list()         { assert_tool_fallback_output tool_pr_list '{"fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_issue_view()      { assert_tool_fallback_output tool_issue_view '{"number":"42","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_issue_list()      { assert_tool_fallback_output tool_issue_list '{"fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_run_view()        { assert_tool_fallback_output tool_run_view '{"run_id":"12345","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_job_view()        { assert_tool_fallback_output tool_job_view '{"job_id":"99","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_job_logs()        { assert_tool_fallback_output tool_job_logs '{"job_id":"99","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_job_annotations() { assert_tool_fallback_output tool_job_annotations '{"check_run_id":"99","fallback":"-n"}' "-n"; }
+_test_fallback_dash_n_search()          { assert_tool_fallback_output tool_search '{"search":"test","fallback":"-n"}' "-n"; }
+
+bats_test_function --description "pr_checks: fallback -n is returned as text on failure"       -- _test_fallback_dash_n_pr_checks
+bats_test_function --description "pr_comments: fallback -n is returned as text on failure"     -- _test_fallback_dash_n_pr_comments
+bats_test_function --description "pr_reviews: fallback -n is returned as text on failure"      -- _test_fallback_dash_n_pr_reviews
+bats_test_function --description "pr_files: fallback -n is returned as text on failure"        -- _test_fallback_dash_n_pr_files
+bats_test_function --description "pr_commits: fallback -n is returned as text on failure"      -- _test_fallback_dash_n_pr_commits
+bats_test_function --description "pr_list: fallback -n is returned as text on failure"         -- _test_fallback_dash_n_pr_list
+bats_test_function --description "issue_view: fallback -n is returned as text on failure"      -- _test_fallback_dash_n_issue_view
+bats_test_function --description "issue_list: fallback -n is returned as text on failure"      -- _test_fallback_dash_n_issue_list
+bats_test_function --description "run_view: fallback -n is returned as text on failure"        -- _test_fallback_dash_n_run_view
+bats_test_function --description "job_view: fallback -n is returned as text on failure"        -- _test_fallback_dash_n_job_view
+bats_test_function --description "job_logs: fallback -n is returned as text on failure"        -- _test_fallback_dash_n_job_logs
+bats_test_function --description "job_annotations: fallback -n is returned as text on failure" -- _test_fallback_dash_n_job_annotations
+bats_test_function --description "search: fallback -n is returned as text on failure"          -- _test_fallback_dash_n_search
 
 # =============================================================================
 # Parameterized cross-tool tests — required param missing
@@ -541,6 +608,14 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
     run tool_pr_view '{"number": "99999", "suppress_errors": true, "fallback": "unavailable"}'
     assert_success
     assert_output "unavailable"
+}
+
+@test "fallback with suppress_errors: empty fallback still wins over suppress_errors" {
+    GH_STUB_EXIT=1
+    GH_STUB_STDERR="error: pull request not found"
+    run tool_pr_view '{"number": "99999", "suppress_errors": true, "fallback": ""}'
+    assert_success
+    assert_output ""
 }
 
 # =============================================================================

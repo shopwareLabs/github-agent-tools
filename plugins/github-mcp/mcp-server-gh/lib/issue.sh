@@ -9,14 +9,13 @@
 tool_issue_view() {
     local args="$1"
 
-    local number fields with_comments with_field_values jq_filter suppress_errors fallback max_lines
+    local number fields with_comments with_field_values jq_filter suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     fields=$(echo "${args}" | jq -r '.fields // empty')
     with_comments=$(echo "${args}" | jq -r '.with_comments // false')
     with_field_values=$(echo "${args}" | jq -r '.with_field_values // false')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -72,7 +71,7 @@ tool_issue_view() {
             _gh_run_split __raw read issue_view "${cmd[@]}" || __exit=$?
         fi
         if [[ ${__exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
         fi
 
@@ -86,7 +85,7 @@ tool_issue_view() {
     local rest __fv_exit=0
     rest=$(_gh_issue_rest_issue "${effective_repo}" "${number}" "${suppress_errors}") || __fv_exit=$?
     if [[ ${__fv_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         echo "${rest}"; return ${__fv_exit}
     fi
 
@@ -173,7 +172,7 @@ _gh_issue_field_values() {
 tool_issue_list() {
     local args="$1"
 
-    local search state label limit fields jq_filter suppress_errors fallback
+    local search state label limit fields jq_filter suppress_errors
     search=$(echo "${args}" | jq -r '.search // empty')
     state=$(echo "${args}" | jq -r '.state // empty')
     label=$(echo "${args}" | jq -r '.label // empty')
@@ -181,7 +180,6 @@ tool_issue_list() {
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
     if [[ -n "${jq_filter}" && -z "${fields}" ]]; then
@@ -211,7 +209,7 @@ tool_issue_list() {
     local __raw __exit=0
     _gh_run_split __raw read issue_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?

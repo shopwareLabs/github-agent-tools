@@ -31,12 +31,11 @@ _gh_resolve_issue_node_id() {
 tool_sub_issue_add() {
     local args="$1"
 
-    local issue_number sub_issue_number repo suppress_errors fallback
+    local issue_number sub_issue_number repo suppress_errors
     issue_number=$(printf '%s' "${args}" | jq -r '.issue_number // empty')
     sub_issue_number=$(printf '%s' "${args}" | jq -r '.sub_issue_number // empty')
     repo=$(printf '%s' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${issue_number}" ]]; then
         printf '%s\n' "Error: issue_number is required for sub_issue_add"
@@ -64,14 +63,14 @@ tool_sub_issue_add() {
     _gh_capture_split parent_id node_err \
         _gh_resolve_issue_node_id "${effective_repo}" "${issue_number}" || node_exit=$?
     if [[ ${node_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not resolve issue #${issue_number}: ${node_err}"
         return 1
     fi
     _gh_capture_split sub_id node_err \
         _gh_resolve_issue_node_id "${effective_repo}" "${sub_issue_number}" || node_exit=$?
     if [[ ${node_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not resolve issue #${sub_issue_number}: ${node_err}"
         return 1
     fi
@@ -88,7 +87,7 @@ tool_sub_issue_add() {
     local __raw __exit=0
     _gh_run_split __raw write sub_issue_add "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
     fi
     printf '%s\n' "${__raw}"
@@ -98,12 +97,11 @@ tool_sub_issue_add() {
 tool_sub_issue_remove() {
     local args="$1"
 
-    local issue_number sub_issue_number repo suppress_errors fallback
+    local issue_number sub_issue_number repo suppress_errors
     issue_number=$(printf '%s' "${args}" | jq -r '.issue_number // empty')
     sub_issue_number=$(printf '%s' "${args}" | jq -r '.sub_issue_number // empty')
     repo=$(printf '%s' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${issue_number}" ]]; then
         printf '%s\n' "Error: issue_number is required for sub_issue_remove"
@@ -129,14 +127,14 @@ tool_sub_issue_remove() {
     _gh_capture_split parent_id node_err \
         _gh_resolve_issue_node_id "${effective_repo}" "${issue_number}" || node_exit=$?
     if [[ ${node_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not resolve issue #${issue_number}: ${node_err}"
         return 1
     fi
     _gh_capture_split sub_id node_err \
         _gh_resolve_issue_node_id "${effective_repo}" "${sub_issue_number}" || node_exit=$?
     if [[ ${node_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not resolve issue #${sub_issue_number}: ${node_err}"
         return 1
     fi
@@ -153,7 +151,7 @@ tool_sub_issue_remove() {
     local __raw __exit=0
     _gh_run_split __raw write sub_issue_remove "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
     fi
     printf '%s\n' "${__raw}"

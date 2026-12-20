@@ -8,12 +8,11 @@
 tool_commit_pulls() {
     local args="$1"
 
-    local sha repo jq_filter suppress_errors fallback
+    local sha repo jq_filter suppress_errors
     sha=$(echo "${args}" | jq -r '.sha // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${sha}" ]]; then
         echo "Error: sha is required for commit_pulls"
@@ -39,7 +38,7 @@ tool_commit_pulls() {
     local __raw __exit=0
     _gh_run_split __raw read commit_pulls "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

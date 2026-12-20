@@ -9,11 +9,10 @@
 tool_repo_tree() {
     local args="$1"
 
-    local recursive jq_filter suppress_errors fallback
+    local recursive jq_filter suppress_errors
     recursive=$(echo "${args}" | jq -r '.recursive // false')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
 
@@ -31,7 +30,7 @@ tool_repo_tree() {
         log "INFO" "repo_tree (recursive): ${cmd[*]}"
         _gh_run_split __raw read repo_tree "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
         fi
 
@@ -60,7 +59,7 @@ tool_repo_tree() {
         log "INFO" "repo_tree: ${cmd[*]}"
         _gh_run_split __raw read repo_tree "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
         fi
 
@@ -83,7 +82,7 @@ tool_repo_file() {
 
     local line_start line_end download_to
     local jq_filter grep_pattern grep_before grep_after grep_ignore_case grep_invert
-    local max_lines tail_lines suppress_errors fallback
+    local max_lines tail_lines suppress_errors
     line_start=$(echo "${args}" | jq -r '.line_start // empty')
     line_end=$(echo "${args}" | jq -r '.line_end // empty')
     download_to=$(echo "${args}" | jq -r '.download_to // empty')
@@ -95,7 +94,6 @@ tool_repo_file() {
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_resolve_owner_repo "${args}" || return 1
     local owner="${_GH_OWNER}" repo="${_GH_REPO}" ref="${_GH_REF}" path="${_GH_PATH}"
@@ -142,7 +140,7 @@ tool_repo_file() {
         if [[ ${__exit} -ne 0 ]]; then
             rm -f -- "${__tmp_dl}"
             _gh_partial_finish
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] && return ${__exit}
             [[ -n "${__dl_err}" ]] && { echo "${__dl_err}"; return ${__exit}; }
             echo "Error: failed to download ${owner}/${repo}/${path}"
@@ -163,7 +161,7 @@ tool_repo_file() {
     local __raw __exit=0
     _gh_run_split __raw read repo_file "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
 

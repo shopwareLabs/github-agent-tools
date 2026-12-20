@@ -29,11 +29,10 @@ _gh_resolve_owner() {
 tool_project_list() {
     local args="$1"
 
-    local owner jq_filter suppress_errors fallback max_lines
+    local owner jq_filter suppress_errors max_lines
     owner=$(echo "${args}" | jq -r '.owner // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
@@ -51,7 +50,7 @@ tool_project_list() {
     local __raw __exit=0
     _gh_run_split __raw read project_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
@@ -65,12 +64,11 @@ tool_project_list() {
 tool_project_view() {
     local args="$1"
 
-    local number owner jq_filter suppress_errors fallback max_lines
+    local number owner jq_filter suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     owner=$(echo "${args}" | jq -r '.owner // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -103,7 +101,7 @@ tool_project_view() {
         __exit=$?
     fi
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
 
@@ -126,7 +124,7 @@ tool_project_view() {
 #   owner's project titles. When gh fails, its error, or nothing under
 #   suppress_errors.
 # Returns:
-#   0 when the title matched, 1 otherwise.
+#   0 when the title matched, 2 when gh project list failed, 1 otherwise.
 #######################################
 _gh_resolve_project_number() {
     local project_name="$1" owner="$2" suppress_errors="$3"
@@ -136,7 +134,7 @@ _gh_resolve_project_number() {
         gh project list --owner "${owner}" --format json --limit "${_GH_PROJECT_LIST_LIMIT}" || list_exit=$?
     if [[ ${list_exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list projects for '${owner}': ${list_err:-${projects_json}}"
-        return 1
+        return 2
     fi
 
     local number
@@ -156,13 +154,12 @@ _gh_resolve_project_number() {
 tool_project_item_add() {
     local args="$1"
 
-    local number type project repo suppress_errors fallback
+    local number type project repo suppress_errors
     number=$(printf '%s\n' "${args}" | jq -r '.number // empty')
     type=$(printf '%s\n' "${args}" | jq -r '.type // empty')
     project=$(printf '%s\n' "${args}" | jq -r '.project // empty')
     repo=$(printf '%s\n' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s\n' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s\n' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then printf '%s\n' "Error: number is required for project_item_add"; return 1; fi
     if [[ -z "${type}" ]]; then printf '%s\n' "Error: type is required (pr or issue)"; return 1; fi
@@ -188,13 +185,15 @@ tool_project_item_add() {
     # Resolve project name to number
     local project_number
     project_number=$(_gh_resolve_project_number "${project}" "${effective_owner}" "${suppress_errors}") || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ -z "${project_number}" ]] || printf '%s\n' "${project_number}"
         return 1
     }
 
     if [[ "${type}" == "issue" ]]; then
-        _gh_require_issue "project_item_add" "${number}" "${effective_repo}" "Use project_item_add with type 'pr'." "${suppress_errors}" "${fallback}" \
+        _gh_require_issue "project_item_add" "${number}" "${effective_repo}" "Use project_item_add with type 'pr'." "${suppress_errors}" "${args}" \
             || { [[ $? -eq 2 ]] && return 0; return 1; }
     fi
 
@@ -212,7 +211,7 @@ tool_project_item_add() {
     local __raw __exit=0
     _gh_run_split __raw write project_item_add "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
     fi
     printf '%s\n' "${__raw}"
@@ -222,14 +221,13 @@ tool_project_item_add() {
 tool_project_status_set() {
     local args="$1"
 
-    local number type project status repo suppress_errors fallback
+    local number type project status repo suppress_errors
     number=$(printf '%s\n' "${args}" | jq -r '.number // empty')
     type=$(printf '%s\n' "${args}" | jq -r '.type // empty')
     project=$(printf '%s\n' "${args}" | jq -r '.project // empty')
     status=$(printf '%s\n' "${args}" | jq -r '.status // empty')
     repo=$(printf '%s\n' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s\n' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s\n' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then printf '%s\n' "Error: number is required for project_status_set"; return 1; fi
     if [[ -z "${type}" ]]; then printf '%s\n' "Error: type is required (pr or issue)"; return 1; fi
@@ -256,13 +254,15 @@ tool_project_status_set() {
     # Resolve project name to number
     local project_number
     project_number=$(_gh_resolve_project_number "${project}" "${effective_owner}" "${suppress_errors}") || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ -z "${project_number}" ]] || printf '%s\n' "${project_number}"
         return 1
     }
 
     if [[ "${type}" == "issue" ]]; then
-        _gh_require_issue "project_status_set" "${number}" "${effective_repo}" "Use project_status_set with type 'pr'." "${suppress_errors}" "${fallback}" \
+        _gh_require_issue "project_status_set" "${number}" "${effective_repo}" "Use project_status_set with type 'pr'." "${suppress_errors}" "${args}" \
             || { [[ $? -eq 2 ]] && return 0; return 1; }
     fi
 
@@ -284,7 +284,7 @@ tool_project_status_set() {
     local __raw __exit=0
     _gh_run_split __raw write project_status_set "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
     fi
     printf '%s\n' "${__raw}"

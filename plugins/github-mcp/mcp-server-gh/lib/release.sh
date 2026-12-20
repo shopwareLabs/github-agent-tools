@@ -16,7 +16,7 @@ tool_release_list() {
     local args="$1"
 
     local latest constraint include_prereleases include_drafts limit resolve_sha
-    local jq_filter suppress_errors fallback
+    local jq_filter suppress_errors
     local fields_count fields_json
     # jq's // treats false as a fallthrough, so '.latest // true' would wrongly
     # yield true when the caller passes false; use has() to read it verbatim.
@@ -28,7 +28,6 @@ tool_release_list() {
     resolve_sha=$(echo "${args}" | jq -r '.resolve_sha // false')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
     _gh_validate_number "${limit}" "limit" || return 1
@@ -109,7 +108,7 @@ tool_release_list() {
         __exit=0
         _gh_run_split __raw read release_list "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] && continue
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
         fi
@@ -131,7 +130,11 @@ tool_release_list() {
             local tag sha
             while IFS= read -r tag; do
                 [[ -z "${tag}" ]] && continue
-                sha=$(gh api "repos/${owner}/${repo_name}/commits/${tag}" --jq '.sha' 2>/dev/null) || sha=""
+                local -a sha_cmd=("gh" "api" "repos/${owner}/${repo_name}/commits/${tag}" "--jq" ".sha")
+                if ! _gh_run_split sha read release_list "${sha_cmd[@]}"; then
+                    _gh_print_fallback "${args}" && return 0
+                    sha=""
+                fi
                 repo_result=$(echo "${repo_result}" | jq -c \
                     --arg t "${tag}" --arg s "${sha}" \
                     'map(if .tag_name == $t then . + {commit_sha: $s} else . end)')

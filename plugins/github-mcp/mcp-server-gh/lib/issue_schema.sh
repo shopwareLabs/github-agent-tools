@@ -18,30 +18,32 @@
 tool_issue_schema() {
     local args="$1"
 
-    local type field jq_filter max_lines suppress_errors fallback
+    local type field jq_filter max_lines suppress_errors
     type=$(printf '%s\n' "${args}" | jq -r '.type // empty')
     field=$(printf '%s\n' "${args}" | jq -r '.field // empty')
     jq_filter=$(printf '%s\n' "${args}" | jq -r '.jq_filter // empty')
     max_lines=$(printf '%s\n' "${args}" | jq -r '.max_lines // empty')
     suppress_errors=$(printf '%s\n' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s\n' "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
 
     local org
     org=$(_gh_resolve_org "${args}" "issue_schema") || {
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         printf '%s\n' "${org}"
         return 1
     }
 
     local types_json fields_json
     types_json=$(_gh_issue_schema_fetch "${org}" "issue-types" "${suppress_errors}") || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         printf '%s\n' "${types_json}"
         return 1
     }
     fields_json=$(_gh_issue_schema_fetch "${org}" "issue-fields" "${suppress_errors}") || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         printf '%s\n' "${fields_json}"
         return 1
     }
@@ -63,7 +65,7 @@ tool_issue_schema() {
                 id, name, description, data_type, visibility
             } + (if (.options | type) == "array" then {options: [.options[] | {id, name, color}]} else {} end)]
         }') || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         printf '%s\n' "Error: could not merge issue types and issue fields for '${org}'"
         return 1
     }

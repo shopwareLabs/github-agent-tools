@@ -87,6 +87,30 @@ setup() {
     assert_output --partial '"commit_sha": "deadbeefcafe1234"'
 }
 
+@test "release_list resolve_sha returns the fallback instead of the releases when a commit lookup fails" {
+    gh() {
+        [[ "$2" == *"/commits/"* ]] && return 1
+        printf '%s\n' "${RELEASES_FIXTURE}"
+    }
+
+    run tool_release_list '{"repo":"a/b","resolve_sha":true,"fields":["tag_name","commit_sha"],"fallback":"no sha"}'
+
+    assert_success
+    assert_output "no sha"
+}
+
+@test "release_list resolve_sha leaves commit_sha empty when a commit lookup fails without a fallback" {
+    gh() {
+        [[ "$2" == *"/commits/"* ]] && return 1
+        printf '%s\n' "${RELEASES_FIXTURE}"
+    }
+
+    run tool_release_list '{"repo":"a/b","resolve_sha":true,"fields":["tag_name","commit_sha"]}'
+
+    assert_success
+    assert_output --partial '"commit_sha": ""'
+}
+
 @test "release_list rejects an unsupported constraint format" {
     run tool_release_list '{"repo":"a/b","constraint":">=4"}'
     assert_failure

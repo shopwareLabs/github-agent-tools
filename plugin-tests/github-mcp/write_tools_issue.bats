@@ -209,6 +209,18 @@ _test_prints_nothing_when_lookup_fails_suppressed() {
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
 }
 
+# The lookup succeeds and gh's write itself fails: the fallback is the only output.
+# Usage: _test_returns_fallback_when_write_fails <tool_fn> <args_json> <gh_subcommand> <expected>
+_test_returns_fallback_when_write_fails() {
+    GH_STUB_EXIT=1
+    GH_STUB_STDERR="gh: write failed"
+    run "$1" "$2"
+    assert_success
+    assert_equal "${output}" "$4"
+    assert_issue_lookup_ran
+    assert_gh_args_contain "$3"
+}
+
 bats_test_function --description "issue_edit refuses a pull request number and points to pr_edit" -- \
     _test_refuses_pull_request tool_issue_edit '{"number": 42, "title": "t"}' "Use pr_edit."
 bats_test_function --description "issue_close refuses a pull request number and points to pr_close" -- \
@@ -236,6 +248,23 @@ bats_test_function --description "issue_reopen prints nothing when the lookup fa
 bats_test_function --description "issue_comment prints nothing when the lookup fails under suppress_errors" -- \
     _test_prints_nothing_when_lookup_fails_suppressed tool_issue_comment '{"number": 42, "body": "b", "suppress_errors": true}'
 
+bats_test_function --description "issue_edit returns empty success when the write fails with an empty fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_edit '{"number": 42, "title": "t", "fallback": ""}' "issue edit 42" ""
+bats_test_function --description "issue_edit returns -n as text when the write fails with a -n fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_edit '{"number": 42, "title": "t", "fallback": "-n"}' "issue edit 42" "-n"
+bats_test_function --description "issue_close returns empty success when the write fails with an empty fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_close '{"number": 42, "fallback": ""}' "issue close 42" ""
+bats_test_function --description "issue_close returns -n as text when the write fails with a -n fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_close '{"number": 42, "fallback": "-n"}' "issue close 42" "-n"
+bats_test_function --description "issue_reopen returns empty success when the write fails with an empty fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_reopen '{"number": 42, "fallback": ""}' "issue reopen 42" ""
+bats_test_function --description "issue_reopen returns -n as text when the write fails with a -n fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_reopen '{"number": 42, "fallback": "-n"}' "issue reopen 42" "-n"
+bats_test_function --description "issue_comment returns empty success when the write fails with an empty fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_comment '{"number": 42, "body": "b", "fallback": ""}' "issue comment 42" ""
+bats_test_function --description "issue_comment returns -n as text when the write fails with a -n fallback" -- \
+    _test_returns_fallback_when_write_fails tool_issue_comment '{"number": 42, "body": "b", "fallback": "-n"}' "issue comment 42" "-n"
+
 @test "issue_close does not write when the lookup fails and shows gh's error" {
     gh_stub_lookup_not_found
     run tool_issue_close '{"number": 42}'
@@ -250,6 +279,17 @@ bats_test_function --description "issue_comment prints nothing when the lookup f
     run tool_issue_close '{"number": 42, "fallback": "lookup skipped", "suppress_errors": true}'
     assert_success
     assert_output "lookup skipped"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
+}
+
+@test "issue_close returns empty success without writing when the lookup fails with an empty fallback" {
+    gh_stub_lookup_not_found
+
+    run tool_issue_close '{"number":42,"fallback":""}'
+
+    assert_success
+    assert_output ""
+    assert_issue_lookup_ran
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
 }
 

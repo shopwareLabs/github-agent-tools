@@ -8,13 +8,12 @@
 tool_pr_view() {
     local args="$1"
 
-    local number fields comments jq_filter suppress_errors fallback max_lines
+    local number fields comments jq_filter suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     fields=$(echo "${args}" | jq -r '.fields // empty')
     comments=$(echo "${args}" | jq -r '.comments // false')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -51,7 +50,7 @@ tool_pr_view() {
         _gh_run_split __raw read pr_view "${cmd[@]}" || __exit=$?
     fi
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
@@ -63,13 +62,12 @@ tool_pr_view() {
 tool_pr_diff() {
     local args="$1"
 
-    local number file name_only suppress_errors fallback max_lines tail_lines
+    local number file name_only suppress_errors max_lines tail_lines
     local grep_pattern grep_context_before grep_context_after grep_ignore_case grep_invert
     number=$(echo "${args}" | jq -r '.number // empty')
     file=$(echo "${args}" | jq -r '.file // empty')
     name_only=$(echo "${args}" | jq -r '.name_only // false')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     grep_pattern=$(echo "${args}" | jq -r '.grep_pattern // empty')
@@ -102,7 +100,7 @@ tool_pr_diff() {
     local __raw __exit=0
     _gh_run_split __raw read pr_diff "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
 
@@ -123,7 +121,7 @@ tool_pr_diff() {
 tool_pr_list() {
     local args="$1"
 
-    local author state search head limit fields jq_filter suppress_errors fallback
+    local author state search head limit fields jq_filter suppress_errors
     author=$(echo "${args}" | jq -r '.author // empty')
     state=$(echo "${args}" | jq -r '.state // empty')
     search=$(echo "${args}" | jq -r '.search // empty')
@@ -132,7 +130,6 @@ tool_pr_list() {
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
     if [[ -n "${jq_filter}" && -z "${fields}" ]]; then
@@ -163,7 +160,7 @@ tool_pr_list() {
     local __raw __exit=0
     _gh_run_split __raw read pr_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
@@ -174,10 +171,9 @@ tool_pr_list() {
 tool_pr_checks() {
     local args="$1"
 
-    local number suppress_errors fallback max_lines
+    local number suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -201,7 +197,7 @@ tool_pr_checks() {
     local __raw __exit=0
     _gh_run_split __raw read pr_checks "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
@@ -212,14 +208,13 @@ tool_pr_checks() {
 tool_pr_comments() {
     local args="$1"
 
-    local number paginate jq_filter suppress_errors fallback max_lines
+    local number paginate jq_filter suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     # jq's // treats false as a fallthrough, so '.paginate // true' would wrongly
     # yield true when the caller passes false; use has() to read it verbatim.
     paginate=$(echo "${args}" | jq -r 'if has("paginate") then .paginate else true end')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -242,7 +237,7 @@ tool_pr_comments() {
     local __raw __exit=0
     _gh_run_split __raw read pr_comments "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
@@ -253,11 +248,10 @@ tool_pr_comments() {
 tool_pr_reviews() {
     local args="$1"
 
-    local number jq_filter suppress_errors fallback max_lines
+    local number jq_filter suppress_errors max_lines
     number=$(echo "${args}" | jq -r '.number // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     if [[ -z "${number}" ]]; then
@@ -279,7 +273,7 @@ tool_pr_reviews() {
     local __raw __exit=0
     _gh_run_split __raw read pr_reviews "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
@@ -290,11 +284,10 @@ tool_pr_reviews() {
 tool_pr_files() {
     local args="$1"
 
-    local number jq_filter suppress_errors fallback
+    local number jq_filter suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // ".[] | {filename, status, additions, deletions}"')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_files"
@@ -314,7 +307,7 @@ tool_pr_files() {
     local __raw __exit=0
     _gh_run_split __raw read pr_files "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -325,11 +318,10 @@ tool_pr_files() {
 tool_pr_commits() {
     local args="$1"
 
-    local number jq_filter suppress_errors fallback
+    local number jq_filter suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // ".[] | {sha: .sha[0:10], message: (.commit.message | split(\"\n\")[0])}"')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_commits"
@@ -349,7 +341,7 @@ tool_pr_commits() {
     local __raw __exit=0
     _gh_run_split __raw read pr_commits "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

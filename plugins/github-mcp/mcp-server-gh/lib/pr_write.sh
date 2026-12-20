@@ -8,7 +8,7 @@
 tool_pr_create() {
     local args="$1"
 
-    local title body base head draft milestone repo suppress_errors fallback
+    local title body base head draft milestone repo suppress_errors
     title=$(echo "${args}" | jq -r '.title // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     base=$(echo "${args}" | jq -r '.base // empty')
@@ -17,7 +17,6 @@ tool_pr_create() {
     milestone=$(echo "${args}" | jq -r '.milestone // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${title}" ]]; then
         echo "Error: title is required for pr_create"
@@ -66,7 +65,7 @@ tool_pr_create() {
     local __raw __exit=0
     _gh_run_split __raw write pr_create "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -78,7 +77,7 @@ tool_pr_create() {
 tool_pr_edit() {
     local args="$1"
 
-    local number title body base milestone repo suppress_errors fallback
+    local number title body base milestone repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     title=$(echo "${args}" | jq -r '.title // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
@@ -86,7 +85,6 @@ tool_pr_edit() {
     milestone=$(echo "${args}" | jq -r '.milestone // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_edit"
@@ -129,7 +127,7 @@ tool_pr_edit() {
     local __raw __exit=0
     _gh_run_split __raw write pr_edit "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -140,11 +138,10 @@ tool_pr_edit() {
 tool_pr_ready() {
     local args="$1"
 
-    local number repo suppress_errors fallback
+    local number repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_ready"
@@ -166,7 +163,7 @@ tool_pr_ready() {
     local __raw __exit=0
     _gh_run_split __raw write pr_ready "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -178,7 +175,7 @@ tool_pr_ready() {
 tool_pr_merge() {
     local args="$1"
 
-    local number method delete_branch admin subject body repo suppress_errors fallback
+    local number method delete_branch admin subject body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     method=$(echo "${args}" | jq -r '.method // "merge"')
     delete_branch=$(echo "${args}" | jq -r '.delete_branch // false')
@@ -187,7 +184,6 @@ tool_pr_merge() {
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_merge"
@@ -225,7 +221,7 @@ tool_pr_merge() {
     local __raw __exit=0
     _gh_run_split __raw write pr_merge "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -236,12 +232,11 @@ tool_pr_merge() {
 tool_pr_close() {
     local args="$1"
 
-    local number comment repo suppress_errors fallback
+    local number comment repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     comment=$(echo "${args}" | jq -r '.comment // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_close"
@@ -265,7 +260,7 @@ tool_pr_close() {
     local __raw __exit=0
     _gh_run_split __raw write pr_close "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -276,11 +271,10 @@ tool_pr_close() {
 tool_pr_reopen() {
     local args="$1"
 
-    local number repo suppress_errors fallback
+    local number repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_reopen"
@@ -302,7 +296,7 @@ tool_pr_reopen() {
     local __raw __exit=0
     _gh_run_split __raw write pr_reopen "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

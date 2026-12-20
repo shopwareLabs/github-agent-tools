@@ -256,6 +256,44 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_output --partial "Available types"
 }
 
+# Org lookup failures: the issue lookup and the write must not run.
+# Usage: _stub_gh_failing_org_lookup <path_glob>
+_stub_gh_failing_org_lookup() {
+    ORG_LOOKUP_FAIL_GLOB="$1"
+    gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+        # shellcheck disable=SC2254
+        case "$*" in
+            ${ORG_LOOKUP_FAIL_GLOB}) printf '%s\n' "gh: Not Found (HTTP 404)" >&2; return 1 ;;
+        esac
+        printf '%s\n' "$@" > "${GH_ARGS_FILE}"
+        cat > "${GH_BODY_FILE}"
+        gh_stub_respond
+    }
+}
+
+@test "issue_type_set returns the fallback without writing when the org issue-types lookup fails" {
+    _stub_gh_failing_org_lookup '*orgs/*/issue-types*'
+
+    run tool_issue_type_set '{"number": 19952, "type": "bug", "fallback": "no types"}'
+
+    assert_success
+    assert_output "no types"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "gh looked up the issue after a failed type lookup"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed type lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "issue_field_set returns a -n fallback without writing when the org issue-fields lookup fails" {
+    _stub_gh_failing_org_lookup '*orgs/*/issue-fields*'
+
+    run tool_issue_field_set '{"number": 19952, "values": {"Priority": "high"}, "fallback": "-n"}'
+
+    assert_success
+    assert_equal "${output}" "-n"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "gh looked up the issue after a failed field lookup"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed field lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
 @test "issue_field_set rejects a date with trailing whitespace or an impossible month" {
     run tool_issue_field_set '{"number": 19952, "values": {"Start date": "2026-09-30\n"}}'
     assert_failure

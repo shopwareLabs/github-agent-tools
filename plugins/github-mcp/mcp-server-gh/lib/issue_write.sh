@@ -8,14 +8,13 @@
 tool_issue_create() {
     local args="$1"
 
-    local title body milestone project repo suppress_errors fallback
+    local title body milestone project repo suppress_errors
     title=$(echo "${args}" | jq -r '.title // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     milestone=$(echo "${args}" | jq -r '.milestone // empty')
     project=$(echo "${args}" | jq -r '.project // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${title}" ]]; then
         echo "Error: title is required for issue_create"
@@ -56,7 +55,7 @@ tool_issue_create() {
     local __raw __exit=0
     _gh_run_split __raw write issue_create "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -68,14 +67,13 @@ tool_issue_create() {
 tool_issue_edit() {
     local args="$1"
 
-    local number title body milestone repo suppress_errors fallback
+    local number title body milestone repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     title=$(echo "${args}" | jq -r '.title // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     milestone=$(echo "${args}" | jq -r '.milestone // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for issue_edit"
@@ -113,14 +111,14 @@ tool_issue_edit() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
-    _gh_require_issue "issue_edit" "${number}" "${effective_repo}" "Use pr_edit." "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_edit" "${number}" "${effective_repo}" "Use pr_edit." "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_edit: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_edit "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -153,13 +151,12 @@ tool_issue_edit() {
 tool_issue_close() {
     local args="$1"
 
-    local number reason comment repo suppress_errors fallback
+    local number reason comment repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     reason=$(echo "${args}" | jq -r '.reason // empty')
     comment=$(echo "${args}" | jq -r '.comment // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for issue_close"
@@ -183,14 +180,14 @@ tool_issue_close() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
-    _gh_require_issue "issue_close" "${number}" "${effective_repo}" "Use pr_close." "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_close" "${number}" "${effective_repo}" "Use pr_close." "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_close: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_close "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -201,11 +198,10 @@ tool_issue_close() {
 tool_issue_reopen() {
     local args="$1"
 
-    local number repo suppress_errors fallback
+    local number repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for issue_reopen"
@@ -223,14 +219,14 @@ tool_issue_reopen() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
-    _gh_require_issue "issue_reopen" "${number}" "${effective_repo}" "Use pr_reopen." "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_reopen" "${number}" "${effective_repo}" "Use pr_reopen." "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_reopen: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_reopen "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -241,12 +237,11 @@ tool_issue_reopen() {
 tool_issue_comment() {
     local args="$1"
 
-    local number body repo suppress_errors fallback
+    local number body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for issue_comment"
@@ -269,14 +264,14 @@ tool_issue_comment() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
-    _gh_require_issue "issue_comment" "${number}" "${effective_repo}" "Use pr_comment." "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_comment" "${number}" "${effective_repo}" "Use pr_comment." "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_comment: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_comment "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

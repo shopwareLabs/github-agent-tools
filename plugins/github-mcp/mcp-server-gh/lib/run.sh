@@ -7,13 +7,12 @@
 tool_run_view() {
     local args="$1"
 
-    local run_id repo fields jq_filter suppress_errors fallback
+    local run_id repo fields jq_filter suppress_errors
     run_id=$(echo "${args}" | jq -r '.run_id // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${run_id}" ]]; then
         echo "Error: run_id is required for run_view"
@@ -42,7 +41,7 @@ tool_run_view() {
     local __raw __exit=0
     _gh_run_split __raw read run_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
@@ -53,7 +52,7 @@ tool_run_view() {
 tool_run_list() {
     local args="$1"
 
-    local repo branch workflow status event user created commit limit fields jq_filter suppress_errors fallback
+    local repo branch workflow status event user created commit limit fields jq_filter suppress_errors
     repo=$(echo "${args}" | jq -r '.repo // empty')
     branch=$(echo "${args}" | jq -r '.branch // empty')
     workflow=$(echo "${args}" | jq -r '.workflow // empty')
@@ -66,7 +65,6 @@ tool_run_list() {
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
     if [[ -n "${jq_filter}" && -z "${fields}" ]]; then
@@ -99,7 +97,7 @@ tool_run_list() {
     local __raw __exit=0
     _gh_run_split __raw read run_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
@@ -111,7 +109,7 @@ tool_run_list() {
 tool_run_logs() {
     local args="$1"
 
-    local run_id repo failed_only max_lines tail_lines suppress_errors fallback
+    local run_id repo failed_only max_lines tail_lines suppress_errors
     local grep_pattern grep_context_before grep_context_after grep_ignore_case grep_invert
     run_id=$(echo "${args}" | jq -r '.run_id // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
@@ -121,7 +119,6 @@ tool_run_logs() {
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     grep_pattern=$(echo "${args}" | jq -r '.grep_pattern // empty')
     grep_context_before=$(echo "${args}" | jq -r '.grep_context_before // 0')
     grep_context_after=$(echo "${args}" | jq -r '.grep_context_after // 0')
@@ -155,7 +152,7 @@ tool_run_logs() {
     local __raw __exit=0
     _gh_run_split __raw read run_logs "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "" "${grep_pattern}" "${grep_context_before}" "${grep_context_after}" "${grep_ignore_case}" "${grep_invert}" "${max_lines}" "${tail_lines}" || return $?
@@ -168,7 +165,7 @@ tool_workflow_jobs() {
     local args="$1"
 
     local repo workflow job conclusion step limit run_status branch event
-    local jq_filter max_lines suppress_errors fallback
+    local jq_filter max_lines suppress_errors
     repo=$(echo "${args}" | jq -r '.repo // empty')
     workflow=$(echo "${args}" | jq -r '.workflow // empty')
     job=$(echo "${args}" | jq -r '.job // empty')
@@ -181,7 +178,6 @@ tool_workflow_jobs() {
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${workflow}" ]]; then
         echo "Error: workflow is required for workflow_jobs"
@@ -207,7 +203,7 @@ tool_workflow_jobs() {
     local runs_json list_err __exit=0
     _gh_capture_split runs_json list_err "${list_cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${list_err:-${runs_json}}"; return ${__exit}
     fi
 
@@ -232,7 +228,7 @@ tool_workflow_jobs() {
         _gh_capture_split api_out api_err \
             gh api "repos/${effective_repo}/actions/runs/${run_id}/jobs" --paginate || api_exit=$?
         if [[ ${api_exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "Error: could not fetch the jobs of run ${run_id}: ${api_err:-${api_out}}"
             return ${api_exit}
         fi

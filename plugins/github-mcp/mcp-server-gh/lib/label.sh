@@ -7,12 +7,11 @@
 tool_label_list() {
     local args="$1"
 
-    local repo filter jq_filter suppress_errors fallback max_lines
+    local repo filter jq_filter suppress_errors max_lines
     repo=$(echo "${args}" | jq -r '.repo // empty')
     filter=$(echo "${args}" | jq -r '.filter // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
 
     _gh_validate_jq_filter "${jq_filter}" || return 1
@@ -35,7 +34,7 @@ tool_label_list() {
     local __raw __exit=0
     _gh_run_split __raw read label_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
@@ -68,13 +67,12 @@ tool_label_list() {
 _gh_edit_list_param() {
     local args="$1" param_name="$2" gh_flag="$3" tool_name="$4"
 
-    local number type values_json repo suppress_errors fallback
+    local number type values_json repo suppress_errors
     number=$(printf '%s' "${args}" | jq -r '.number // empty')
     type=$(printf '%s' "${args}" | jq -r '.type // empty')
     values_json=$(printf '%s' "${args}" | jq -c ".${param_name} // []")
     repo=$(printf '%s' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         printf 'Error: number is required\n'
@@ -111,7 +109,7 @@ _gh_edit_list_param() {
     fi
 
     if [[ "${type}" == "issue" ]]; then
-        _gh_require_issue "${tool_name}" "${number}" "${effective_repo}" "Use ${tool_name} with type 'pr'." "${suppress_errors}" "${fallback}" \
+        _gh_require_issue "${tool_name}" "${number}" "${effective_repo}" "Use ${tool_name} with type 'pr'." "${suppress_errors}" "${args}" \
             || { [[ $? -eq 2 ]] && return 0; return 1; }
     fi
 
@@ -119,7 +117,7 @@ _gh_edit_list_param() {
     local __raw __exit=0
     _gh_run_split __raw write "${param_name}" "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
     fi
     [[ -n "${__raw}" ]] && printf '%s\n' "${__raw}"

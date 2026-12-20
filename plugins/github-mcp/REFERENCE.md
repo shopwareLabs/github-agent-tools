@@ -13,6 +13,8 @@ All gh-tooling MCP tools accept these parameters:
 | `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
+Use `fallback: ""` to return a successful result with no text when a `gh` call fails. A value such as `"-n"` is returned as text, not read as an option, and no newline is added. When both options apply to the same failure, `fallback` takes precedence. An invalid argument or a lookup that finds no match stays an error even when `fallback` is set, for example an unknown issue type, a project title that matches no project, or an invalid org argument.
+
 A successful call builds its result from what `gh` prints on stdout. Notices `gh` prints on stderr, such as its hint to listen for pull request events instead of polling, are left out, so they never reach a `jq_filter`.
 
 Tools that produce structured JSON output also accept `jq_filter` (string) for filtering and transforming results with full jq expression syntax. A syntax check runs before execution to give early feedback on invalid expressions.
@@ -590,6 +592,8 @@ All gh-tooling-write MCP tools except `comment_edit` accept these parameters. `c
 |-------------------|---------|---------|-------------------------------------------------------------------------|
 | `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
+
+`fallback` works as described in Read Server §Shared Tool Parameters.
 
 A successful call returns what `gh` prints on stdout. When stdout is empty, it returns what `gh` prints on stderr instead: `gh pr close`, `gh pr reopen`, `gh pr ready`, `gh issue close` and `gh issue reopen` print their confirmation, or a notice that the item already had that state, only there. `gh pr merge` prints no confirmation without a terminal and reports only notices such as "already merged" there. An `api` GET request returns stdout alone, like a read tool.
 
