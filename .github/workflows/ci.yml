@@ -123,7 +123,8 @@ jobs:
           support-path: ${{ github.workspace }}/.bats/bats-support
           assert-path: ${{ github.workspace }}/.bats/bats-assert
 
+      # Parallelize across files only; within-file jobs oversubscribe the runner.
       - name: BATS
         run: |
           echo "Running BATS tests with timing..."
-          bats --timing -j "$(nproc)" -r plugin-tests/
+          bats --timing -j "$(nproc)" --no-parallelize-within-files -r plugin-tests/

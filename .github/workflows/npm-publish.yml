@@ -59,10 +59,11 @@ jobs:
             sudo apt-get update && sudo apt-get install -y parallel
           fi
 
+      # Parallelize across files only; within-file jobs oversubscribe the runner.
       - name: BATS
         run: |
           echo "Running BATS tests with timing..."
-          bats --timing -j "$(nproc)" -r plugin-tests/
+          bats --timing -j "$(nproc)" --no-parallelize-within-files -r plugin-tests/
 
       - name: Verify tag matches package and plugin manifest versions
         run: |
