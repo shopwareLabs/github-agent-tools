@@ -31,11 +31,28 @@ gh_stub_respond() {
     return "${GH_STUB_EXIT:-0}"
 }
 
+# Answer the issue-number preflight the issue-targeted write tools run before
+# their write: gh api repos/<repo>/issues/<n> --jq 'has("pull_request")'.
+# Prints GH_STUB_LOOKUP_OUTPUT (an issue unless a test sets "true"); the call
+# goes to GH_LOOKUP_ARGS_FILE, so GH_ARGS_FILE keeps only the write. Returns 1
+# for any other gh call, so a stub's gh() reads:
+#   gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+gh_stub_issue_lookup() {
+    [[ "$1" == "api" && "$*" == *'has("pull_request")'* ]] || return 1
+    printf '%s\n' "$*" > "${GH_LOOKUP_ARGS_FILE:-/dev/null}"
+    [[ -z "${GH_STUB_LOOKUP_STDERR:-}" ]] || printf '%s\n' "${GH_STUB_LOOKUP_STDERR}" >&2
+    [[ -z "${GH_STUB_LOOKUP_OUTPUT:-}" ]] || printf '%s\n' "${GH_STUB_LOOKUP_OUTPUT}"
+    return 0
+}
+
 # Clear the canned gh answer; call from setup() so no test inherits another's.
 reset_gh_stub() {
     GH_STUB_OUTPUT=""
     GH_STUB_STDERR=""
     GH_STUB_EXIT=0
+    GH_STUB_LOOKUP_OUTPUT="false"
+    GH_STUB_LOOKUP_STDERR=""
+    GH_STUB_LOOKUP_EXIT=0
 }
 
 # Print one JSON-RPC 2.0 request line for piping into a server script.

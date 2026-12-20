@@ -17,9 +17,12 @@ setup() {
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
     GH_BODY_FILE="${BATS_TEST_TMPDIR}/gh_body"
+    GH_LOOKUP_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_lookup_args"
 
-    # Stub answers the org lookups from fixtures and records the write request.
+    # Stub answers the issue-number preflight and the org lookups from fixtures
+    # and records the write request.
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         case "$*" in
             *orgs/*/issue-types*) printf '%s\n' "${TYPES_JSON}"; return 0 ;;
             *orgs/*/issue-fields*) printf '%s\n' "${FIELDS_JSON}"; return 0 ;;
@@ -71,6 +74,7 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_failure
     assert_output --partial "Available types: Bug, Improvement"
     [ ! -f "${GH_ARGS_FILE}" ]
+    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 }
 
 @test "issue_type_set requires the type key" {
@@ -126,6 +130,7 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_failure
     assert_output --partial "Available fields: Priority, Start date, Points, Owner"
     [ ! -f "${GH_ARGS_FILE}" ]
+    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 }
 
 @test "issue_field_set rejects an unknown single-select option" {
@@ -213,11 +218,13 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_failure
     assert_output --partial "must be an object"
     [ ! -f "${GH_ARGS_FILE}" ]
+    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 
     run tool_issue_field_set '{"number": 19952, "values": []}'
     assert_failure
     assert_output --partial "must be an object"
     [ ! -f "${GH_ARGS_FILE}" ]
+    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 }
 
 @test "issue_field_set rejects non-string elements in a multi-select array" {
@@ -271,4 +278,38 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_failure
     assert_output --partial "name the same issue field"
     [ ! -f "${GH_ARGS_FILE}" ]
+    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 }
+
+# ============================================================================
+# pull request numbers
+# ============================================================================
+
+# Usage: _test_refuses_pull_request <tool_fn> <args_json>
+_test_refuses_pull_request() {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    run "$1" "$2"
+    assert_failure
+    assert_output "Error: number 19952 is a pull request, not an issue."
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write on a pull request: $(cat "${GH_ARGS_FILE}")"
+}
+
+# Usage: _test_returns_fallback_when_lookup_fails <tool_fn> <args_json>
+_test_returns_fallback_when_lookup_fails() {
+    GH_STUB_LOOKUP_OUTPUT=""
+    GH_STUB_LOOKUP_STDERR="gh: Not Found (HTTP 404)"
+    GH_STUB_LOOKUP_EXIT=1
+    run "$1" "$2"
+    assert_success
+    assert_output "unchanged"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+bats_test_function --description "issue_type_set refuses a pull request number before the write" -- \
+    _test_refuses_pull_request tool_issue_type_set '{"number": 19952, "type": "bug"}'
+bats_test_function --description "issue_field_set refuses a pull request number before the write" -- \
+    _test_refuses_pull_request tool_issue_field_set '{"number": 19952, "values": {"Priority": "high"}}'
+bats_test_function --description "issue_type_set returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_type_set '{"number": 19952, "type": "bug", "fallback": "unchanged"}'
+bats_test_function --description "issue_field_set returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_field_set '{"number": 19952, "values": {}, "fallback": "unchanged"}'

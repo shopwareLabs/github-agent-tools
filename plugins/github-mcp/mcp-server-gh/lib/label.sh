@@ -46,7 +46,9 @@ tool_label_list() {
 # gh <pr|issue> edit.
 # Arguments:
 #   $1 JSON args string; $2 list parameter name (labels or assignees);
-#   $3 gh edit flag per value, e.g. --add-label or --remove-assignee.
+#   $3 gh edit flag per value, e.g. --add-label or --remove-assignee,
+#   $4 tool name, for the lookup log and the pull request refusal. With type issue,
+#   a pull request number is refused before gh edit runs.
 # Outputs:
 #   gh's output on stdout (its stderr when stdout is empty); on failure the
 #   fallback text when one is set, otherwise gh's stdout and stderr unless
@@ -56,7 +58,7 @@ tool_label_list() {
 #   gh's exit status when gh fails without a fallback.
 #######################################
 _gh_edit_list_param() {
-    local args="$1" param_name="$2" gh_flag="$3"
+    local args="$1" param_name="$2" gh_flag="$3" tool_name="$4"
 
     local number type values_json repo suppress_errors fallback
     number=$(printf '%s' "${args}" | jq -r '.number // empty')
@@ -100,6 +102,11 @@ _gh_edit_list_param() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
+    if [[ "${type}" == "issue" ]]; then
+        _gh_require_issue "${tool_name}" "${number}" "${effective_repo}" "Use ${tool_name} with type 'pr'." "${suppress_errors}" "${fallback}" \
+            || { [[ $? -eq 2 ]] && return 0; return 1; }
+    fi
+
     log "INFO" "${param_name}: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write "${param_name}" "${cmd[@]}" || __exit=$?
@@ -111,5 +118,5 @@ _gh_edit_list_param() {
     return 0
 }
 
-tool_label_add() { _gh_edit_list_param "$1" "labels" "--add-label"; }
-tool_label_remove() { _gh_edit_list_param "$1" "labels" "--remove-label"; }
+tool_label_add() { _gh_edit_list_param "$1" "labels" "--add-label" "label_add"; }
+tool_label_remove() { _gh_edit_list_param "$1" "labels" "--remove-label" "label_remove"; }

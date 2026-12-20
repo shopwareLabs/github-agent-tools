@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `max_lines`, `tail_lines`, and grep context counts accept whole-valued JSON numbers such as
   `2.0`, and non-integers fail with an error instead of an ignored Bash arithmetic error.
 - `api_read` and `api` now use `fields` to select comma-separated JSON fields (e.g. `id,created_at`) from an object response or from each object in an array response. Previously the value went to `gh api --jq` unchanged, so the comma-separated form failed. When `fields` and `jq_filter` are both set, `jq_filter` applies to the selected fields and `gh` receives one `--jq` expression. Empty field names fail before `gh` runs. **Breaking for** callers that passed a jq expression in `fields` to `api` or `api_read`: pass it in `jq_filter` instead.
+- Issue-targeted write tools refuse a pull request number instead of acting on the pull request.
+  `issue_close` used to close the pull request, ignore `reason`, and post `comment` first. The
+  refusal covers `issue_close`, `issue_edit`, `issue_reopen`, `issue_comment`, `issue_type_set`,
+  `issue_field_set`, and `label_add`, `label_remove`, `assignee_add`, `assignee_remove`,
+  `project_item_add`, and `project_status_set` with `type: "issue"`. The error points to `pr_edit`,
+  `pr_close`, `pr_reopen`, `pr_comment`, or `type: "pr"` where one exists.
 
 ### Changed
 

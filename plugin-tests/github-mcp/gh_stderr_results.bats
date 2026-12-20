@@ -36,6 +36,10 @@ setup() {
     gh() {
         case "$*" in
             "api --help") return 0 ;;
+            *'has("pull_request")'*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' "false"
+                return 0 ;;
             *"issue(number: \$number)"*)
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' "I_node"

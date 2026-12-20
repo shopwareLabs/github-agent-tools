@@ -16,7 +16,9 @@ setup() {
     _gh_resolve_status_option() { printf 'FIELD_123\tOPTION_456'; }
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
+    GH_LOOKUP_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_lookup_args"
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         printf '%s\n' "$*" > "${GH_ARGS_FILE}"
         gh_stub_respond
     }
@@ -81,6 +83,7 @@ setup() {
     assert_failure
     assert_output --partial "repo must be in 'owner/repo' format"
     [[ ! -f "${GH_ARGS_FILE}" ]]
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]]
 }
 
 @test "project_item_add with suppress_errors returns no error text when listing projects fails" {
@@ -135,11 +138,13 @@ setup() {
     assert_failure
     assert_output --partial "repo must be in 'owner/repo' format"
     [[ ! -f "${GH_ARGS_FILE}" ]]
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]]
 }
 
 @test "project_status_set calls item-edit with resolved IDs" {
     # Mock item-list to return an item matching the URL
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         if [[ "$*" == *"item-list"* ]]; then
             printf '%s\n' '{"items":[{"id":"PVTI_abc","content":{"url":"https://github.com/shopware/shopware/issues/1"}}]}'
             return 0
@@ -167,6 +172,7 @@ setup() {
 
 @test "project_status_set fails when item not in project" {
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         if [[ "$*" == *"item-list"* ]]; then
             printf '%s\n' '{"items":[]}'
             return 0
@@ -180,6 +186,7 @@ setup() {
 
 @test "project_status_set returns gh's error when item-list fails" {
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         if [[ "$*" == *"item-list"* ]]; then
             printf '%s\n' "HTTP 401: Bad credentials" >&2
             return 1
@@ -189,4 +196,67 @@ setup() {
     run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done"}'
     assert_failure
     assert_output --partial "could not list project items: HTTP 401"
+}
+
+# ============================================================================
+# pull request numbers
+# ============================================================================
+
+# Usage: _test_refuses_pull_request <tool_fn> <tool_name> <args_json>
+_test_refuses_pull_request() {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    run "$1" "$3"
+    assert_failure
+    assert_output "Error: number 1 is a pull request, not an issue. Use $2 with type 'pr'."
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command for a pull request: $(cat "${GH_ARGS_FILE}")"
+}
+
+# Usage: _test_returns_fallback_when_lookup_fails <tool_fn> <args_json>
+_test_returns_fallback_when_lookup_fails() {
+    GH_STUB_LOOKUP_OUTPUT=""
+    GH_STUB_LOOKUP_STDERR="gh: Not Found (HTTP 404)"
+    GH_STUB_LOOKUP_EXIT=1
+    run "$1" "$2"
+    assert_success
+    assert_output "lookup skipped"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+bats_test_function --description "project_item_add with type issue refuses a pull request and points to type pr" -- \
+    _test_refuses_pull_request tool_project_item_add project_item_add \
+    '{"number": 1, "type": "issue", "project": "Board"}'
+bats_test_function --description "project_status_set with type issue refuses a pull request and points to type pr" -- \
+    _test_refuses_pull_request tool_project_status_set project_status_set \
+    '{"number": 1, "type": "issue", "project": "Board", "status": "Done"}'
+bats_test_function --description "project_item_add returns the fallback when the issue lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_project_item_add \
+    '{"number": 1, "type": "issue", "project": "Board", "fallback": "lookup skipped"}'
+bats_test_function --description "project_status_set returns the fallback when the issue lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_project_status_set \
+    '{"number": 1, "type": "issue", "project": "Board", "status": "Done", "fallback": "lookup skipped"}'
+
+@test "project_item_add with type pr adds the pull request without the issue lookup" {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    GH_STUB_OUTPUT="Added item"
+    run tool_project_item_add '{"number": 1, "type": "pr", "project": "Board"}'
+    assert_success
+    grep -qF "pull/1" "${GH_ARGS_FILE}"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "type pr ran the issue lookup"
+}
+
+@test "project_status_set with type pr edits the pull request item without the issue lookup" {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+        if [[ "$*" == *"item-list"* ]]; then
+            printf '%s\n' '{"items":[{"id":"PVTI_pr","content":{"url":"https://github.com/shopware/shopware/pull/1"}}]}'
+            return 0
+        fi
+        printf '%s\n' "$*" > "${GH_ARGS_FILE}"
+        return 0
+    }
+    run tool_project_status_set '{"number": 1, "type": "pr", "project": "Board", "status": "Done"}'
+    assert_success
+    grep -qF "PVTI_pr" "${GH_ARGS_FILE}"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "type pr ran the issue lookup"
 }

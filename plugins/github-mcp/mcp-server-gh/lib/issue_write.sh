@@ -113,6 +113,9 @@ tool_issue_edit() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
+    _gh_require_issue "issue_edit" "${number}" "${effective_repo}" "Use pr_edit." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
+
     log "INFO" "issue_edit: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_edit "${cmd[@]}" || __exit=$?
@@ -173,6 +176,9 @@ tool_issue_close() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
+    _gh_require_issue "issue_close" "${number}" "${effective_repo}" "Use pr_close." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
+
     log "INFO" "issue_close: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_close "${cmd[@]}" || __exit=$?
@@ -209,6 +215,9 @@ tool_issue_reopen() {
         _gh_validate_repo "${effective_repo}" || return 1
         cmd+=("--repo" "${effective_repo}")
     fi
+
+    _gh_require_issue "issue_reopen" "${number}" "${effective_repo}" "Use pr_reopen." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_reopen: ${cmd[*]}"
     local __raw __exit=0
@@ -252,6 +261,9 @@ tool_issue_comment() {
         _gh_validate_repo "${effective_repo}" || return 1
         cmd+=("--repo" "${effective_repo}")
     fi
+
+    _gh_require_issue "issue_comment" "${number}" "${effective_repo}" "Use pr_comment." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_comment: ${cmd[*]}"
     local __raw __exit=0

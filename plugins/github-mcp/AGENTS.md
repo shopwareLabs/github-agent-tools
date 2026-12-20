@@ -49,7 +49,7 @@ plugins/github-mcp/
     ├── tools-empty.json               # Tools list the write server reports while enable_write_server is false
     ├── mcp-gh-tooling.schema.json     # JSON Schema for .mcp-gh-tooling.json
     └── lib/
-        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
         ├── pr_write.sh                # tool_pr_create/edit/ready/merge/close/reopen()
         ├── issue.sh                   # tool_issue_view(), tool_issue_list()
@@ -128,6 +128,7 @@ Claude Code / Codex ← stdout ← JSON-RPC response ← formatted output
 Tools in `tools-read.json` and `tools-write.json` map to bash functions with `tool_` prefix:
 - Uses bash arrays (`local -a cmd=("gh" "pr" "view" "${number}")`) for injection-safe argument passing
 - `_gh_resolve_repo()` falls back to `GH_DEFAULT_REPO` from config
+- Issue-targeted write tools call `_gh_require_issue()` before writing so a pull request number is refused instead of acted on
 - Shared parameters (`suppress_errors`, `fallback`): which tools take them is in `REFERENCE.md` §Shared Tool Parameters
 - Tools with JSON output support `jq_filter` with pre-execution syntax validation
 - Tools that accept `grep_pattern` validate it with `_gh_validate_grep_pattern()` before calling `gh`
