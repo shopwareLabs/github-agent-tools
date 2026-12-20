@@ -260,6 +260,7 @@ bats_test_function --description "issue_comment prints nothing when the lookup f
 
     assert_success
     assert_output ""
+    assert_issue_lookup_ran
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
 }
 
