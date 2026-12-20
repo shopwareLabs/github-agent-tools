@@ -124,7 +124,7 @@ tool_issue_edit() {
 }
 
 # Close an issue.
-# Maps to: gh issue close <number> [--reason completed|not_planned] [--comment ...] [--repo ...]
+# Maps to: gh issue close <number> [--reason completed|not planned|duplicate] [--comment ...] [--repo ...]
 tool_issue_close() {
     local args="$1"
 
@@ -142,10 +142,15 @@ tool_issue_close() {
     fi
     _gh_validate_number "${number}" "number" || return 1
 
-    if [[ -n "${reason}" && "${reason}" != "completed" && "${reason}" != "not_planned" ]]; then
-        echo "Error: reason must be one of: completed, not_planned"
-        return 1
-    fi
+    case "${reason}" in
+        "" | completed | duplicate) ;;
+        # gh expects "not planned" with a space; the tool schema keeps not_planned
+        not_planned) reason="not planned" ;;
+        *)
+            echo "Error: reason must be one of: completed, not_planned, duplicate"
+            return 1
+            ;;
+    esac
 
     local effective_repo
     effective_repo=$(_gh_resolve_repo "${repo}")

@@ -811,17 +811,18 @@ Use gh-tooling-write issue_edit with number 8498 and labels ["priority/high"] an
 
 #### `issue_close`
 
-Close an issue. Optionally specify a reason (completed or not_planned) and post a comment when closing.
+Close an issue. Optionally specify a reason (completed, not_planned, or duplicate) and post a comment when closing.
 
 ```
 Use gh-tooling-write issue_close with number 8498
 Use gh-tooling-write issue_close with number 8498 and reason "completed" and comment "Fixed in #14642"
 Use gh-tooling-write issue_close with number 8498 and reason "not_planned" and comment "Won't fix: out of scope"
+Use gh-tooling-write issue_close with number 8498 and reason "duplicate" and comment "Duplicate of 8120"
 ```
 
 **Parameters:**
 - `number` (integer, required): Issue number.
-- `reason` (string, optional): Reason for closing. Enum: `completed`, `not_planned`.
+- `reason` (string, optional): Reason for closing. Enum: `completed`, `not_planned`, `duplicate`.
 - `comment` (string, optional): Comment to post when closing.
 - `repo` (string, optional): Repository in `owner/repo` format.
 

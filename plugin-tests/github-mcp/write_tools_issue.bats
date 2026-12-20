@@ -111,17 +111,26 @@ assert_gh_args_contain() {
     assert_gh_args_contain "--reason completed"
 }
 
-@test "issue_close with reason not_planned" {
+@test "issue_close with reason not_planned passes gh's spaced form" {
     GH_STUB_OUTPUT=""
     run tool_issue_close '{"number": 42, "reason": "not_planned"}'
     assert_success
-    assert_gh_args_contain "--reason not_planned"
+    assert_gh_args_contain "--reason not planned"
+}
+
+@test "issue_close with reason duplicate" {
+    GH_STUB_OUTPUT=""
+    run tool_issue_close '{"number": 42, "reason": "duplicate"}'
+    assert_success
+    assert_gh_args_contain "issue close 42"
+    assert_gh_args_contain "--reason duplicate"
 }
 
 @test "issue_close rejects invalid reason" {
-    run tool_issue_close '{"number": 42, "reason": "duplicate"}'
+    run tool_issue_close '{"number": 42, "reason": "wontfix"}'
     assert_failure
-    assert_output --partial "reason must be"
+    assert_output --partial "reason must be one of: completed, not_planned, duplicate"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran despite the invalid reason"
 }
 
 @test "issue_close with comment" {
