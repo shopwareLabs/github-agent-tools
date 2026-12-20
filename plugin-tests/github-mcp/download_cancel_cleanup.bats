@@ -38,6 +38,15 @@ setup() {
     }
 }
 
+teardown() {
+    # Close stdin even when an assertion fails, then reap the server before BATS removes its files.
+    if [[ -n "${DOWNLOAD_SERVER_PID:-}" ]]; then
+        local pid="${DOWNLOAD_SERVER_PID}" input="${DOWNLOAD_SERVER[1]}"
+        exec {input}>&-
+        wait "${pid}"
+    fi
+}
+
 # Run a tool the way the protocol layer does — in a background subshell leading
 # its own process group, stdin closed — and set CALL_PID to the group's pid.
 start_tool_call() {
@@ -147,4 +156,44 @@ cancel_tool_call() {
     run find "${DL_DIR}" -name '*.partial.*'
     assert_output ""
     assert [ ! -e "${dest}" ]
+}
+
+# A replacement EXIT trap in the server's tool wrapper would leave the partial behind.
+assert_mcp_cancel_preserves_file() {
+    local dest="$1" params="$2" reply original='{"name":"original"}'
+    mkdir -p "${dest%/*}"
+    printf '%s\n' "${original}" > "${dest}"
+
+    # Keep server.log private and give the server the same blocking gh stub.
+    cp -R "${PLUGIN_DIR}" "${BATS_TEST_TMPDIR}/plugin"
+    export -f gh
+    coproc DOWNLOAD_SERVER {
+        PROJECT_ROOT="${BATS_TEST_TMPDIR}" exec bash "${BATS_TEST_TMPDIR}/plugin/mcp-server-gh/server-read.sh"
+    }
+    jsonrpc_request tools/call 1 "${params}" >&"${DOWNLOAD_SERVER[1]}"
+    wait_for_partial_body "${dest%/*}" "${dest##*/}"
+
+    # A notification has no id. The next ping returns after cancellation teardown.
+    {
+        jsonrpc_request notifications/cancelled null '{"requestId":1}' | jq -c 'del(.id)'
+        jsonrpc_request ping 2
+    } >&"${DOWNLOAD_SERVER[1]}"
+    IFS= read -r -t 10 reply <&"${DOWNLOAD_SERVER[0]}"
+
+    jq -e '.id == 2 and .result == {}' <<< "${reply}"
+    run find "${DL_DIR}" -name '*.partial.*'
+    assert_success
+    assert_output ""
+    cmp "${dest}" <(printf '%s\n' "${original}")
+}
+
+@test "MCP cancellation of repo_file leaves only the original file" {
+    local dest="${DL_DIR}/composer.json"
+    assert_mcp_cancel_preserves_file "${dest}" "$(jq -nc --arg dest "${dest}" \
+        '{name:"repo_file", arguments:{repository:"shopware/shopware", path:"composer.json", download_to:$dest}}')"
+}
+
+@test "MCP cancellation of search_code leaves only the original file" {
+    assert_mcp_cancel_preserves_file "${DL_DIR}/shopware/shopware/composer.json" "$(jq -nc --arg dir "${DL_DIR}" \
+        '{name:"search_code", arguments:{search:"name", download_to:$dir}}')"
 }
