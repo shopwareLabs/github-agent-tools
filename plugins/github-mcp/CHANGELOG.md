@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The read and write servers enforce `block_api_tool_read` and `block_api_tool_write` themselves.
+  A blocked `api_read` or `api` call returns the block message as an error result without running
+  `gh`, so MCP clients that run no plugin hooks are covered too. Both flags still default to
+  `false`, and `enforce_mcp_tools: false` turns the server check off as it does the hook.
+
 ### Fixed
 
 - The `gh` and API blocking hooks pass command text through a here-string instead of a pipeline into

@@ -261,7 +261,9 @@ Blocks bash commands that match known `gh` subcommands and redirects to the corr
 
 ### Layer 3: MCP API Tool Blocking (PreToolUse)
 
-Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `hooks/scripts/check-api-tools.sh`.
+Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `shared/api-tool-rules.sh`, which `hooks/scripts/check-api-tools.sh` and both servers call.
+
+The servers apply the same endpoint rules themselves, before the tool runs, so an MCP client that runs none of these hooks gets the same block message as an error result. The servers read the flags and `enforce_mcp_tools` on every call, from the config file they found at startup (see [Configuration Priority](#configuration-priority) for the lookup order); the hook looks the file up on every call.
 
 On pi, the extension's `tool_call` handler runs `check-gh-tools.sh` and `check-api-tools.sh` and
 blocks the call when a script exits `2`. This covers calls a `codemode` script makes too: a blocked

@@ -31,11 +31,13 @@ plugins/github-mcp/
 │       ├── check-gh-tools.sh           # Blocks common gh CLI bash commands (read + write)
 │       ├── check-api-tools.sh          # Blocks MCP api_read/api tool bypass of dedicated tools
 │       └── lib/
-│           └── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), rewrite_for_codemode(), block_tool()
+│           └── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), block_tool()
 │
 ├── shared/                             # SHARED FRAMEWORK (language-agnostic)
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
-│   └── config-dirs.sh                 # github_mcp_config_dirs(): host config directory order for hooks and servers
+│   ├── config-dirs.sh                 # github_mcp_config_dirs(): host config directory order for hooks and servers
+│   ├── api-tool-rules.sh              # github_mcp_api_tool_blocking(), github_mcp_api_tool_rule(): api_read/api endpoint rules for check-api-tools.sh and the servers
+│   └── block-message.sh               # github_mcp_block_message(), rewrite_for_codemode(): block message for hooks and servers
 │
 └── mcp-server-gh/                      # GITHUB CLI MCP SERVERS
     ├── server-read.sh                 # Read server entry point - loads optional .mcp-gh-tooling.json
@@ -65,7 +67,8 @@ plugins/github-mcp/
         ├── assignee_write.sh          # tool_assignee_add(), tool_assignee_remove()
         ├── sub_issue_write.sh         # tool_sub_issue_add(), tool_sub_issue_remove() (GraphQL)
         ├── project.sh                 # tool_project_list(), tool_project_view() (read), tool_project_item_add(), tool_project_status_set() (write, name-to-ID resolution)
-        └── api.sh                     # tool_api_read() (GET only), tool_api() (all methods)
+        ├── api.sh                     # tool_api_read() (GET only), tool_api() (all methods)
+        └── before_tool_call.sh        # mcp_before_tool_call(): applies shared/api-tool-rules.sh to api_read/api calls in both servers
 ```
 
 ## Component Overview
@@ -146,7 +149,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 | Add write tool | `mcp-server-gh/lib/<group>_write.sh` | `mcp-server-gh/tools-write.json` | `tool_*()`, array-based `gh` args |
 | Edit SessionStart prompt | `hooks/prompts/mcp-tool-directives.md` | `hooks/scripts/session-start.sh` | Template + conditional sections |
 | Add blocked gh command | `hooks/scripts/check-gh-tools.sh` | - | `block_tool()`, grep pattern |
-| Add blocked API endpoint | `hooks/scripts/check-api-tools.sh` | - | Endpoint pattern matching |
+| Add blocked API endpoint | `shared/api-tool-rules.sh` | - | `github_mcp_api_tool_rule()`, used by `check-api-tools.sh` and both servers |
 | Modify shared hook logic | `hooks/scripts/lib/common.sh` | - | `parse_hook_input()`, `load_mcp_config()`, `block_tool()` |
 | Change the host config directory order | `shared/config-dirs.sh` | - | `github_mcp_config_dirs()`, used by hooks and servers |
 | Modify Claude Code registration | `.mcp.json` | `.claude-plugin/plugin.json` | `${CLAUDE_PLUGIN_ROOT}` |
@@ -196,7 +199,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 - Every host launches the same server scripts; do not fork the MCP implementation by host
 - The Codex launcher locates the installed plugin but leaves `cwd` unset so the server inherits the
   active project directory used for GitHub repository inference and project config discovery
-- Hook has three enforcement layers: `enforce_mcp_tools` (default `true`) blocks high-level subcommands; `block_api_commands` (default `false`, opt-in) blocks `gh api` bash calls; `block_api_tool_read`/`block_api_tool_write` (default `false`, opt-in) blocks MCP API tool bypass
+- Hook has three enforcement layers: `enforce_mcp_tools` (default `true`) blocks high-level subcommands; `block_api_commands` (default `false`, opt-in) blocks `gh api` bash calls; `block_api_tool_read`/`block_api_tool_write` (default `false`, opt-in) blocks MCP API tool bypass. The servers apply the `block_api_tool_*` endpoint rules too, through the SDK's `mcp_before_tool_call`, so a client without the hooks is covered
 
 ## Integration with Other Plugins
 
@@ -225,6 +228,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | Test File | Coverage |
 |-----------|----------|
 | `api_read_restriction.bats` | `api_read`'s GET-only method allow-list versus `api`'s full method access |
+| `api_tool_server_enforcement.bats` | `block_api_tool_read`/`block_api_tool_write` enforced by the servers on a `tools/call`, with no host hook |
 | `check_api_tools.bats` | Dedicated API-tool enforcement for the Claude Code tool namespace and the sanitized one Codex and pi share |
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
 | `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
