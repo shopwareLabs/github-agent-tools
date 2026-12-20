@@ -52,7 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number, as the other issue-targeted write tools do. **Breaking for** hosts on gh below 2.97.0:
   `project_status_set` needs the name-based `item-edit` flags added in that release.
 - The `api_read` and `api` endpoint rules (`block_api_tool_read`, `block_api_tool_write`) match the
-- The `api_read` and `api` endpoint rules (`block_api_tool_read`, `block_api_tool_write`) match the
   endpoint path, without its query string and fragment, and anchor each exact route at its end.
   Text in a query string, such as `search/issues?q=repos/O/R/pulls/1/comments`, no longer blocks the
   call. A single review (`pulls/N/reviews/ID`) and a review's own comments
