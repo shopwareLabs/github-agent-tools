@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The `gh` and API blocking hooks pass command text through a here-string instead of a pipeline into
+  `grep -q`, removing a `pipefail` race where an early match could fail the pipeline and let a
+  blocked call through.
+
+### Changed
+
+- CI runs ShellCheck 0.12.0 with the new optional `require-double-equals` check enabled; `.github`
+  scripts compare strings with `==`.
+
 ## [6.0.0] - 2026-12-19
 
 ### Added

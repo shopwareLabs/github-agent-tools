@@ -83,7 +83,7 @@ jobs:
 
       - name: Install ShellCheck
         run: |
-          SHELLCHECK_VERSION="v0.11.0"
+          SHELLCHECK_VERSION="v0.12.0"
           ARCH=$(uname -m)  # x86_64 or aarch64 on GitHub runners
           wget -q "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.${ARCH}.tar.xz"
           tar -xJf "shellcheck-${SHELLCHECK_VERSION}.linux.${ARCH}.tar.xz"

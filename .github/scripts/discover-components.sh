@@ -22,7 +22,7 @@
 #
 
 # Prevent direct execution - this is a library script
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+if [ "${BASH_SOURCE[0]}" == "${0}" ]; then
   echo "Error: This script is a library and should be sourced, not executed directly." >&2
   echo "Usage: source discover-components.sh" >&2
   exit 1
