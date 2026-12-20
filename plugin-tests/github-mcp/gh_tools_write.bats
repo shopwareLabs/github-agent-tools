@@ -47,6 +47,8 @@ bats_test_function --description "blocks gh project list → suggests project_li
     -- gh_hook_blocks "gh project list --owner shopware" "project_list"
 bats_test_function --description "blocks gh project view → suggests project_view" \
     -- gh_hook_blocks "gh project view 1 --owner shopware" "project_view"
+bats_test_function --description "blocks gh project field-list → suggests project_view" \
+    -- gh_hook_blocks "gh project field-list 1 --owner shopware" "project_view"
 bats_test_function --description "blocks gh project item-add → suggests project_item_add" \
     -- gh_hook_blocks "gh project item-add 1 --owner shopware --url https://github.com/shopware/shopware/issues/1" "project_item_add"
 bats_test_function --description "blocks gh project item-edit → suggests project_status_set" \

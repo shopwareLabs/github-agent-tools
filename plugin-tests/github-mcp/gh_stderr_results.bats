@@ -28,9 +28,7 @@ setup() {
         source "${lib}"
     done
 
-    # Lookups a write tool makes before its write get their fixture on stdout;
-    # every call, lookup or not, prints GH_STUB_STDERR on stderr the way gh
-    # prints its notices.
+    # The stub prints GH_STUB_STDERR alongside successful results to model gh notices.
     gh() {
         case "$*" in
             "api --help") return 0 ;;
@@ -53,6 +51,14 @@ setup() {
             "project list"*)
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' "${PROJECTS_JSON}"
+                return 0 ;;
+            "project view"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"number":1,"title":"Board","fields":{"totalCount":1}}'
+                return 0 ;;
+            "project field-list"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"fields":[{"id":"PVTF_title","name":"Title","type":"ProjectV2Field"}],"totalCount":1}'
                 return 0 ;;
         esac
         gh_stub_respond
@@ -91,7 +97,13 @@ _read_job_logs()           { assert_read_leaves_out_stderr tool_job_logs '{"job_
 _read_job_annotations()    { assert_read_leaves_out_stderr tool_job_annotations '{"check_run_id":9}' '[]' '[]'; }
 _read_label_list()         { assert_read_leaves_out_stderr tool_label_list '{}' '[]' '[]'; }
 _read_project_list()       { assert_read_leaves_out_stderr tool_project_list '{"owner":"shopware","jq_filter":".projects[0].title"}' "${PROJECTS_JSON}" '"Board"'; }
-_read_project_view()       { assert_read_leaves_out_stderr tool_project_view '{"owner":"shopware","number":1}' '[]' '[]'; }
+_read_project_view() {
+    GH_STUB_STDERR="${HINT}"
+    run tool_project_view '{"owner":"shopware","number":1}'
+    assert_success
+    run jq -es '. == [{"number":1,"title":"Board","fields":[{"id":"PVTF_title","name":"Title","type":"ProjectV2Field"}]}]' <<< "${output}"
+    assert_success
+}
 _read_release_list()       { assert_read_leaves_out_stderr tool_release_list '{}' '[]' '[]'; }
 _read_repo_tree()          { assert_read_leaves_out_stderr tool_repo_tree '{}' '[]' '[]'; }
 _read_repo_tree_recursive() { assert_read_leaves_out_stderr tool_repo_tree '{"recursive":true}' '{"tree":[]}' '[]'; }

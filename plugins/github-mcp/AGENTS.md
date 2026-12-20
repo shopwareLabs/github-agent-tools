@@ -235,13 +235,13 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
 | `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
 | `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |
-| `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view` |
+| `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view`/`field-list` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |
 | `read_tools_escape_sequences.bats` | ANSI escape-sequence stripping and byte-for-byte downloads across `job_logs`, `api`, `repo_file` |
 | `read_tools_issue_schema.bats` | `issue_schema` org resolution, name filters, and merge output |
 | `read_tools_issue_view_fields.bats` | `issue_view`'s `with_field_values` REST merge, single-select option-name resolution, and validation |
 | `read_tools_jq_filter_fields.bats` | `jq_filter`/`fields` interaction across the pr, run, issue, and search read tools |
-| `read_tools_new.bats` | `label_list`, `project_list`, `project_view`, including their `jq_filter` handling and `project_list` past gh's default limit of 30 projects |
+| `read_tools_new.bats` | `label_list`, `project_list`, and `project_view` filtering; `project_list` past gh's default limit; `project_view` field merge and field-list limit |
 | `release_tools.bats` | `release_list` semver ranking, prereleases, major/minor constraints, batch mode, `fields`, and `resolve_sha` |
 | `server_startup_tools_list.bats` | `server-read.sh` startup validation of `tools-read.json` |
 | `session_start.bats` | Shared SessionStart context and host-specific config discovery |

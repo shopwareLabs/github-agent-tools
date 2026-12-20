@@ -310,6 +310,7 @@ To allow direct CLI invocations, set `enforce_mcp_tools` to `false` in your conf
 | `gh label list`          | `label_list`               |
 | `gh project list`        | `project_list`             |
 | `gh project view`        | `project_view`             |
+| `gh project field-list`  | `project_view`             |
 
 #### Write Commands
 
