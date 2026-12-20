@@ -137,7 +137,7 @@ _gh_resolve_search_scope() {
 tool_search() {
     local args="$1"
 
-    local search type repo state limit fields jq_filter suppress_errors fallback
+    local search type repo state limit fields jq_filter suppress_errors
     search=$(echo "${args}" | jq -r '.search // empty')
     type=$(echo "${args}" | jq -r '.type // "prs"')
     repo=$(echo "${args}" | jq -r '.repo // empty')
@@ -146,7 +146,6 @@ tool_search() {
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${search}" ]]; then
         echo "Error: search is required for search"
@@ -186,7 +185,7 @@ tool_search() {
     local __raw __exit=0
     _gh_run_split __raw read search "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
@@ -201,7 +200,7 @@ tool_search_code() {
 
     local search owner repo language extension filename match limit fields
     local jq_filter grep_pattern grep_before grep_after grep_ignore_case grep_invert
-    local max_lines tail_lines suppress_errors fallback download_to
+    local max_lines tail_lines suppress_errors download_to
     search=$(echo "${args}" | jq -r '.search // empty')
     owner=$(echo "${args}" | jq -r '.owner // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
@@ -220,7 +219,6 @@ tool_search_code() {
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     download_to=$(echo "${args}" | jq -r '.download_to // empty')
 
     if [[ -z "${search}" ]]; then
@@ -258,7 +256,7 @@ tool_search_code() {
     local __raw __exit=0
     _gh_run_split __raw read search_code "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
 
@@ -296,7 +294,7 @@ tool_search_repos() {
     local args="$1"
 
     local search owner topic language license stars sort limit fields
-    local jq_filter max_lines suppress_errors fallback
+    local jq_filter max_lines suppress_errors
     search=$(echo "${args}" | jq -r '.search // empty')
     owner=$(echo "${args}" | jq -r '.owner // empty')
     topic=$(echo "${args}" | jq -r '.topic // empty')
@@ -309,7 +307,6 @@ tool_search_repos() {
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -n "${sort}" ]]; then
         case "${sort}" in
@@ -342,7 +339,7 @@ tool_search_repos() {
     local __raw __exit=0
     _gh_run_split __raw read search_repos "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
@@ -354,7 +351,7 @@ tool_search_commits() {
     local args="$1"
 
     local search repo owner author committer author_date committer_date hash merge sort limit fields
-    local jq_filter suppress_errors fallback
+    local jq_filter suppress_errors
     search=$(echo "${args}" | jq -r '.search // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     owner=$(echo "${args}" | jq -r '.owner // empty')
@@ -369,7 +366,6 @@ tool_search_commits() {
     fields=$(echo "${args}" | jq -r '.fields // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${search}" ]]; then
         echo "Error: search is required for search_commits"
@@ -413,7 +409,7 @@ tool_search_commits() {
     local __raw __exit=0
     _gh_run_split __raw read search_commits "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
@@ -426,7 +422,7 @@ tool_search_discussions() {
     local args="$1"
 
     local search repo category author state with_comments limit
-    local jq_filter max_lines tail_lines suppress_errors fallback
+    local jq_filter max_lines tail_lines suppress_errors
     search=$(echo "${args}" | jq -r '.search // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     category=$(echo "${args}" | jq -r '.category // empty')
@@ -438,7 +434,6 @@ tool_search_discussions() {
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${search}" ]]; then
         echo "Error: search is required for search_discussions"
@@ -501,7 +496,7 @@ GRAPHQL
     local __raw __exit=0
     _gh_run_split __raw read search_discussions "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
 

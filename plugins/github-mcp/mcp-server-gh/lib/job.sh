@@ -7,12 +7,11 @@
 tool_job_view() {
     local args="$1"
 
-    local job_id repo jq_filter suppress_errors fallback
+    local job_id repo jq_filter suppress_errors
     job_id=$(echo "${args}" | jq -r '.job_id // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${job_id}" ]]; then
         echo "Error: job_id is required for job_view"
@@ -33,7 +32,7 @@ tool_job_view() {
     local __raw __exit=0
     _gh_run_split __raw read job_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -45,14 +44,13 @@ tool_job_view() {
 tool_job_logs() {
     local args="$1"
 
-    local job_id repo max_lines tail_lines suppress_errors fallback
+    local job_id repo max_lines tail_lines suppress_errors
     local grep_pattern grep_context_before grep_context_after grep_ignore_case grep_invert
     job_id=$(echo "${args}" | jq -r '.job_id // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     grep_pattern=$(echo "${args}" | jq -r '.grep_pattern // empty')
     grep_context_before=$(echo "${args}" | jq -r '.grep_context_before // 0')
     grep_context_after=$(echo "${args}" | jq -r '.grep_context_after // 0')
@@ -81,7 +79,7 @@ tool_job_logs() {
     local __raw __exit=0
     _gh_run_split __raw read job_logs "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     # Strip before post-processing so grep_pattern, max_lines and tail_lines see
@@ -96,12 +94,11 @@ tool_job_logs() {
 tool_job_annotations() {
     local args="$1"
 
-    local check_run_id repo jq_filter suppress_errors fallback
+    local check_run_id repo jq_filter suppress_errors
     check_run_id=$(echo "${args}" | jq -r '.check_run_id // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${check_run_id}" ]]; then
         echo "Error: check_run_id is required for job_annotations"
@@ -122,7 +119,7 @@ tool_job_annotations() {
     local __raw __exit=0
     _gh_run_split __raw read job_annotations "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

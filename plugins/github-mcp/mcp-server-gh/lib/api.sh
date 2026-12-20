@@ -34,7 +34,7 @@ tool_api_read() {
 tool_api() {
     local args="$1" mode="write"
 
-    local endpoint method has_body jq_filter paginate fields suppress_errors fallback max_lines tail_lines
+    local endpoint method has_body jq_filter paginate fields suppress_errors max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
     method=$(printf '%s' "${args}" | jq -r '.method // empty')
     has_body=$(github_mcp_api_has_body "${args}")
@@ -42,7 +42,6 @@ tool_api() {
     paginate=$(echo "${args}" | jq -r '.paginate // false')
     fields=$(echo "${args}" | jq -r '.fields // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
     max_lines=$(echo "${args}" | jq -r '.max_lines // empty')
     tail_lines=$(echo "${args}" | jq -r '.tail_lines // empty')
 
@@ -130,7 +129,7 @@ ${jq_filter}
         _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
     fi
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     # Strip before post-processing so max_lines and tail_lines count lines of

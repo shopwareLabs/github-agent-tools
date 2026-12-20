@@ -303,6 +303,17 @@ _gh_view_with_comments() {
 }
 
 #######################################
+# Print the caller's fallback as literal text without adding a newline.
+# Arguments:
+#   $1 tool arguments as JSON.
+# Returns:
+#   0 for a supplied string, including an empty string; nonzero when absent or null.
+#######################################
+_gh_print_fallback() {
+    jq -ej '.fallback // empty' <<< "$1"
+}
+
+#######################################
 # Refuse a pull request number on a tool that targets issues. gh issue
 # close, reopen, comment and edit accept a pull request number and act on the
 # pull request. GET repos/<repo>/issues/<number> answers for both and carries a
@@ -313,7 +324,7 @@ _gh_view_with_comments() {
 #   $3 effective repository (owner/repo); empty lets gh fill the {owner} and
 #      {repo} placeholders from the git context,
 #   $4 remedy sentence appended to the refusal, may be empty,
-#   $5 suppress_errors flag, $6 fallback text.
+#   $5 suppress_errors flag, $6 tool arguments as JSON.
 # Outputs:
 #   On a pull request, "Error: number <n> is a pull request, not an issue."
 #   and the remedy. When the lookup answers neither true nor false, "Error:
@@ -330,7 +341,7 @@ _gh_view_with_comments() {
 #######################################
 _gh_require_issue() {
     local tool="$1" number="$2" effective_repo="$3" remedy="$4"
-    local suppress_errors="$5" fallback="$6"
+    local suppress_errors="$5" args="$6"
 
     local endpoint="repos/{owner}/{repo}/issues/${number}"
     [[ -z "${effective_repo}" ]] || endpoint="repos/${effective_repo}/issues/${number}"
@@ -340,7 +351,7 @@ _gh_require_issue() {
     local __gh_ri_raw __gh_ri_exit=0
     _gh_run_split __gh_ri_raw read "${tool}" "${cmd[@]}" || __gh_ri_exit=$?
     if [[ ${__gh_ri_exit} -ne 0 ]]; then
-        [[ -z "${fallback}" ]] || { printf '%s\n' "${fallback}"; return 2; }
+        _gh_print_fallback "${args}" && return 2
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__gh_ri_raw}"
         return 1
     fi

@@ -11,7 +11,7 @@
 tool_pr_review_submit() {
     local args="$1"
 
-    local number event body commit_id comments_json repo suppress_errors fallback
+    local number event body commit_id comments_json repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     event=$(echo "${args}" | jq -r '.event // "comment"')
     body=$(echo "${args}" | jq -r '.body // empty')
@@ -19,7 +19,6 @@ tool_pr_review_submit() {
     comments_json=$(echo "${args}" | jq -c '.comments // []')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_review_submit"
@@ -61,7 +60,7 @@ tool_pr_review_submit() {
         local __raw __exit=0
         _gh_run_split __raw write pr_review_submit "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
         fi
         echo "${__raw}"
@@ -88,7 +87,7 @@ tool_pr_review_submit() {
         _gh_capture_split fetch_raw fetch_err \
             gh api "repos/${effective_repo}/pulls/${number}" --jq '.head.sha' || fetch_exit=$?
         if [[ ${fetch_exit} -ne 0 ]]; then
-            [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+            _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "Error: failed to fetch commit_id for PR ${number}: ${fetch_err:-${fetch_raw}}"
             return 1
         fi
@@ -118,7 +117,7 @@ tool_pr_review_submit() {
     local __raw __exit=0
     _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${review_body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -129,12 +128,11 @@ tool_pr_review_submit() {
 tool_pr_comment() {
     local args="$1"
 
-    local number body repo suppress_errors fallback
+    local number body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_comment"
@@ -161,7 +159,7 @@ tool_pr_comment() {
     local __raw __exit=0
     _gh_run_split __raw write pr_comment "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"
@@ -172,13 +170,12 @@ tool_pr_comment() {
 tool_pr_review_reply() {
     local args="$1"
 
-    local number comment_id body repo suppress_errors fallback
+    local number comment_id body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     comment_id=$(echo "${args}" | jq -r '.comment_id // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(echo "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_review_reply"
@@ -209,7 +206,7 @@ tool_pr_review_reply() {
     local __raw __exit=0
     _gh_run_split __raw write pr_review_reply "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
     echo "${__raw}"

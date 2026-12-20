@@ -179,7 +179,7 @@ Configuration is loaded in the following priority order:
 
 ## Tools Reference
 
-31 read tools + 26 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples.
+31 read tools + 26 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
 ### Read Server (gh-tooling) -- 31 tools
 

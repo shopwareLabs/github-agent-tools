@@ -253,6 +253,16 @@ bats_test_function --description "issue_comment prints nothing when the lookup f
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
 }
 
+@test "issue_close returns empty success without writing when the lookup fails with an empty fallback" {
+    gh_stub_lookup_not_found
+
+    run tool_issue_close '{"number":42,"fallback":""}'
+
+    assert_success
+    assert_output ""
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
+}
+
 @test "issue_close refuses a pull request even with fallback and suppress_errors set" {
     GH_STUB_LOOKUP_OUTPUT="true"
     run tool_issue_close '{"number": 42, "fallback": "ignored", "suppress_errors": true}'

@@ -158,14 +158,13 @@ _gh_resolve_issue_field_values() {
 tool_issue_type_set() {
     local args="$1"
 
-    local number has_type type_is_null type repo suppress_errors fallback
+    local number has_type type_is_null type repo suppress_errors
     number=$(printf '%s\n' "${args}" | jq -r '.number // empty')
     has_type=$(printf '%s\n' "${args}" | jq -r 'if has("type") then "true" else "false" end')
     type_is_null=$(printf '%s\n' "${args}" | jq -r 'if .type == null then "true" else "false" end')
     type=$(printf '%s\n' "${args}" | jq -r '.type // empty')
     repo=$(printf '%s\n' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s\n' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s\n' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then printf '%s\n' "Error: number is required for issue_type_set"; return 1; fi
     if [[ "${has_type}" != "true" ]]; then
@@ -199,11 +198,11 @@ tool_issue_type_set() {
         body=$(jq -nc --arg type "${canonical}" '{type: $type}')
     fi
 
-    _gh_require_issue "issue_type_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_type_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     _gh_issue_schema_write "PATCH" "repos/${effective_repo}/issues/${number}" "${body}" \
-        '{number: .number, type: (.type.name // null)}' "issue_type_set" "${suppress_errors}" "${fallback}"
+        '{number: .number, type: (.type.name // null)}' "issue_type_set" "${suppress_errors}" "${args}"
 }
 
 #######################################
@@ -223,13 +222,12 @@ tool_issue_type_set() {
 tool_issue_field_set() {
     local args="$1"
 
-    local number values_type values repo suppress_errors fallback
+    local number values_type values repo suppress_errors
     number=$(printf '%s\n' "${args}" | jq -r '.number // empty')
     values_type=$(printf '%s\n' "${args}" | jq -r 'if has("values") then (.values | type) else "absent" end')
     values=$(printf '%s\n' "${args}" | jq -c '.values')
     repo=$(printf '%s\n' "${args}" | jq -r '.repo // empty')
     suppress_errors=$(printf '%s\n' "${args}" | jq -r '.suppress_errors // false')
-    fallback=$(printf '%s\n' "${args}" | jq -r '.fallback // empty')
 
     if [[ -z "${number}" ]]; then printf '%s\n' "Error: number is required for issue_field_set"; return 1; fi
     if [[ "${values_type}" == "absent" ]]; then
@@ -262,7 +260,7 @@ tool_issue_field_set() {
         return 1
     }
 
-    _gh_require_issue "issue_field_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${fallback}" \
+    _gh_require_issue "issue_field_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${args}" \
         || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     _gh_issue_schema_write "PUT" "repos/${effective_repo}/issues/${number}/issue-field-values" \
@@ -270,14 +268,14 @@ tool_issue_field_set() {
             if .multi_select_options != null then [.multi_select_options[].name]
             elif .single_select_option != null then .single_select_option.name
             else .value end)}] | from_entries' \
-        "issue_field_set" "${suppress_errors}" "${fallback}"
+        "issue_field_set" "${suppress_errors}" "${args}"
 }
 
 #######################################
 # Send a request body to the GitHub API and shape the response.
 # Arguments:
 #   $1 HTTP method, $2 endpoint, $3 request body JSON, $4 jq filter for the
-#   response, $5 tool name, $6 suppress_errors, $7 fallback.
+#   response, $5 tool name, $6 suppress_errors, $7 tool arguments as JSON.
 # Outputs:
 #   The filtered response on stdout; on failure the fallback when one is set,
 #   otherwise gh's error text, or nothing under suppress_errors.
@@ -286,7 +284,7 @@ tool_issue_field_set() {
 #######################################
 _gh_issue_schema_write() {
     local method="$1" endpoint="$2" body="$3" response_filter="$4"
-    local tool="$5" suppress_errors="$6" fallback="$7"
+    local tool="$5" suppress_errors="$6" args="$7"
 
     local -a cmd=("gh" "api" "-X" "${method}" "${endpoint}" "--input" "-")
 
@@ -294,7 +292,7 @@ _gh_issue_schema_write() {
     local __raw __exit=0
     _gh_run_split __raw write "${tool}" "${cmd[@]}" < <(printf '%s' "${body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
+        _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
         return ${__exit}
     fi

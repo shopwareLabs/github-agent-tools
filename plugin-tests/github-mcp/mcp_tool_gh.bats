@@ -202,6 +202,36 @@ bats_test_function --description "job_logs: fallback on failure returns text"   
 bats_test_function --description "job_annotations: fallback on failure returns text" -- _test_fallback_job_annotations
 bats_test_function --description "search: fallback on failure returns text"          -- _test_fallback_search
 
+@test "pr_checks: fallback -n is returned as text on failure" {
+    GH_STUB_EXIT=1
+    GH_STUB_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_checks '{"number":123,"fallback":"-n"}'
+
+    assert_success
+    assert_equal "${output}" "-n"
+}
+
+@test "pr_checks: explicit empty fallback returns empty success on failure" {
+    GH_STUB_EXIT=1
+    GH_STUB_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_checks '{"number":123,"fallback":""}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "pr_checks: null fallback preserves the gh failure" {
+    GH_STUB_EXIT=1
+    GH_STUB_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_checks '{"number":123,"fallback":null}'
+
+    assert_failure 1
+    assert_output "gh: Not Found (HTTP 404)"
+}
+
 # =============================================================================
 # Parameterized cross-tool tests — required param missing
 # =============================================================================

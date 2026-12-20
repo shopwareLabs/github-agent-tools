@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed `gh` call can now return an empty `fallback` as a successful result. Fallback text
+  such as `-n` is returned literally.
 - The `gh` and API blocking hooks pass command text through a here-string instead of a pipeline into
   `grep -q`, removing a `pipefail` race where an early match could fail the pipeline and let a
   blocked call through.
