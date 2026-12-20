@@ -242,65 +242,76 @@ if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
             "Use comment_edit with the review's url and the new body."
     fi
 
-    # PR inline review comments → pr_comments. The comment and review patterns end
-    # at the endpoint, so a review's own comments (reviews/ID/comments) pass.
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/comments/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
+    # Read-route rules apply only to GET calls. -X/--method GET is explicit;
+    # without a method, -f/-F/--field/--raw-field/--input makes gh send POST,
+    # so a read tool suggestion would be wrong.
+    READ_API_CALL="false"
+    if grep -qE '(-X|--method)(\s+|=)?GET([^A-Za-z]|$)' <<< "$COMMAND"; then
+        READ_API_CALL="true"
+    elif ! grep -qE '(-X|--method)(\s+|=)?(POST|PATCH|PUT|DELETE|HEAD|OPTIONS|TRACE|CONNECT)([^A-Za-z]|$)' <<< "$COMMAND" \
+        && ! grep -qE '(^|[[:space:]])(-f|-F|--field|--raw-field|--input)([[:space:]]|=|$)' <<< "$COMMAND"; then
+        READ_API_CALL="true"
+    fi
+
+    # PR read routes → their read tools. Patterns require READ_API_CALL, so
+    # write methods, a single review, and a review's own comments pass.
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/comments/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_comments" \
             "Use pr_comments with number and optional jq_filter or paginate parameters."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews(/[0-9]+)?/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_reviews" \
             "Use pr_reviews with number and optional jq_filter."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/files/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/files/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_files" \
             "Use pr_files with number and optional jq_filter."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/commits/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/commits/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__pr_commits" \
             "Use pr_commits with number and optional jq_filter."
     fi
 
     # Job raw logs — check before bare job ID to avoid false match → job_logs
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/actions/jobs/[0-9]+/logs' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/actions/jobs/[0-9]+/logs/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__job_logs" \
             "Use job_logs with job_id and optional max_lines."
     fi
 
     # Job details (bare job ID, no /logs suffix) → job_view
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/actions/jobs/[0-9]+(\s|$)' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/actions/jobs/[0-9]+/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__job_view" \
             "Use job_view with job_id and optional jq_filter."
     fi
 
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/check-runs/[0-9]+/annotations' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/check-runs/[0-9]+/annotations/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__job_annotations" \
             "Use job_annotations with check_run_id and optional jq_filter."
     fi
 
     # Commit PR associations → commit_pulls
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/commits/[0-9a-fA-F]+/pulls' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/commits/[0-9a-fA-F]+/pulls/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__commit_pulls" \
             "Use commit_pulls with sha to list PRs associated with a pushed commit."
     fi
 
     # Releases (latest, by-tag, or list) → release_list
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/releases' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/releases(/latest|/tags/[^/[:space:]]+)?/?([^A-Za-z0-9_/]|$)' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__release_list" \
             "Use release_list with repo (or repos[] for batch), constraint, include_prereleases, limit, resolve_sha, and fields parameters."
     fi
 
     # Repository tree (Git Trees API) → repo_tree
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/git/trees/' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/git/trees/' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__repo_tree" \
             "Use repo_tree with owner, repo, ref, and optional recursive parameter."
     fi
 
     # Repository contents → repo_tree or repo_file
-    if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/contents/' <<< "$COMMAND"; then
+    if [[ "$READ_API_CALL" == "true" ]] && grep -qE 'gh\s+api\s.*repos/[^/[:space:]]+/[^/[:space:]]+/contents/' <<< "$COMMAND"; then
         block_tool "mcp__gh-tooling__repo_tree or mcp__gh-tooling__repo_file" \
             "Use repo_tree for directory listings or repo_file to fetch a single file."
     fi

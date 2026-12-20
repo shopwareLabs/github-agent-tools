@@ -181,13 +181,13 @@ github_mcp_api_tool_rule() {
     # handled by the write rules below (e.g. POST pulls/N/reviews is
     # pr_review_submit, not pr_reviews).
     if [[ "${method}" == "GET" ]]; then
-        # PR data. The reviews rule also covers one review (reviews/ID); a review's
-        # own comments (reviews/ID/comments) have no dedicated tool.
+        # PR data. A single review and a review's own comments have no dedicated
+        # tool, so only the reviews list endpoint matches.
         if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/comments/?$'; then
             printf '%s\n' "mcp__gh-tooling__pr_comments" "Use pr_comments with number and optional jq_filter."
             return 0
         fi
-        if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews(/[0-9]+)?/?$'; then
+        if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/?$'; then
             printf '%s\n' "mcp__gh-tooling__pr_reviews" "Use pr_reviews with number and optional jq_filter."
             return 0
         fi

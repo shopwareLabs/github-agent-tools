@@ -15,6 +15,13 @@ gh_api_hook_blocks() {
     assert_hook_blocks "check-gh-tools.sh" "$1" "$2"
 }
 
+# gh_api_hook_allows: sets block_api_commands: true before asserting a pass.
+gh_api_hook_allows() {
+    setup_config "gh-tooling" '{"enforce_mcp_tools": true, "block_api_commands": true}'
+    run_hook "check-gh-tools.sh" "$1"
+    assert_success
+}
+
 # ============================================================================
 # PR subcommand blocking (enforce_mcp_tools: true, default)
 # ============================================================================
@@ -327,10 +334,9 @@ bats_test_function \
     "gh api -X PUT repos/shopware/shopware/pulls/14642/reviews/777 -f body=x"
 
 bats_test_function \
-    --description "blocks gh api .../pulls/N/reviews/ID -X GET → suggests pr_reviews" \
-    -- gh_api_hook_blocks \
-    "gh api repos/shopware/shopware/pulls/14642/reviews/777 -X GET" \
-    "pr_reviews"
+    --description "allows gh api .../pulls/N/reviews/ID -X GET with block_api_commands (no dedicated single-review tool)" \
+    -- gh_api_hook_allows \
+    "gh api repos/shopware/shopware/pulls/14642/reviews/777 -X GET"
 
 bats_test_function \
     --description "blocks gh api .../pulls/N/files → suggests pr_files" \
@@ -416,6 +422,38 @@ bats_test_function \
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/reviews/777/comments --paginate"
     assert_success
 }
+
+bats_test_function \
+    --description "allows gh api .../pulls/N/reviews/ID -X DELETE with block_api_commands (write method)" \
+    -- gh_api_hook_allows \
+    "gh api -X DELETE repos/shopware/shopware/pulls/14642/reviews/777"
+
+bats_test_function \
+    --description "allows gh api .../releases/123/assets with block_api_commands (no dedicated tool)" \
+    -- gh_api_hook_allows \
+    "gh api repos/shopware/shopware/releases/123/assets"
+
+bats_test_function \
+    --description "allows gh api .../releases with a field flag (gh submits a write)" \
+    -- gh_api_hook_allows \
+    "gh api repos/shopware/shopware/releases -f tag_name=v1"
+
+bats_test_function \
+    --description "allows gh api -X PUT .../contents/README.md with block_api_commands (write method)" \
+    -- gh_api_hook_allows \
+    "gh api -X PUT repos/shopware/shopware/contents/README.md -f message=update"
+
+bats_test_function \
+    --description "blocks gh api -X GET .../pulls/N/reviews with a field flag → suggests pr_reviews" \
+    -- gh_api_hook_blocks \
+    "gh api -X GET repos/shopware/shopware/pulls/14642/reviews -f per_page=100" \
+    "pr_reviews"
+
+bats_test_function \
+    --description "blocks gh api .../releases/tags/TAG → suggests release_list" \
+    -- gh_api_hook_blocks \
+    "gh api repos/shopware/shopware/releases/tags/v1.0.0" \
+    "release_list"
 
 # ============================================================================
 # block_api_commands: false (default) — gh api calls pass through regardless

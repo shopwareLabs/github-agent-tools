@@ -52,13 +52,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number, as the other issue-targeted write tools do. **Breaking for** hosts on gh below 2.97.0:
   `project_status_set` needs the name-based `item-edit` flags added in that release.
 - The `api_read` and `api` endpoint rules (`block_api_tool_read`, `block_api_tool_write`) match the
+- The `api_read` and `api` endpoint rules (`block_api_tool_read`, `block_api_tool_write`) match the
   endpoint path, without its query string and fragment, and anchor each exact route at its end.
   Text in a query string, such as `search/issues?q=repos/O/R/pulls/1/comments`, no longer blocks the
-  call. A review's own comments, `pulls/N/reviews/ID/comments`, which no dedicated tool covers, are
-  no longer blocked as `pr_reviews`; `pulls/N/comments`, `pulls/N/reviews`, and
-  `pulls/N/reviews/ID` stay blocked. The `git/trees/` and `contents/` rules still match nested
-  paths. The `block_api_commands` hook for `gh api` lets `pulls/N/reviews/ID/comments` through the
-  same way.
+  call. A single review (`pulls/N/reviews/ID`) and a review's own comments
+  (`pulls/N/reviews/ID/comments`), which no dedicated tool covers, are no longer blocked as
+  `pr_reviews`; `pulls/N/comments` and `pulls/N/reviews` stay blocked. The labels rule matches only
+  `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match
+  nested paths. The `block_api_commands` hook applies the same GET and route boundaries to `gh api`
+  reads, so a single review, review-scoped comments, release assets, and write methods pass.
 
 ### Changed
 
@@ -68,10 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Both servers declare the empty `resources` capability (`"resources": {}`), so `resources/list` and `resources/templates/list` answer with empty lists instead of `-32601`.
 - Tool schemas tightened: `pr_review_submit.comments` items reject unknown keys and require `start_side` when `start_line` is set; `issue_field_set.values` accepts only strings, numbers, and arrays of strings; label arrays reject empty or whitespace-only names; `api_read.method` is restricted to `GET`, matching what the tool already accepts.
 - The `pr_comments` and `pr_reviews` tool descriptions and `REFERENCE.md` state that an inline
-  comment's `position` is a diff-relative index into the diff, not a file line number, and that
-  review objects carry no `position`. The `pr_review_submit` reference and the SessionStart write
-  section tell the agent to submit inline review comments through `pr_review_submit` with its
-  `comments[]` parameter and never to hand them to the user to paste.
+  comment's `position` is a diff-relative index within the file's diff, not a file line number, and
+  that review objects carry no `position`. The `pr_review_submit` reference and the SessionStart
+  write section tell the agent to submit inline review comments through `pr_review_submit` with its
+  `comments[]` parameter and never to hand them to the user to paste. The `pr_review_reply`
+  reference now points at `pr_comments` for the parent comment ID.
 
 ## [6.0.0] - 2026-12-19
 

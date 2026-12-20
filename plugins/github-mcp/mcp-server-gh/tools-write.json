@@ -736,7 +736,7 @@
     },
     {
       "name": "pr_review_reply",
-      "description": "Reply to an existing review comment thread on a pull request. Posts a threaded reply to a prior review comment (by its comment_id), continuing the same conversation thread. Use pr_review_submit to start a new review with inline comments; use this tool to respond to someone else's existing thread.",
+      "description": "Reply to an existing review comment thread on a pull request. Posts a threaded reply to a prior review comment (by its comment_id), continuing the same conversation thread.",
       "inputSchema": {
         "type": "object",
         "required": ["number", "comment_id", "body"],
@@ -747,7 +747,7 @@
           },
           "comment_id": {
             "type": ["integer", "string"],
-            "description": "ID of the parent review comment to reply to. Obtain from pr_comments or pr_reviews."
+            "description": "ID of the parent review comment to reply to."
           },
           "body": {
             "type": "string",

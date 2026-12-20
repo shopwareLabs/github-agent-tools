@@ -259,7 +259,7 @@
     },
     {
       "name": "pr_comments",
-      "description": "Get inline review comments (code-level comments on specific lines) for a pull request. These are reviewer annotations on the diff, not general conversation comments. Use to read detailed reviewer feedback on specific code lines. `position` is a diff-relative index into the diff, not a file line number; use `line` or `original_line` for file lines. Returns paginated JSON by default. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "description": "Get inline review comments (code-level comments on specific lines) for a pull request. These are reviewer annotations on the diff, not general conversation comments. Use to read detailed reviewer feedback on specific code lines. `position` is a diff-relative index within the file's diff, not a file line number; use `line` or `original_line` for file lines. Returns paginated JSON by default. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -314,7 +314,7 @@
     },
     {
       "name": "pr_reviews",
-      "description": "Get the reviews for a pull request. Returns reviewer decisions (APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED) and review body text. Use to understand the review history and current approval status. Review objects carry no `position`. An inline `position` value is a diff-relative index into the diff, not a file line number. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "description": "Get the reviews for a pull request. Returns reviewer decisions (APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED) and review body text. Use to understand the review history and current approval status. Review objects carry no `position`. An inline `position` value is a diff-relative index within the file's diff, not a file line number. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {
         "type": "object",
         "required": [

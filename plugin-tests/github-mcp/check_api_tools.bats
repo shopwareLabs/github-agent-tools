@@ -61,20 +61,28 @@ setup_read_blocking() {
     assert_output --partial "pr_reviews"
 }
 
-# A single review and a query string on the list endpoint keep their dedicated tool.
+# The listed PR read routes and a query string on the list endpoint keep
+# their dedicated tool.
 _test_pr_route_blocked() {
     setup_read_blocking
     run_api_hook "$READ_TOOL" "$1"
     assert_failure 2
     assert_output --partial "$2"
 }
-bats_test_function --description "read api: blocks pulls/N/reviews/ID → suggests pr_reviews" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/reviews/456" "pr_reviews"
 bats_test_function --description "read api: blocks pulls/N/comments with a query string → suggests pr_comments" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/comments?per_page=100" "pr_comments"
+bats_test_function --description "read api: blocks pulls/N/files with a trailing slash → suggests pr_files" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/files/" "pr_files"
 
 @test "read api: allows pulls/N/reviews/ID/comments, which has no dedicated tool" {
     # Fails if the reviews rule matches by prefix and blocks the comments of one review.
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456/comments"
+    assert_success
+}
+
+@test "read api: allows pulls/N/reviews/ID, which has no dedicated single-review tool" {
+    # Fails if the reviews rule matches a single review prefix.
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456"
     assert_success
 }
 
@@ -556,6 +564,36 @@ setup_write_blocking() {
     assert_failure 2
     assert_output --partial "pr_create"
 }
+
+# A route named only in the query string of a write path with no dedicated
+# tool. The call is allowed when the rules match the path alone and blocked
+# when they match the raw endpoint.
+_test_write_query_text_allowed() {
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "$1" "$2"
+    assert_success
+}
+bats_test_function --description "write api: allows a pulls route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/pulls/123/comments?q=repos/shopware/shopware/pulls" "POST"
+bats_test_function --description "write api: allows an issues route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/pulls/123/comments?q=repos/shopware/shopware/issues" "POST"
+bats_test_function --description "write api: allows an issues/N/comments route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/pulls/123/comments?q=repos/shopware/shopware/issues/123/comments" "POST"
+bats_test_function --description "write api: allows a pulls/N/comments/M/replies route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/pulls/123/comments?q=repos/shopware/shopware/pulls/123/comments/456/replies" "POST"
+bats_test_function --description "write api: allows a pulls/N/reviews route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/pulls/123/comments?q=repos/shopware/shopware/pulls/123/reviews" "POST"
+bats_test_function --description "write api: allows a pulls/N/merge route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/issues/123/lock?q=repos/shopware/shopware/pulls/123/merge" "PUT"
+bats_test_function --description "write api: allows an issues/N/issue-field-values route that is only query text" -- _test_write_query_text_allowed "repos/shopware/shopware/issues/123/lock?q=repos/shopware/shopware/issues/123/issue-field-values" "PUT"
+
+_test_write_route_blocked() {
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "$1" "$2"
+    assert_failure 2
+    assert_output --partial "$3"
+}
+bats_test_function --description "write api: blocks POST pulls with a query string → suggests pr_create" -- _test_write_route_blocked "repos/shopware/shopware/pulls?per_page=1" "POST" "pr_create"
+bats_test_function --description "write api: blocks PUT pulls/N/merge with a query string → suggests pr_merge" -- _test_write_route_blocked "repos/shopware/shopware/pulls/123/merge?per_page=1" "PUT" "pr_merge"
+bats_test_function --description "write api: blocks POST issues with a query string → suggests issue_create" -- _test_write_route_blocked "repos/shopware/shopware/issues?per_page=1" "POST" "issue_create"
+bats_test_function --description "write api: blocks POST issues/N/comments with a query string → suggests issue_comment" -- _test_write_route_blocked "repos/shopware/shopware/issues/123/comments?per_page=1" "POST" "issue_comment"
+bats_test_function --description "write api: blocks PUT issues/N/issue-field-values with a query string → suggests issue_field_set" -- _test_write_route_blocked "repos/shopware/shopware/issues/123/issue-field-values?per_page=1" "PUT" "issue_field_set"
+bats_test_function --description "write api: blocks POST pulls/N/comments/M/replies with a query string → suggests pr_review_reply" -- _test_write_route_blocked "repos/shopware/shopware/pulls/123/comments/456/replies?per_page=1" "POST" "pr_review_reply"
+bats_test_function --description "write api: blocks POST pulls/N/reviews with a query string → suggests pr_review_submit" -- _test_write_route_blocked "repos/shopware/shopware/pulls/123/reviews?per_page=1" "POST" "pr_review_submit"
 
 # ============================================================================
 # pi: block messages name the tools as a codemode script calls them
