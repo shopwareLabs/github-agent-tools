@@ -5,6 +5,9 @@
 # gh project list returns only 30 projects unless --limit raises the cap.
 _GH_PROJECT_LIST_LIMIT=1000
 
+# gh project field-list returns only 30 fields unless --limit raises the cap.
+_GH_PROJECT_FIELD_LIST_LIMIT=100
+
 # Helper: derive owner from GH_DEFAULT_REPO (takes "owner/repo", returns "owner")
 _gh_resolve_owner() {
     local owner="$1"
@@ -54,8 +57,11 @@ tool_project_list() {
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
 
-# View details of a GitHub Project (v2).
-# Maps to: gh project view <number> --owner <owner> --format json
+# View details and field definitions of a GitHub Project (v2).
+# Globals:
+#   _GH_PROJECT_FIELD_LIST_LIMIT (read)
+# Maps to: gh project view <number> [--owner <owner>] --format json
+#          gh project field-list <number> [--owner <owner>] --format json --limit 100
 tool_project_view() {
     local args="$1"
 
@@ -77,20 +83,34 @@ tool_project_view() {
     local effective_owner
     effective_owner=$(_gh_resolve_owner "${owner}")
 
-    local -a cmd=("gh" "project" "view" "${number}" "--format" "json")
+    local -a view_cmd=("gh" "project" "view" "${number}" "--format" "json")
+    local -a fields_cmd=("gh" "project" "field-list" "${number}" "--format" "json" "--limit" "${_GH_PROJECT_FIELD_LIST_LIMIT}")
 
     if [[ -n "${effective_owner}" ]]; then
-        cmd+=("--owner" "${effective_owner}")
+        view_cmd+=("--owner" "${effective_owner}")
+        fields_cmd+=("--owner" "${effective_owner}")
     fi
 
-    log "INFO" "project_view: ${cmd[*]}"
-    local __raw __exit=0
-    _gh_run_split __raw read project_view "${cmd[@]}" || __exit=$?
+    local __raw view_json __exit=0
+    log "INFO" "project_view: ${view_cmd[*]}"
+    if _gh_run_split __raw read project_view "${view_cmd[@]}"; then
+        view_json="${__raw}"
+        log "INFO" "project_view: ${fields_cmd[*]}"
+        _gh_run_split __raw read project_view "${fields_cmd[@]}" || __exit=$?
+    else
+        __exit=$?
+    fi
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
     fi
-    _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
+
+    local merged
+    merged=$(printf '%s\n' "${view_json}" "${__raw}" | jq -s '.[0] + {fields: .[1].fields}') || {
+        echo "Error: could not merge the project's field definitions into its details"
+        return 1
+    }
+    _gh_post_process "${merged}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
 
 #######################################

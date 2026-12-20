@@ -540,7 +540,7 @@ Use gh-tooling project_list with jq_filter ".projects[] | {number, title}"
 
 ### `project_view`
 
-View details of a GitHub Project (v2), including field definitions and status options. Use to discover available status values before setting them.
+View details of a GitHub Project (v2). The response replaces the `fields` count object (`fields.totalCount`) from `gh project view` with an array of up to 100 field definitions from `gh project field-list`. Each definition has `id`, `name`, and `type`. Single-select fields with choices also have `options`.
 
 ```
 Use gh-tooling project_view with number 5
@@ -549,7 +549,7 @@ Use gh-tooling project_view with number 5 and jq_filter ".fields[] | select(.nam
 ```
 
 **Parameters:**
-- `number` (integer, required): Project number.
+- `number` (integer or string, required): Project number.
 - `owner` (string, optional): Owner (user or org). Defaults to the owner from the configured default repo.
 - `jq_filter` (string, optional): jq expression to filter/transform the JSON output.
 - `max_lines` (integer, optional): Return only the first N lines.

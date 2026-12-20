@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project_list`, and the project name lookup of `project_item_add` and `project_status_set`, now
   pass `--limit 1000` to `gh project list`. gh returned only the first 30 projects by default, so
   `project_list` dropped the rest without notice and a project name beyond them failed as not found.
+- `project_view` now includes field definitions and single-select options under `fields`, fetched
+  with `gh project field-list --limit 100`. Previously, `fields` held only `gh project view`'s
+  `{"totalCount": N}` metadata. **Breaking for** callers that read `fields.totalCount`: use the
+  `fields` array length for the number of fields returned.
+  With `enforce_mcp_tools` enabled, the Bash hook blocks `gh project field-list` and suggests
+  `project_view`.
 - `project_status_set` now runs `gh project item-edit <number> --owner <owner> --url <item URL>
   --field Status --value <status>` and lets gh resolve the item and the status option. It used to
   find the item in `gh project item-list`, which returned only the first 30 items, so items further

@@ -199,7 +199,7 @@ if grep -qE '(^|;|&&|\|)\s*gh\s+project\s+item-add(\s|$)' <<< "$COMMAND"; then
         "Use project_item_add with number, type, and project name."
 fi
 
-if grep -qE '(^|;|&&|\|)\s*gh\s+project\s+view(\s|$)' <<< "$COMMAND"; then
+if grep -qE '(^|;|&&|\|)\s*gh\s+project\s+(view|field-list)(\s|$)' <<< "$COMMAND"; then
     block_tool "mcp__gh-tooling__project_view" \
         "Use project_view with number and optional owner parameters."
 fi
