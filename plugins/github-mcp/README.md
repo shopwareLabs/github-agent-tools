@@ -153,7 +153,7 @@ With enforcement disabled:
 | `block_api_commands`   | boolean | `false` | When `true` (and `enforce_mcp_tools` is also `true`), additionally blocks `gh api` calls for endpoints that have a dedicated MCP tool: comment and review edits (`PATCH issues/comments/ID`, `PATCH pulls/comments/ID`, `PUT pulls/N/reviews/ID`), `pulls/N/comments`, `pulls/N/reviews`, `pulls/N/files`, `pulls/N/commits`, `actions/jobs/N/logs`, `actions/jobs/N`, `check-runs/N/annotations`, `commits/SHA`, `releases`. Other `gh api` calls remain unblocked. |
 | `enable_write_server`  | boolean | `false` | When `true`, the write MCP server exposes write tools (PR creation, issue editing, reviews, etc.). When `false` (default), the write server returns an empty tools list.                                                                                                                                                                                 |
 | `block_api_tool_read`  | boolean | `false` | When `true`, the read server's `api_read` tool blocks requests to endpoints that have a dedicated read MCP tool, suggesting the dedicated tool instead.                                                                                                                                                                                                  |
-| `block_api_tool_write` | boolean | `false` | When `true`, the write server's `api` tool blocks requests to endpoints that have a dedicated write MCP tool, suggesting the dedicated tool instead.                                                                                                                                                                                                     |
+| `block_api_tool_write` | boolean | `false` | When `true`, the write server's `api` tool blocks requests to endpoints that have a dedicated write MCP tool and GraphQL mutations whose root field has one, suggesting the dedicated tool instead.                                                                                                                                                        |
 | `labels`               | object  | --      | Label name to description mapping. Injected into the SessionStart prompt so the model understands label semantics when adding, removing, or suggesting labels.                                                                                                                                                                                           |
 | `log_file`             | string  | --      | Additional log file path. Relative paths resolve against the project root.                                                                                                                                                                                                                                                                               |
 
@@ -263,7 +263,7 @@ Blocks bash commands that match known `gh` subcommands and redirects to the corr
 
 ### Layer 3: MCP API Tool Blocking (PreToolUse)
 
-Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `shared/api-tool-rules.sh`, which `hooks/scripts/check-api-tools.sh` and both servers call.
+Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools, or GraphQL mutations whose root field has a dedicated write tool. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `shared/api-tool-rules.sh`, which `hooks/scripts/check-api-tools.sh` and both servers call.
 
 The servers apply the same endpoint rules themselves, before the tool runs, so an MCP client that runs none of these hooks gets the same block message as an error result. The servers read the flags and `enforce_mcp_tools` on every call, from the config file they found at startup (see [Configuration Priority](#configuration-priority) for the lookup order); the hook looks the file up on every call.
 
@@ -352,7 +352,7 @@ With `block_api_commands: true`, additionally blocks `gh api` bash calls for end
 
 ### Optional: MCP API Tool Blocking
 
-With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. The rules match REST endpoint paths; calls to endpoint `graphql`, including mutations, are not inspected.
+With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match endpoint paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
 
 ### Commands NOT Blocked
 

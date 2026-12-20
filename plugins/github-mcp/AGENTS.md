@@ -36,7 +36,7 @@ plugins/github-mcp/
 ├── shared/                             # SHARED FRAMEWORK (language-agnostic)
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
 │   ├── config-dirs.sh                 # github_mcp_config_dirs(): host config directory order for hooks and servers
-│   ├── api-tool-rules.sh              # github_mcp_api_tool_blocking(), github_mcp_api_tool_rule(), github_mcp_api_effective_method(), github_mcp_api_has_body(): api_read/api endpoint rules for check-api-tools.sh and the servers
+│   ├── api-tool-rules.sh              # github_mcp_api_tool_blocking(), github_mcp_api_tool_rule(), github_mcp_api_effective_method(), github_mcp_api_has_body(), github_mcp_api_graphql_query(): api_read/api endpoint and GraphQL mutation rules for check-api-tools.sh and the servers
 │   └── block-message.sh               # github_mcp_block_message(), rewrite_for_codemode(): block message for hooks and servers
 │
 └── mcp-server-gh/                      # GITHUB CLI MCP SERVERS
@@ -230,8 +230,8 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | Test File | Coverage |
 |-----------|----------|
 | `api_read_restriction.bats` | `api_read`'s GET-only method allow-list versus `api`'s full method access |
-| `api_tool_server_enforcement.bats` | `block_api_tool_read`/`block_api_tool_write` enforced by the servers on a `tools/call`, with no host hook |
-| `check_api_tools.bats` | Dedicated API-tool enforcement for the Claude Code tool namespace and the sanitized one Codex and pi share |
+| `api_tool_server_enforcement.bats` | `block_api_tool_read`/`block_api_tool_write` enforced by the servers on a `tools/call`, with no host hook, including GraphQL mutations |
+| `check_api_tools.bats` | Dedicated API-tool enforcement for the Claude Code tool namespace and the sanitized one Codex and pi share, for REST endpoints and GraphQL mutations |
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
 | `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
 | `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |

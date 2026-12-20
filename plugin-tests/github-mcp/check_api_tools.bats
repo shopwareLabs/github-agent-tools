@@ -298,6 +298,57 @@ setup_write_blocking() {
     assert_output --partial "pr_edit"
 }
 
+@test "write api: blocks a GraphQL closeIssue mutation with a body and no method → suggests issue_close" {
+    # Fails if the write gate does not inspect body.query and resolve the omitted method to POST.
+    setup_write_blocking
+    local query body
+    query="mutation(\$id: ID!) { closeIssue(input: {issueId: \$id}) { issue { number } } }"
+    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {id: "I_1"}}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "" "${body}"
+    assert_failure 2
+    assert_output --partial "issue_close"
+}
+
+@test "write api: blocks a multiline aliased GraphQL label mutation → suggests label_add" {
+    # Fails if only single-line root fields are matched or aliases hide the mutation name.
+    setup_write_blocking
+    local query body
+    query=$'mutation Label($id: ID!) {\n  add: addLabelsToLabelable(input: {labelableId: $id}) { clientMutationId }\n}'
+    body=$(jq -cn --arg query "${query}" '{query: $query}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    assert_output --partial "label_add"
+}
+
+@test "write api: blocks a GraphQL PR close mutation in a string body → suggests pr_close" {
+    # Fails if the GraphQL query is read only from object bodies.
+    setup_write_blocking
+    local body='{"query": "mutation { closePullRequest(input: {pullRequestId: \"PR_1\"}) { pullRequest { id } } }"}'
+    local input
+    input=$(jq -cn --arg tool_name "$WRITE_TOOL" --arg body "${body}" --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" \
+        '{cwd: $cwd, tool_name: $tool_name, tool_input: {endpoint: "graphql", method: "POST", body: $body}}')
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
+    assert_failure 2
+    assert_output --partial "pr_close"
+}
+
+@test "write api: allows a GraphQL query at endpoint graphql" {
+    # Fails if the rule blocks every POST to endpoint graphql.
+    setup_write_blocking
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" '{"query":"query { viewer { login } }"}'
+    assert_success
+}
+
+@test "write api: allows a GraphQL mutation without a dedicated write tool" {
+    # Fails if the rule blocks every mutation instead of only covered ones.
+    setup_write_blocking
+    local query body
+    query="mutation(\$id: ID!) { pinIssue(input: {issueId: \$id}) { issue { id } } }"
+    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {id: "I_1"}}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_success
+}
+
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/comments" "POST"

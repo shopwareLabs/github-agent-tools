@@ -29,15 +29,16 @@ mcp_before_tool_call() {
     [[ -n "${GH_TOOLING_CONFIG_FILE:-}" && -f "${GH_TOOLING_CONFIG_FILE}" ]] || return 0
     github_mcp_api_tool_blocking "${GH_TOOLING_CONFIG_FILE}" "${is_write}" || return 0
 
-    local method has_body endpoint
+    local method has_body endpoint query
     method=$(jq -r '.method // ""' <<<"$2")
     has_body=$(github_mcp_api_has_body "$2")
     method=$(github_mcp_api_effective_method "${method}" "${has_body}" "${is_write}")
     endpoint=$(jq -r '.endpoint // ""' <<<"$2")
     [[ -n "${endpoint}" ]] || return 0
+    query=$(github_mcp_api_graphql_query "$2")
 
     local rule
-    rule=$(github_mcp_api_tool_rule "${method}" "${endpoint}" "${is_write}") || return 0
+    rule=$(github_mcp_api_tool_rule "${method}" "${endpoint}" "${is_write}" "${query}") || return 0
 
     local host="claude"
     case "${GITHUB_MCP_HOST:-}" in

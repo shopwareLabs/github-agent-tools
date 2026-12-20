@@ -1053,6 +1053,6 @@ Use gh-tooling-write api with endpoint "graphql" and body {"query": "mutation($i
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 
-`api_read` takes no `body` and stays GET-only. The tool does not check that a string body is valid JSON. An invalid body fails at the GitHub API; that failure follows the tool's normal error handling: `fallback` returns its text, `suppress_errors` returns empty output, and otherwise the API's error response is returned.
+`api_read` takes no `body` and stays GET-only. The tool does not check that a string body is valid JSON. An invalid body fails at the GitHub API; that failure follows the tool's normal error handling: `fallback` returns its text, `suppress_errors` returns empty output, and otherwise the API's error response is returned. With `block_api_tool_write` enabled, a call to endpoint `graphql` is blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without one are allowed.
 
 Shares the implementation of `api_read`, including its escape-sequence handling — see Read Server §Shared Tool Parameters.

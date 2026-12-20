@@ -31,6 +31,7 @@ IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
 
 TOOL_INPUT=$(printf '%s' "$INPUT" | jq -c '.tool_input // {}')
 HAS_BODY=$(github_mcp_api_has_body "${TOOL_INPUT}")
+GRAPHQL_QUERY=$(github_mcp_api_graphql_query "${TOOL_INPUT}")
 
 # Determine read vs write server
 IS_WRITE="false"
@@ -46,7 +47,7 @@ load_mcp_config "gh-tooling"
 github_mcp_api_tool_blocking "$CONFIG_FILE" "$IS_WRITE" || exit 0
 
 COMMAND="api ${METHOD} ${ENDPOINT}"
-if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE"); then
+if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE" "$GRAPHQL_QUERY"); then
     block_tool "${RULE%%$'\n'*}" "${RULE#*$'\n'}"
 fi
 
