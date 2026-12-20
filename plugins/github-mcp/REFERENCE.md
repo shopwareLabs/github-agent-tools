@@ -540,7 +540,7 @@ Use gh-tooling project_list with jq_filter ".projects[] | {number, title}"
 
 ### `project_view`
 
-View details of a GitHub Project (v2). The response replaces the `fields` count object (`fields.totalCount`) from `gh project view` with an array of up to 100 field definitions from `gh project field-list`. Each definition has `id`, `name`, and `type`. Single-select fields with choices also have `options`.
+View details of a GitHub Project (v2). The response replaces the `fields` count object (`fields.totalCount`) from `gh project view` with an array of up to 100 field definitions from `gh project field-list`. Each definition has `id`, `name`, and `type`. Single-select fields with choices also have `options`. If either command fails, the call fails (or returns `fallback` when set); no partial project metadata is returned.
 
 ```
 Use gh-tooling project_view with number 5

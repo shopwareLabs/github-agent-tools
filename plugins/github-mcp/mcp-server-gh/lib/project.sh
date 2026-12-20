@@ -84,6 +84,8 @@ tool_project_view() {
     effective_owner=$(_gh_resolve_owner "${owner}")
 
     local -a view_cmd=("gh" "project" "view" "${number}" "--format" "json")
+    # gh project field-list also fetches up to 100 items with their field values.
+    # A fields-only GraphQL query would cost gh's owner resolution and paging.
     local -a fields_cmd=("gh" "project" "field-list" "${number}" "--format" "json" "--limit" "${_GH_PROJECT_FIELD_LIST_LIMIT}")
 
     if [[ -n "${effective_owner}" ]]; then

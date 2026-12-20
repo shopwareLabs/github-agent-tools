@@ -46,7 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project_view` now includes field definitions and single-select options under `fields`, fetched
   with `gh project field-list --limit 100`. Previously, `fields` held only `gh project view`'s
   `{"totalCount": N}` metadata. **Breaking for** callers that read `fields.totalCount`: use the
-  `fields` array length for the number of fields returned.
+  `fields` array length for the number of fields returned. A failure of either command fails the
+  call or returns `fallback`; `gh project view` metadata is not returned on its own.
   With `enforce_mcp_tools` enabled, the Bash hook blocks `gh project field-list` and suggests
   `project_view`.
 - `project_status_set` now runs `gh project item-edit <number> --owner <owner> --url <item URL>
