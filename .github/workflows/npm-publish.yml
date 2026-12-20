@@ -32,8 +32,6 @@ jobs:
         uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
         with:
           bats-version: 1.14.0
-          support-install: true
-          assert-install: true
           detik-install: false
           file-install: false
           support-path: ${{ github.workspace }}/.bats/bats-support
