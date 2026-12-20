@@ -11,9 +11,8 @@ setup() {
     source "${GH_LIB_DIR}/common.sh"
     source "${GH_LIB_DIR}/project.sh"
 
-    # Mock resolution helpers
+    # Mock the project name resolution
     _gh_resolve_project_number() { printf '%s\n' "42"; }
-    _gh_resolve_status_option() { printf 'FIELD_123\tOPTION_456'; }
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
     GH_LOOKUP_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_lookup_args"
@@ -106,12 +105,12 @@ setup() {
     assert_output "Error: project 'Missing' not found. Available projects: Roadmap, Sprint Board, Backlog"
 }
 
-@test "an unknown status lists the available options comma-separated" {
+@test "a project beyond gh's default list of 30 resolves to its number" {
     source "${GH_LIB_DIR}/project.sh"  # the real resolver instead of setup's mock
-    GH_STUB_OUTPUT='{"fields":[{"id":"FIELD_1","name":"Status","type":"ProjectV2SingleSelectField","options":[{"id":"o1","name":"In Progress"},{"id":"o2","name":"Done"},{"id":"o3","name":"Won'"'"'t Do"}]}]}'
-    run _gh_resolve_status_option 42 "acme" "Missing" "false"
-    assert_failure
-    assert_output "Error: status 'Missing' not found in project 42. Available options: In Progress, Done, Won't Do"
+    gh() { gh_stub_project_list "$@"; }
+    run _gh_resolve_project_number "Project 35" "acme" "false"
+    assert_success
+    assert_output "35"
 }
 
 # ============================================================================
@@ -143,58 +142,31 @@ setup() {
     [[ ! -f "${GH_ARGS_FILE}" ]]
 }
 
-@test "project_status_set calls item-edit with resolved IDs" {
-    # Mock item-list to return an item matching the URL
+@test "project_status_set sets the status by name on the issue's item in the resolved project" {
     gh() {
-        if [[ "$*" == *"item-list"* ]]; then
-            printf '%s\n' '{"items":[{"id":"PVTI_abc","content":{"url":"https://github.com/shopware/shopware/issues/1"}}]}'
-            return 0
-        fi
-        printf '%s\n' "$*" > "${GH_ARGS_FILE}"
-        return 0
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+        printf '%s\n' "$@" >> "${GH_ARGS_FILE}"
     }
     run tool_project_status_set '{"number": 1, "type": "issue", "project": "Sprint Board", "status": "In Progress"}'
     assert_success
-    grep -qF "item-edit" "${GH_ARGS_FILE}"
-    grep -qF "FIELD_123" "${GH_ARGS_FILE}"
-    grep -qF "OPTION_456" "${GH_ARGS_FILE}"
-    grep -qF "PVTI_abc" "${GH_ARGS_FILE}"
+    assert_equal "$(cat "${GH_ARGS_FILE}")" "$(printf '%s\n' project item-edit 42 --owner shopware --url https://github.com/shopware/shopware/issues/1 --field Status --value "In Progress")"
+    assert_issue_lookup_ran
 }
 
-@test "project_status_set shows error with available options when status not found" {
-    _gh_resolve_status_option() {
-        printf '%s\n' "Error: status 'Nope' not found. Available options: Todo, Done"
-        return 1
-    }
+@test "project_status_set returns gh's item-edit error, which lists the available options" {
+    GH_STUB_STDERR='option "Nope" not found on field "Status"; available options: Todo, In Progress, Done'
+    GH_STUB_EXIT=1
     run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Nope"}'
     assert_failure
-    assert_output --partial "Available options"
+    assert_output 'option "Nope" not found on field "Status"; available options: Todo, In Progress, Done'
 }
 
-@test "project_status_set fails when item not in project" {
-    gh() {
-        if [[ "$*" == *"item-list"* ]]; then
-            printf '%s\n' '{"items":[]}'
-            return 0
-        fi
-        return 0
-    }
-    run tool_project_status_set '{"number": 999, "type": "issue", "project": "Board", "status": "Done"}'
-    assert_failure
-    assert_output --partial "not found in project"
-}
-
-@test "project_status_set returns gh's error when item-list fails" {
-    gh() {
-        if [[ "$*" == *"item-list"* ]]; then
-            printf '%s\n' "HTTP 401: Bad credentials" >&2
-            return 1
-        fi
-        return 0
-    }
-    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done"}'
-    assert_failure
-    assert_output --partial "could not list project items: HTTP 401"
+@test "project_status_set returns the fallback when item-edit fails" {
+    GH_STUB_STDERR="https://github.com/shopware/shopware/issues/1 is not an item in project 42; add it first with \`gh project item-add\`"
+    GH_STUB_EXIT=1
+    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done", "fallback": "status not set"}'
+    assert_success
+    assert_output "status not set"
 }
 
 # ============================================================================
@@ -225,19 +197,38 @@ setup() {
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command after a failed lookup: $(cat "${GH_ARGS_FILE}")"
 }
 
-@test "project_status_set with type pr edits the pull request item without the issue lookup" {
+@test "project_status_set with type issue refuses a pull request and points to type pr" {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done"}'
+    assert_failure
+    assert_output "Error: number 1 is a pull request, not an issue. Use project_status_set with type 'pr'."
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command for a pull request: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "project_status_set returns the fallback when the issue lookup fails" {
+    gh_stub_lookup_not_found
+    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done", "fallback": "lookup skipped"}'
+    assert_success
+    assert_output "lookup skipped"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "project_status_set prints nothing when the issue lookup fails under suppress_errors" {
+    gh_stub_lookup_not_found
+    run tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran a project command after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "project_status_set with type pr sets the status on the pull request's item without the issue lookup" {
     GH_STUB_LOOKUP_OUTPUT="true"
     gh() {
         gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
-        if [[ "$*" == *"item-list"* ]]; then
-            printf '%s\n' '{"items":[{"id":"PVTI_pr","content":{"url":"https://github.com/shopware/shopware/pull/1"}}]}'
-            return 0
-        fi
-        printf '%s\n' "$@" > "${GH_ARGS_FILE}"
-        return 0
+        printf '%s\n' "$@" >> "${GH_ARGS_FILE}"
     }
     run tool_project_status_set '{"number": 1, "type": "pr", "project": "Board", "status": "Done"}'
     assert_success
-    assert_equal "$(cat "${GH_ARGS_FILE}")" "$(printf '%s\n' project item-edit --id PVTI_pr --field-id FIELD_123 --project-id 42 --single-select-option-id OPTION_456)"
+    assert_equal "$(cat "${GH_ARGS_FILE}")" "$(printf '%s\n' project item-edit 42 --owner shopware --url https://github.com/shopware/shopware/pull/1 --field Status --value Done)"
     [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "type pr ran the issue lookup"
 }

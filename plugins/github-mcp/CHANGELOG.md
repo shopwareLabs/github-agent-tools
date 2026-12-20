@@ -37,8 +37,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `issue_close` used to close the pull request, ignore `reason`, and post `comment` first. The
   refusal covers `issue_close`, `issue_edit`, `issue_reopen`, `issue_comment`, `issue_type_set`,
   `issue_field_set`, and the `type: "issue"` calls of `label_add`, `label_remove`, `assignee_add`,
-  `assignee_remove`, and `project_item_add`. Each check reads the issue first, and a failed lookup
-  skips the write; the error names the matching `pr_*` tool or `type: "pr"` where one exists.
+  `assignee_remove`, `project_item_add`, and `project_status_set`. Each check reads the issue first,
+  and a failed lookup skips the write; the error names the matching `pr_*` tool or `type: "pr"`
+  where one exists.
+- `project_list`, and the project name lookup of `project_item_add` and `project_status_set`, now
+  pass `--limit 1000` to `gh project list`. gh returned only the first 30 projects by default, so
+  `project_list` dropped the rest without notice and a project name beyond them failed as not found.
+- `project_status_set` now runs `gh project item-edit <number> --owner <owner> --url <item URL>
+  --field Status --value <status>` and lets gh resolve the item and the status option. It used to
+  find the item in `gh project item-list`, which returned only the first 30 items, so items further
+  down a project failed as not found. It also passed the project number to `--project-id`, which
+  expects the project's node ID. An unknown status or an item outside the project now fails with
+  gh's error. With `type: "issue"` the tool reads the issue first and refuses a pull request
+  number, as the other issue-targeted write tools do. Requires gh 2.97.0 or newer.
 
 ### Changed
 

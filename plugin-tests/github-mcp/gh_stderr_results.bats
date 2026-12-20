@@ -14,8 +14,6 @@ HINT=$'hint: to follow this pull request, use this instead of polling:\n  gh eve
 TYPES_JSON='[{"id":125714,"name":"Bug"}]'
 FIELDS_JSON='[{"id":8851,"name":"Points","data_type":"number"}]'
 PROJECTS_JSON='{"projects":[{"number":42,"title":"Board"}]}'
-PROJECT_FIELDS_JSON='{"fields":[{"id":"FIELD_1","name":"Status","type":"ProjectV2SingleSelectField","options":[{"id":"OPT_1","name":"Done"}]}]}'
-PROJECT_ITEMS_JSON='{"items":[{"id":"PVTI_1","content":{"url":"https://github.com/shopware/shopware/issues/1"}}]}'
 COMMIT_ID="0123456789abcdef0123456789abcdef01234567"
 
 setup() {
@@ -55,14 +53,6 @@ setup() {
             "project list"*)
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' "${PROJECTS_JSON}"
-                return 0 ;;
-            "project field-list"*)
-                printf '%s\n' "${GH_STUB_STDERR}" >&2
-                printf '%s\n' "${PROJECT_FIELDS_JSON}"
-                return 0 ;;
-            "project item-list"*)
-                printf '%s\n' "${GH_STUB_STDERR}" >&2
-                printf '%s\n' "${PROJECT_ITEMS_JSON}"
                 return 0 ;;
         esac
         gh_stub_respond

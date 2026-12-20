@@ -66,6 +66,13 @@ setup() {
     assert_success
 }
 
+@test "project_list returns projects beyond gh's default list of 30" {
+    gh() { gh_stub_project_list "$@"; }
+    run tool_project_list '{"owner": "shopware", "jq_filter": ".projects | length"}'
+    assert_success
+    assert_output "35"
+}
+
 # ============================================================================
 # project_view
 # ============================================================================

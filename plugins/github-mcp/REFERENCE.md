@@ -521,7 +521,7 @@ Use gh-tooling label_list with jq_filter ".[] | {name, description}"
 
 ### `project_list`
 
-List GitHub Projects (v2) for a user or organization. Returns project numbers, titles, and URLs.
+List GitHub Projects (v2) for a user or organization. Returns project numbers, titles, and URLs of the open projects among the owner's first 1000 projects.
 
 ```
 Use gh-tooling project_list
@@ -591,9 +591,9 @@ Unknown parameters are rejected at the MCP layer (`additionalProperties: false`)
 
 ### Issue Number Checks
 
-GitHub numbers issues and pull requests in one sequence, and `gh issue close`, `reopen`, `comment`, and `edit` accept a pull request number and act on the pull request. `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment`, `issue_type_set`, and `issue_field_set` read `GET repos/<repo>/issues/<number>` before the write and refuse a pull request number. `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, and `project_item_add` do the same when their `type` parameter is `"issue"`, and skip the lookup when it is `"pr"`. The `type` parameter of `issue_type_set` names an issue type and does not select this check.
+GitHub numbers issues and pull requests in one sequence, and `gh issue close`, `reopen`, `comment`, and `edit` accept a pull request number and act on the pull request. `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment`, `issue_type_set`, and `issue_field_set` read `GET repos/<repo>/issues/<number>` before the write and refuse a pull request number. `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, `project_item_add`, and `project_status_set` do the same when their `type` parameter is `"issue"`, and skip the lookup when it is `"pr"`. The `type` parameter of `issue_type_set` names an issue type and does not select this check.
 
-The refusal reads `Error: number <n> is a pull request, not an issue.` followed by a remedy where one exists. `issue_edit`, `issue_close`, `issue_reopen`, and `issue_comment` name `pr_edit`, `pr_close`, `pr_reopen`, and `pr_comment` (`Use pr_close.`). `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, and `project_item_add` name themselves with `type 'pr'` (`Use label_add with type 'pr'.`), and `issue_type_set` and `issue_field_set` name no remedy. The refusal is an input error, so `fallback` and `suppress_errors` do not change it.
+The refusal reads `Error: number <n> is a pull request, not an issue.` followed by a remedy where one exists. `issue_edit`, `issue_close`, `issue_reopen`, and `issue_comment` name `pr_edit`, `pr_close`, `pr_reopen`, and `pr_comment` (`Use pr_close.`). `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, `project_item_add`, and `project_status_set` name themselves with `type 'pr'` (`Use label_add with type 'pr'.`), and `issue_type_set` and `issue_field_set` name no remedy. The refusal is an input error, so `fallback` and `suppress_errors` do not change it.
 
 When the lookup fails, the tool skips the write and returns `fallback` if set, which wins over `suppress_errors`. Without `fallback`, it fails with gh's error output, or with empty output under `suppress_errors`. When the lookup answers neither `true` nor `false`, the tool skips the write and fails with an error naming the tool, whatever `fallback` and `suppress_errors` say.
 
@@ -999,7 +999,7 @@ Use gh-tooling-write sub_issue_remove with issue_number 100 and sub_issue_number
 
 #### `project_item_add`
 
-Add an issue or PR to a GitHub Project by project name. The server resolves the project name to its ID.
+Add an issue or PR to a GitHub Project by project name. The server resolves the project name to its number.
 
 ```
 Use gh-tooling-write project_item_add with number 14642 and type "pr" and project "Sprint Board"
@@ -1014,7 +1014,7 @@ Use gh-tooling-write project_item_add with number 8498 and type "issue" and proj
 
 #### `project_status_set`
 
-Set the Status field of an issue or PR in a GitHub Project. Both project and status are specified by name -- the server resolves to IDs. The item must already be in the project (use `project_item_add` first).
+Set the Status field of an issue or PR in a GitHub Project. Both project and status are given by name. The server resolves the project name to its number and runs `gh project item-edit` with the item's issue or PR URL, `--field Status`, and the status name as `--value`; gh matches the option name case-insensitively. The item must already be in the project (use `project_item_add` first). An unknown status or an item outside the project fails with gh's error, which lists the available options or names the missing item. Requires gh 2.97.0 or newer.
 
 ```
 Use gh-tooling-write project_status_set with number 14642 and type "pr" and project "Sprint Board" and status "In Progress"
@@ -1025,7 +1025,7 @@ Use gh-tooling-write project_status_set with number 8498 and type "issue" and pr
 - `number` (integer, required): PR or issue number.
 - `type` (string, required): Whether this is a PR or issue. Enum: `pr`, `issue`.
 - `project` (string, required): Project name. Server resolves to project number.
-- `status` (string, required): Status value name (e.g. `In Progress`, `Done`). Server resolves to option ID.
+- `status` (string, required): Status option name (e.g. `In Progress`, `Done`), passed to gh unchanged.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
 ### Write API

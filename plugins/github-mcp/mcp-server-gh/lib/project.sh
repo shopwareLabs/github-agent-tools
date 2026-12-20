@@ -2,6 +2,9 @@
 # Project tools for gh-tooling MCP server
 # Read: project_list, project_view  |  Write: project_item_add, project_status_set
 
+# gh project list returns only 30 projects unless --limit raises the cap.
+_GH_PROJECT_LIST_LIMIT=1000
+
 # Helper: derive owner from GH_DEFAULT_REPO (takes "owner/repo", returns "owner")
 _gh_resolve_owner() {
     local owner="$1"
@@ -17,7 +20,7 @@ _gh_resolve_owner() {
 }
 
 # List GitHub Projects (v2) for a user or organization.
-# Maps to: gh project list --owner <owner> --format json
+# Maps to: gh project list --owner <owner> --format json --limit 1000
 tool_project_list() {
     local args="$1"
 
@@ -33,7 +36,7 @@ tool_project_list() {
     local effective_owner
     effective_owner=$(_gh_resolve_owner "${owner}")
 
-    local -a cmd=("gh" "project" "list" "--format" "json")
+    local -a cmd=("gh" "project" "list" "--format" "json" "--limit" "${_GH_PROJECT_LIST_LIMIT}")
 
     if [[ -n "${effective_owner}" ]]; then
         cmd+=("--owner" "${effective_owner}")
@@ -104,7 +107,7 @@ _gh_resolve_project_number() {
 
     local projects_json list_err list_exit=0
     _gh_capture_split projects_json list_err \
-        gh project list --owner "${owner}" --format json || list_exit=$?
+        gh project list --owner "${owner}" --format json --limit "${_GH_PROJECT_LIST_LIMIT}" || list_exit=$?
     if [[ ${list_exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list projects for '${owner}': ${list_err:-${projects_json}}"
         return 1
@@ -121,51 +124,6 @@ _gh_resolve_project_number() {
     fi
 
     printf '%s\n' "${number}"
-}
-
-#######################################
-# Resolve a Status option name to the Status field ID and the option ID.
-# Arguments:
-#   $1 project number, $2 owner login, $3 status option name,
-#   $4 suppress_errors flag.
-# Outputs:
-#   "field_id<TAB>option_id" on stdout with no trailing newline, or an error
-#   on stdout that lists the available options. When gh fails, its error, or
-#   nothing under suppress_errors.
-# Returns:
-#   0 when the option matched, 1 otherwise.
-#######################################
-_gh_resolve_status_option() {
-    local project_number="$1" owner="$2" status_name="$3" suppress_errors="$4"
-
-    local fields_json list_err list_exit=0
-    _gh_capture_split fields_json list_err \
-        gh project field-list "${project_number}" --owner "${owner}" --format json || list_exit=$?
-    if [[ ${list_exit} -ne 0 ]]; then
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list fields for project ${project_number}: ${list_err:-${fields_json}}"
-        return 1
-    fi
-
-    # Find the Status single-select field
-    local field_id
-    field_id=$(printf '%s\n' "${fields_json}" | jq -r '.fields[] | select(.name == "Status" and .type == "ProjectV2SingleSelectField") | .id' 2>/dev/null)
-
-    if [[ -z "${field_id}" ]]; then
-        printf '%s\n' "Error: no Status field found in project ${project_number}"
-        return 1
-    fi
-
-    local option_id
-    option_id=$(printf '%s\n' "${fields_json}" | jq -r --arg name "${status_name}" '.fields[] | select(.name == "Status") | .options[] | select(.name == $name) | .id' 2>/dev/null)
-
-    if [[ -z "${option_id}" ]]; then
-        local available
-        available=$(printf '%s\n' "${fields_json}" | jq -r '[.fields[] | select(.name == "Status") | .options[].name] | join(", ")' 2>/dev/null)
-        printf '%s\n' "Error: status '${status_name}' not found in project ${project_number}. Available options: ${available:-<none>}"
-        return 1
-    fi
-
-    printf '%s\t%s' "${field_id}" "${option_id}"
 }
 
 # Add an issue or PR to a GitHub Project by project name.
@@ -277,17 +235,11 @@ tool_project_status_set() {
         return 1
     }
 
-    # Resolve status name to field_id + option_id
-    local status_ids
-    status_ids=$(_gh_resolve_status_option "${project_number}" "${effective_owner}" "${status}" "${suppress_errors}") || {
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
-        [[ -z "${status_ids}" ]] || printf '%s\n' "${status_ids}"
-        return 1
-    }
-    local field_id option_id
-    IFS=$'\t' read -r field_id option_id <<< "${status_ids}"
+    if [[ "${type}" == "issue" ]]; then
+        _gh_require_issue "project_status_set" "${number}" "${effective_repo}" "Use project_status_set with type 'pr'." "${suppress_errors}" "${fallback}" \
+            || { [[ $? -eq 2 ]] && return 0; return 1; }
+    fi
 
-    # Build the item URL to look up the item ID in the project
     local item_url
     if [[ "${type}" == "pr" ]]; then
         item_url="https://github.com/${effective_repo}/pull/${number}"
@@ -295,29 +247,11 @@ tool_project_status_set() {
         item_url="https://github.com/${effective_repo}/issues/${number}"
     fi
 
-    # Find the item ID by listing project items and matching the URL
-    local item_id item_list item_list_err item_list_exit=0
-    _gh_capture_split item_list item_list_err \
-        gh project item-list "${project_number}" --owner "${effective_owner}" --format json || item_list_exit=$?
-    if [[ ${item_list_exit} -ne 0 ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list project items: ${item_list_err:-${item_list}}"
-        return 1
-    fi
-    item_id=$(printf '%s' "${item_list}" | \
-        jq -r --arg url "${item_url}" '.items[] | select(.content.url == $url) | .id' 2>/dev/null) || true
-
-    if [[ -z "${item_id}" ]]; then
-        [[ -n "${fallback}" ]] && { printf '%s\n' "${fallback}"; return 0; }
-        printf '%s\n' "Error: ${type} #${number} not found in project '${project}'. Add it first with project_item_add."
-        return 1
-    fi
-
-    local -a cmd=("gh" "project" "item-edit"
-        "--id" "${item_id}"
-        "--field-id" "${field_id}"
-        "--project-id" "${project_number}"
-        "--single-select-option-id" "${option_id}"
+    local -a cmd=("gh" "project" "item-edit" "${project_number}"
+        "--owner" "${effective_owner}"
+        "--url" "${item_url}"
+        "--field" "Status"
+        "--value" "${status}"
     )
 
     log "INFO" "project_status_set: ${cmd[*]}"

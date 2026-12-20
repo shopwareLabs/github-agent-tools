@@ -76,6 +76,21 @@ gh_stub_lookup_not_found() {
     GH_STUB_LOOKUP_EXIT=1
 }
 
+# Answer `gh project list` for an owner with 35 projects, "Project 1" to
+# "Project 35", the way gh caps the list: the first --limit (or -L) projects,
+# or 30 when the call sets no limit.
+gh_stub_project_list() {
+    local limit=30
+    while (($#)); do
+        case "$1" in
+            --limit | -L) limit="$2"; shift ;;
+        esac
+        shift
+    done
+    jq -nc --argjson limit "${limit}" \
+        '{projects: [range(1; 36) | {number: ., title: "Project \(.)"}][:$limit]}'
+}
+
 # Clear the canned gh answer; call from setup() so no test inherits another's.
 reset_gh_stub() {
     GH_STUB_OUTPUT=""
