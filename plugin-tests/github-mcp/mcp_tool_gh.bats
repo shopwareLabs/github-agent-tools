@@ -419,6 +419,14 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
     assert_output $'b\nc'
 }
 
+@test "_gh_post_process: grep context accepts whole-valued JSON numbers" {
+    # validate_tool_arguments accepts 1.0 for an integer; jq -r prints it as
+    # 1.0, which Bash arithmetic cannot read.
+    run _gh_post_process $'before\nmatch\nafter' "" "match" "1.0" "1.0" false false "" ""
+    assert_success
+    assert_output $'before\nmatch\nafter'
+}
+
 @test "_gh_post_process: grep_pattern filters matching lines" {
     run _gh_post_process $'Step 1 passed\nERROR: something failed\nStep 3 passed' "" "ERROR" 0 0 false false "" ""
     assert_success
@@ -572,6 +580,13 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
     assert_output $'line1\nline2\nline3'
 }
 
+@test "pr_view: max_lines accepts a whole-valued JSON number" {
+    GH_STUB_OUTPUT=$'line1\nline2\nline3'
+    run tool_pr_view '{"number": "123", "max_lines": 2.0}'
+    assert_success
+    assert_output $'line1\nline2'
+}
+
 # =============================================================================
 # tail_lines — tested via tool_api
 # =============================================================================
@@ -581,6 +596,13 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
     run tool_api '{"endpoint": "repos/shopware/shopware/issues", "tail_lines": 2}'
     assert_success
     assert_output $'item4\nitem5'
+}
+
+@test "api: tail_lines accepts a whole-valued JSON number" {
+    GH_STUB_OUTPUT=$'item1\nitem2\nitem3'
+    run tool_api '{"endpoint": "repos/shopware/shopware/issues", "tail_lines": 2.0}'
+    assert_success
+    assert_output $'item2\nitem3'
 }
 
 @test "api: max_lines and tail_lines combine" {

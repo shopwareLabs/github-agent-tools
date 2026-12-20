@@ -606,7 +606,7 @@ Use gh-tooling-write pr_create with title "Bug fix" and labels ["bug", "priority
 - `base` (string, optional): Base branch to merge into (e.g. `main`). Defaults to the repository's default branch.
 - `head` (string, optional): Head branch containing the changes. Defaults to the current branch.
 - `draft` (boolean, optional): Create as a draft pull request. Default: `false`.
-- `labels` (array of strings, optional): Labels to apply to the pull request.
+- `labels` (array of strings, optional): Non-blank label names to apply to the pull request.
 - `assignees` (array of strings, optional): GitHub usernames to assign.
 - `reviewers` (array of strings, optional): GitHub usernames to request reviews from.
 - `milestone` (string, optional): Milestone name or number.
@@ -627,7 +627,7 @@ Use gh-tooling-write pr_edit with number 14642 and body "Updated description wit
 - `title` (string, optional): New title.
 - `body` (string, optional): New body text.
 - `base` (string, optional): New base branch.
-- `labels` (array of strings, optional): Labels to add.
+- `labels` (array of strings, optional): Non-blank label names to add.
 - `assignees` (array of strings, optional): Usernames to add as assignees.
 - `milestone` (string, optional): Milestone name or number.
 - `repo` (string, optional): Repository in `owner/repo` format.
@@ -706,7 +706,7 @@ Use gh-tooling-write pr_review_submit with number 14642, event "comment", body "
 - `number` (integer, required): Pull request number.
 - `event` (string, optional): Review event type. Enum: `approve`, `request_changes`, `comment`. Default: `comment`.
 - `body` (string, optional): Overall review body text (the top-level summary). Required for `request_changes`.
-- `comments` (array, optional): Inline review comments. Each item: `path` (string), `line` (integer), `body` (string), `side` (`LEFT`|`RIGHT`, default `RIGHT`), `start_line` (integer, for multi-line ranges), `start_side` (`LEFT`|`RIGHT`).
+- `comments` (array, optional): Inline review comments. Each item: `path` (string), `line` (integer), `body` (string), `side` (`LEFT`|`RIGHT`, default `RIGHT`), `start_line` (integer, for multi-line ranges), `start_side` (`LEFT`|`RIGHT`). Set `start_line` and `start_side` together or omit both; any other key is rejected.
 - `commit_id` (string, optional): Commit SHA the review is anchored to. Only used when `comments` is non-empty. Defaults to the PR's current head SHA (auto-fetched).
 - `repo` (string, optional): Repository in `owner/repo` format.
 
@@ -785,7 +785,7 @@ Use gh-tooling-write issue_create with title "Task" and project "Sprint Board"
 **Parameters:**
 - `title` (string, required): Title of the issue.
 - `body` (string, optional): Body text (description).
-- `labels` (array of strings, optional): Labels to apply.
+- `labels` (array of strings, optional): Non-blank label names to apply.
 - `assignees` (array of strings, optional): GitHub usernames to assign.
 - `milestone` (string, optional): Milestone name or number.
 - `project` (string, optional): Project name or URL to add the issue to.
@@ -804,7 +804,7 @@ Use gh-tooling-write issue_edit with number 8498 and labels ["priority/high"] an
 - `number` (integer, required): Issue number.
 - `title` (string, optional): New title.
 - `body` (string, optional): New body text.
-- `labels` (array of strings, optional): Labels to add.
+- `labels` (array of strings, optional): Non-blank label names to add.
 - `assignees` (array of strings, optional): Usernames to add as assignees.
 - `milestone` (string, optional): Milestone name or number.
 - `repo` (string, optional): Repository in `owner/repo` format.
@@ -906,7 +906,7 @@ Use gh-tooling-write label_add with number 8498 and type "issue" and labels ["ne
 **Parameters:**
 - `number` (integer, required): PR or issue number.
 - `type` (string, required): Whether this is a PR or issue. Enum: `pr`, `issue`.
-- `labels` (array of strings, required): Label names to add.
+- `labels` (array of strings, required): Non-blank label names to add.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
 #### `label_remove`
@@ -921,7 +921,7 @@ Use gh-tooling-write label_remove with number 8498 and type "issue" and labels [
 **Parameters:**
 - `number` (integer, required): PR or issue number.
 - `type` (string, required): Whether this is a PR or issue. Enum: `pr`, `issue`.
-- `labels` (array of strings, required): Label names to remove.
+- `labels` (array of strings, required): Non-blank label names to remove.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
 ### Assignee Write Tools

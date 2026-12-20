@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `gh` and API blocking hooks pass command text through a here-string instead of a pipeline into
   `grep -q`, removing a `pipefail` race where an early match could fail the pipeline and let a
   blocked call through.
+- `max_lines`, `tail_lines`, and grep context counts accept whole-valued JSON numbers such as
+  `2.0`, and non-integers fail with an error instead of an ignored Bash arithmetic error.
 
 ### Changed
 

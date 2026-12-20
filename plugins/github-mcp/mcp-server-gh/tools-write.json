@@ -557,12 +557,12 @@
                 },
                 "start_line": {
                   "type": "integer",
-                  "description": "Start line for a multi-line comment range. Omit for a single-line comment."
+                  "description": "Start line for a multi-line comment range. Requires start_side; omit both for a single-line comment."
                 },
                 "start_side": {
                   "type": "string",
                   "enum": ["LEFT", "RIGHT"],
-                  "description": "Side of the diff for start_line in a multi-line comment."
+                  "description": "Side of the diff for start_line; required when start_line is set."
                 }
               },
               "oneOf": [
