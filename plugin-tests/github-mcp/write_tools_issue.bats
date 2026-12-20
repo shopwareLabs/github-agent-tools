@@ -126,13 +126,6 @@ assert_gh_args_contain() {
     assert_gh_args_contain "--reason duplicate"
 }
 
-@test "issue_close rejects invalid reason" {
-    run tool_issue_close '{"number": 42, "reason": "wontfix"}'
-    assert_failure
-    assert_output --partial "reason must be one of: completed, not_planned, duplicate"
-    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran despite the invalid reason"
-}
-
 @test "issue_close with comment" {
     GH_STUB_OUTPUT=""
     run tool_issue_close '{"number": 42, "comment": "Closing: fixed in #50"}'

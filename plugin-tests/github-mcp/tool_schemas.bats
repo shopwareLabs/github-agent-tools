@@ -308,6 +308,35 @@ load_validator_for() {
     assert_output ""
 }
 
+@test "issue_close accepts the not_planned reason at the schema" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_close" '{"number": 1, "reason": "not_planned"}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_close accepts the duplicate reason at the schema" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_close" '{"number": 1, "reason": "duplicate"}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_close refuses a reason outside the enum, naming the allowed values" {
+    # tool_issue_close does not check the reason itself; this refusal is the
+    # only gate before gh.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_close" '{"number": 1, "reason": "wontfix"}'
+
+    assert_failure
+    assert_output --partial 'reason="wontfix" (allowed: completed, not_planned, duplicate)'
+}
+
 # Label arrays are validated before gh runs, so each schema needs a blank-name
 # refusal and a valid multi-word acceptance case.
 _assert_label_name_accepted() {
