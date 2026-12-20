@@ -503,10 +503,47 @@ _gh_strip_ansi() {
 }
 
 #######################################
+# Normalize a count argument to a decimal integer string for Bash arithmetic.
+# Accepts a decimal integer or a whole-valued JSON number such as 1.0 or 1E+2.
+# Arguments:
+#   $1 name of the caller's variable to write the normalized value into
+#   $2 value to normalize; empty stays empty
+# Outputs:
+#   An error message on stdout when the value is not a whole number
+# Returns:
+#   0 when normalized, 1 otherwise.
+#######################################
+_gh_normalize_count() {
+    local var="$1"
+    local value="$2"
+
+    if [[ -z "${value}" ]]; then
+        printf -v "${var}" '%s' ""
+        return 0
+    fi
+    if [[ "${value}" =~ ^-?[0-9]+$ ]]; then
+        printf -v "${var}" '%s' "${value}"
+        return 0
+    fi
+
+    local normalized
+    if normalized=$(jq -rn --argjson n "${value}" '
+        if ($n | type) == "number" and $n == ($n | floor)
+        then ($n | floor) else empty end' 2>/dev/null) \
+        && [[ "${normalized}" =~ ^-?[0-9]+$ ]]; then
+        printf -v "${var}" '%s' "${normalized}"
+        return 0
+    fi
+
+    echo "Error: ${var} must be an integer, got: '${value}'"
+    return 1
+}
+
+#######################################
 # Apply optional pipeline post-processing steps in order: jq → grep → head → tail.
 # Each step is a no-op when its controlling parameter is empty/zero.
 # Arguments:
-#   $1 output, $2 jq_filter, $3 grep_pattern, $4 grep_before, $5 grep_after,
+#   $1 output, $2 jq_filter, $3 grep_pattern, $4 grep_context_before, $5 grep_context_after,
 #   $6 grep_ignore_case, $7 grep_invert, $8 max_lines, $9 tail_lines.
 # Outputs:
 #   The processed text on stdout, or an error message on stdout when a step
@@ -519,12 +556,16 @@ _gh_post_process() {
     local output="$1"
     local jq_filter="${2:-}"
     local grep_pattern="${3:-}"
-    local grep_before="${4:-0}"
-    local grep_after="${5:-0}"
+    local grep_context_before="${4:-0}"
+    local grep_context_after="${5:-0}"
     local grep_ignore_case="${6:-false}"
     local grep_invert="${7:-false}"
     local max_lines="${8:-}"
     local tail_lines="${9:-}"
+    _gh_normalize_count grep_context_before "${grep_context_before}" || return 1
+    _gh_normalize_count grep_context_after "${grep_context_after}" || return 1
+    _gh_normalize_count max_lines "${max_lines}" || return 1
+    _gh_normalize_count tail_lines "${tail_lines}" || return 1
 
     if [[ -n "${jq_filter}" ]]; then
         output=$(echo "${output}" | jq "${jq_filter}") || {
@@ -537,8 +578,8 @@ _gh_post_process() {
         local -a gcmd=("grep" "-E")
         [[ "${grep_ignore_case}" == "true" ]] && gcmd+=("-i")
         [[ "${grep_invert}" == "true" ]]      && gcmd+=("-v")
-        [[ "${grep_before}" -gt 0 ]]          && gcmd+=("-B" "${grep_before}")
-        [[ "${grep_after}" -gt 0 ]]           && gcmd+=("-A" "${grep_after}")
+        [[ "${grep_context_before}" -gt 0 ]] && gcmd+=("-B" "${grep_context_before}")
+        [[ "${grep_context_after}" -gt 0 ]]  && gcmd+=("-A" "${grep_context_after}")
         gcmd+=("--" "${grep_pattern}")
         # grep exits 1 for "no line matched", which is an empty result; 2 and
         # above is an error such as an invalid pattern.

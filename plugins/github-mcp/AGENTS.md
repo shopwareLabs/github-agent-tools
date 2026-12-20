@@ -132,7 +132,7 @@ Tools in `tools-read.json` and `tools-write.json` map to bash functions with `to
 
 ### Standard execution block
 
-Runs the command through `_gh_run_split __raw <read|write> <tool> "${cmd[@]}" || __exit=$?` in `lib/common.sh`, which captures stdout and stderr apart. The tool process's own stderr joins its result, so leaving stderr uncaptured does not keep it out. On success the result is stdout: gh prints notices on stderr even then, such as an agent hint after `gh pr view`. On success, a `write` result is stderr when stdout is empty, because `gh pr close` and similar commands print their only confirmation there. On failure the result is stdout, then stderr: `gh api` prints an HTTP error's JSON body on stdout and the reason on stderr.
+Runs the command through `_gh_run_split __raw <read|write> <tool> "${cmd[@]}" || __exit=$?` in `lib/common.sh`, which captures stdout and stderr apart. A tool's stderr does not join a successful result: the SDK logs non-empty stderr at `WARN` and returns stdout alone. On success the result is stdout: gh prints notices on stderr even then, such as an agent hint after `gh pr view`. On success, a `write` result is stderr when stdout is empty, because `gh pr close` and similar commands print their only confirmation there. On failure the result is stdout, then stderr: `gh api` prints an HTTP error's JSON body on stdout and the reason on stderr.
 
 On failure the block then returns `fallback` when set, otherwise echoes `__raw` unless `suppress_errors` is set. On success a read tool passes `__raw` through `_gh_post_process()`. A command that reads a body from stdin gets it by redirect, `< <(printf '%s' "${body}")`: in a pipeline the helper runs in a subshell and cannot set `__raw`.
 

@@ -18,8 +18,8 @@
 - **Required by**: The gh-tooling MCP server (JSON processing). Below 1.7 the server refuses to start: tool argument validation cannot hold every constraint it declares on an older jq, and starting anyway would validate less than the schemas promise.
 
 ### bash
-- **Check**: `bash --version` (4.1 or newer)
-- **Install**: `brew install bash` on macOS; already satisfied by any current Linux distribution
+- **Check**: `bash --version` (5.1 or newer)
+- **Install**: `brew install bash` on macOS; current Linux releases ship 5.1 or newer, older ones (such as RHEL 8, Ubuntu 20.04, and Amazon Linux 2) need a newer bash installed
 - **Required by**: The gh-tooling MCP server. macOS ships bash 3.2 as `/bin/bash` and no install replaces it, so installing a newer bash is only half the job — its directory has to come before `/usr/bin` on the `PATH` the MCP host launches the server with. A host started from the desktop reads no shell profile, so that `PATH` may not be the one your terminal has.
 
 ## Configuration Files

@@ -1675,11 +1675,7 @@
           "method": {
             "type": "string",
             "enum": [
-              "GET",
-              "POST",
-              "PATCH",
-              "PUT",
-              "DELETE"
+              "GET"
             ],
             "description": "HTTP method.",
             "default": "GET"

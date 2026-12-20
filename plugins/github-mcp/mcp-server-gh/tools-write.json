@@ -83,7 +83,7 @@
           },
           "labels": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": { "type": "string", "pattern": "\\S" },
             "description": "Labels to apply to the pull request."
           },
           "assignees": {
@@ -142,7 +142,7 @@
           },
           "labels": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": { "type": "string", "pattern": "\\S" },
             "description": "Labels to add to the pull request."
           },
           "assignees": {
@@ -328,7 +328,7 @@
           },
           "labels": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": { "type": "string", "pattern": "\\S" },
             "description": "Labels to apply to the issue."
           },
           "assignees": {
@@ -382,7 +382,7 @@
           },
           "labels": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": { "type": "string", "pattern": "\\S" },
             "description": "Labels to add to the issue."
           },
           "assignees": {
@@ -535,6 +535,7 @@
             "items": {
               "type": "object",
               "required": ["path", "line", "body"],
+              "additionalProperties": false,
               "properties": {
                 "path": {
                   "type": "string",
@@ -556,14 +557,25 @@
                 },
                 "start_line": {
                   "type": "integer",
-                  "description": "Start line for a multi-line comment range. Omit for a single-line comment."
+                  "description": "Start line for a multi-line comment range. Requires start_side; omit both for a single-line comment."
                 },
                 "start_side": {
                   "type": "string",
                   "enum": ["LEFT", "RIGHT"],
-                  "description": "Side of the diff for start_line in a multi-line comment."
+                  "description": "Side of the diff for start_line; required when start_line is set."
                 }
-              }
+              },
+              "oneOf": [
+                {
+                  "properties": {
+                    "start_line": { "type": "null" },
+                    "start_side": { "type": "null" }
+                  }
+                },
+                {
+                  "required": ["start_line", "start_side"]
+                }
+              ]
             }
           },
           "commit_id": {
@@ -628,7 +640,7 @@
         "properties": {
           "number": { "type": ["integer", "string"], "description": "PR or issue number." },
           "type": { "type": "string", "enum": ["pr", "issue"], "description": "Whether this is a PR or issue." },
-          "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names to add." },
+          "labels": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "description": "Label names to add." },
           "repo": { "type": "string", "description": "GitHub repository in 'owner/repo' format." },
           "suppress_errors": { "type": "boolean", "default": false },
           "fallback": { "type": "string" }
@@ -645,7 +657,7 @@
         "properties": {
           "number": { "type": ["integer", "string"], "description": "PR or issue number." },
           "type": { "type": "string", "enum": ["pr", "issue"], "description": "Whether this is a PR or issue." },
-          "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names to remove." },
+          "labels": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "description": "Label names to remove." },
           "repo": { "type": "string", "description": "GitHub repository in 'owner/repo' format." },
           "suppress_errors": { "type": "boolean", "default": false },
           "fallback": { "type": "string" }
@@ -838,7 +850,7 @@
         "required": ["number", "values"],
         "properties": {
           "number": { "type": ["integer", "string"], "description": "Issue number." },
-          "values": { "type": "object", "description": "The complete set of field values, keyed by field name: single-select takes an option name, multi-select takes an array of option names, date takes 'YYYY-MM-DD', number takes a number, text takes a string. Pass {} to clear every field value." },
+          "values": { "type": "object", "additionalProperties": { "type": ["string", "number", "array"], "items": { "type": "string" } }, "description": "The complete set of field values, keyed by field name: single-select takes an option name, multi-select takes an array of option names, date takes 'YYYY-MM-DD', number takes a number, text takes a string. Pass {} to clear every field value." },
           "repo": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json." },
           "suppress_errors": { "type": "boolean", "description": "When true, gh errors are silenced.", "default": false },
           "fallback": { "type": "string", "description": "Text to return if the gh command fails (non-zero exit)." }

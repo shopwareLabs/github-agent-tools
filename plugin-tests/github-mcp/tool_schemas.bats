@@ -188,3 +188,153 @@ load_validator_for() {
     assert_failure
     assert_output --partial "limit expected integer, got string"
 }
+
+@test "an inline review comment refuses a key it does not declare" {
+    # The comment item is passed to the REST review body as-is; a misspelled
+    # key would reach GitHub unchecked without additionalProperties:false.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "sied": "LEFT"}]}'
+
+    assert_failure
+    assert_output --partial "Unknown parameter(s): comments[0].sied"
+}
+
+@test "an inline review comment refuses start_line without start_side" {
+    # GitHub needs both halves of a multi-line range; a lone start_line was
+    # accepted before the item schema paired them.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2}]}'
+
+    assert_failure
+    assert_output --partial "comments[0]"
+    assert_output --partial "matches no oneOf alternative"
+}
+
+@test "an inline review comment accepts a paired start_line and start_side" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2, "start_side": "LEFT"}]}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_field_set refuses a boolean field value" {
+    # The values object becomes issue_field_values; a boolean is not a value
+    # any field type accepts, and the schema rejects it before the org lookup.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Points": true}}'
+
+    assert_failure
+    assert_output --partial "values.Points expected string or number or array, got boolean"
+}
+
+
+@test "api_read refuses a non-GET method at the schema" {
+    # The tool function refuses non-GET too; the schema now says so before
+    # the call reaches it.
+    load_validator_for "$READ_TOOLS"
+
+    run validate_tool_arguments "api_read" '{"endpoint": "rate_limit", "method": "POST"}'
+
+    assert_failure
+    assert_output --partial 'method="POST" (allowed: GET)'
+}
+
+@test "an inline review comment accepts a single-line comment" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "side": "RIGHT"}]}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "an inline review comment refuses start_side without start_line" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_side": "LEFT"}]}'
+
+    assert_failure
+    assert_output --partial "comments[0]"
+    assert_output --partial "matches no oneOf alternative"
+}
+
+@test "issue_field_set accepts string, number, and string array values at the schema" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Priority": "High", "Points": 2.5, "Teams": ["core", "storefront"]}}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_field_set accepts an empty values object to clear every field" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {}}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_field_set refuses a non-string array element" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Teams": ["core", 3]}}'
+
+    assert_failure
+    assert_output --partial "values.Teams[1] expected string, got number"
+}
+
+@test "api_read accepts an explicit GET method" {
+    load_validator_for "$READ_TOOLS"
+
+    run validate_tool_arguments "api_read" '{"endpoint": "rate_limit", "method": "GET"}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "api_read accepts an omitted method" {
+    load_validator_for "$READ_TOOLS"
+
+    run validate_tool_arguments "api_read" '{"endpoint": "rate_limit"}'
+
+    assert_success
+    assert_output ""
+}
+
+# Label arrays are validated before gh runs, so each schema needs a blank-name
+# refusal and a valid multi-word acceptance case.
+_assert_label_name_accepted() {
+    local tool="$1" args="$2"
+    load_validator_for "$WRITE_TOOLS"
+    run validate_tool_arguments "$tool" "$args"
+    assert_success
+    assert_output ""
+}
+
+_assert_blank_label_refused() {
+    local tool="$1" args="$2"
+    load_validator_for "$WRITE_TOOLS"
+    run validate_tool_arguments "$tool" "$args"
+    assert_failure
+    assert_output --partial 'labels[0]="  " does not match pattern'
+}
+
+bats_test_function --description "pr_create accepts a label name with spaces" -- _assert_label_name_accepted "pr_create" '{"title": "t", "labels": ["good first issue"]}'
+bats_test_function --description "pr_create refuses a blank label name" -- _assert_blank_label_refused "pr_create" '{"title": "t", "labels": ["  "]}'
+bats_test_function --description "pr_edit accepts a label name with spaces" -- _assert_label_name_accepted "pr_edit" '{"number": 1, "labels": ["good first issue"]}'
+bats_test_function --description "pr_edit refuses a blank label name" -- _assert_blank_label_refused "pr_edit" '{"number": 1, "labels": ["  "]}'
+bats_test_function --description "issue_create accepts a label name with spaces" -- _assert_label_name_accepted "issue_create" '{"title": "t", "labels": ["good first issue"]}'
+bats_test_function --description "issue_create refuses a blank label name" -- _assert_blank_label_refused "issue_create" '{"title": "t", "labels": ["  "]}'
+bats_test_function --description "issue_edit accepts a label name with spaces" -- _assert_label_name_accepted "issue_edit" '{"number": 1, "labels": ["good first issue"]}'
+bats_test_function --description "issue_edit refuses a blank label name" -- _assert_blank_label_refused "issue_edit" '{"number": 1, "labels": ["  "]}'
+bats_test_function --description "label_add accepts a label name with spaces" -- _assert_label_name_accepted "label_add" '{"number": 1, "type": "pr", "labels": ["good first issue"]}'
+bats_test_function --description "label_add refuses a blank label name" -- _assert_blank_label_refused "label_add" '{"number": 1, "type": "pr", "labels": ["  "]}'
+bats_test_function --description "label_remove accepts a label name with spaces" -- _assert_label_name_accepted "label_remove" '{"number": 1, "type": "pr", "labels": ["good first issue"]}'
+bats_test_function --description "label_remove refuses a blank label name" -- _assert_blank_label_refused "label_remove" '{"number": 1, "type": "pr", "labels": ["  "]}'
