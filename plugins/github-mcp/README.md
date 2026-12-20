@@ -333,7 +333,7 @@ To allow direct CLI invocations, set `enforce_mcp_tools` to `false` in your conf
 
 ### Optional: `gh api` Bash Command Blocking
 
-With `block_api_commands: true`, additionally blocks `gh api` bash calls for endpoints with dedicated MCP tools:
+With `block_api_commands: true`, additionally blocks `gh api` bash commands that match an endpoint pattern below:
 
 | Endpoint Pattern           | MCP Tool                  |
 |----------------------------|---------------------------|
@@ -350,9 +350,11 @@ With `block_api_commands: true`, additionally blocks `gh api` bash calls for end
 | `git/trees/...`            | `repo_tree`               |
 | `contents/...`             | `repo_tree` / `repo_file` |
 
+The read patterns match GET calls only; a single review, a review's own comments, and release assets have no dedicated tool and stay allowed.
+
 ### Optional: MCP API Tool Blocking
 
-With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match endpoint paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
+With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match the endpoint path without its query string or fragment, and anchor each exact route at its end, so a single review (`pulls/N/reviews/ID`) and a review's own comments (`pulls/N/reviews/ID/comments`) stay allowed. The labels rule matches only `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match nested paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
 
 ### Commands NOT Blocked
 
