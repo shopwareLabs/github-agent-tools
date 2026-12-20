@@ -188,3 +188,66 @@ load_validator_for() {
     assert_failure
     assert_output --partial "limit expected integer, got string"
 }
+
+@test "an inline review comment refuses a key it does not declare" {
+    # The comment item is passed to the REST review body as-is; a misspelled
+    # key would reach GitHub unchecked without additionalProperties:false.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "sied": "LEFT"}]}'
+
+    assert_failure
+    assert_output --partial "Unknown parameter(s): comments[0].sied"
+}
+
+@test "an inline review comment refuses start_line without start_side" {
+    # GitHub needs both halves of a multi-line range; a lone start_line was
+    # accepted before the item schema paired them.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2}]}'
+
+    assert_failure
+    assert_output --partial "comments[0]"
+    assert_output --partial "matches no oneOf alternative"
+}
+
+@test "an inline review comment accepts a paired start_line and start_side" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2, "start_side": "LEFT"}]}'
+
+    assert_success
+    assert_output ""
+}
+
+@test "issue_field_set refuses a boolean field value" {
+    # The values object becomes issue_field_values; a boolean is not a value
+    # any field type accepts, and the schema rejects it before the org lookup.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Points": true}}'
+
+    assert_failure
+    assert_output --partial "values.Points expected string or number or array, got boolean"
+}
+
+@test "a label array refuses a blank label name" {
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "label_add" '{"number": 1, "type": "pr", "labels": ["  "]}'
+
+    assert_failure
+    assert_output --partial 'labels[0]="  " does not match pattern'
+}
+
+@test "api_read refuses a non-GET method at the schema" {
+    # The tool function refuses non-GET too; the schema now says so before
+    # the call reaches it.
+    load_validator_for "$READ_TOOLS"
+
+    run validate_tool_arguments "api_read" '{"endpoint": "rate_limit", "method": "POST"}'
+
+    assert_failure
+    assert_output --partial 'method="POST" (allowed: GET)'
+}

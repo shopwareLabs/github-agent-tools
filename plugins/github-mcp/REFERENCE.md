@@ -562,7 +562,7 @@ Use gh-tooling api_read with endpoint "search/issues" and jq_filter ".items[] | 
 
 **Parameters:**
 - `endpoint` (string, required): GitHub API endpoint, relative to `https://api.github.com/`.
-- `method` (string, optional): HTTP method. Enum: `GET`, `POST`, `PATCH`, `PUT`, `DELETE`. Default: `GET`.
+- `method` (string, optional): HTTP method. Enum: `GET`. Default: `GET`.
 - `jq_filter` (string, optional): jq expression to filter/transform the JSON response.
 - `paginate` (boolean, optional): Fetch all pages of paginated results. Default: `false`.
 - `fields` (string, optional): Comma-separated fields for `--jq` selection.

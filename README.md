@@ -4,7 +4,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/shopwareLabs/github-agent-tools/ci.yml?branch=main&logo=github&label=CI)](https://github.com/shopwareLabs/github-agent-tools/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@shopwarelabs/github-agent-tools?logo=npm&logoColor=white)](https://www.npmjs.com/package/@shopwarelabs/github-agent-tools)
-[![bash 4.1+](https://img.shields.io/badge/bash-4.1%2B-4EAA25?logo=gnubash&logoColor=white)](./plugins/github-mcp/README.md#dependencies)
+[![bash 5.1+](https://img.shields.io/badge/bash-5.1%2B-4EAA25?logo=gnubash&logoColor=white)](./plugins/github-mcp/README.md#dependencies)
 [![jq 1.7+](https://img.shields.io/badge/jq-1.7%2B-0E5E8E)](./plugins/github-mcp/README.md#dependencies)
 [![License: MIT](https://img.shields.io/github/license/shopwareLabs/github-agent-tools)](./LICENSE)
 

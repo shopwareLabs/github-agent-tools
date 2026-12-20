@@ -407,7 +407,7 @@ documentation asks, because pi loads the extension against its own copy and does
   order while the hooks use pi's. An override that sets another exposure (`deferred` or `direct`) is
   unsupported, because `hooks/prompts/host-pi.md` and the block message direct the model to
   `codemode` calls.
-- The servers need bash 4.1+ and jq 1.7+ on the `PATH` pi runs with.
+- The servers need bash 5.1+ and jq 1.7+ on the `PATH` pi runs with.
 - pi support covers macOS and Linux.
 
 ## Troubleshooting
@@ -439,7 +439,7 @@ Seven read tools need `fields` before a filter has JSON to run on, and `issue_vi
 
 ## Dependencies
 
-- **bash** (4.1+) — the MCP servers refuse to start below this and say so on stderr. macOS ships 3.2 as `/bin/bash` and no install replaces it, so a Mac needs a newer bash on the `PATH` the host launches the server with.
+- **bash** (5.1+) — the MCP servers refuse to start below this and say so on stderr. macOS ships 3.2 as `/bin/bash` and no install replaces it, so a Mac needs a newer bash on the `PATH` the host launches the server with.
 - **jq** (1.7+) — below this, tool argument validation is skipped, so the servers refuse to start rather than validate less than they claim.
 - **gh** CLI (GitHub CLI, authenticated)
 

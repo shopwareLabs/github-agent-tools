@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI runs ShellCheck 0.12.0 with the new optional `require-double-equals` check enabled; `.github`
   scripts compare strings with `==`.
+- `shared/mcpserver_core.sh` is vendored from [shopwareLabs/bash-mcp-sdk](https://github.com/shopwareLabs/bash-mcp-sdk) `v7.0.0`, up from `v5.2.0`. **Breaking for** hosts on bash 4.1–5.0: the SDK now requires bash 5.1 or newer and refuses to start below it. The validator now enforces nested schemas and `oneOf` and rejects inputSchema keywords it does not implement, so `pr_review_submit.comments` rejects a string `line` and a missing nested required field before the tool runs. A successful tool result carries stdout alone; non-empty stderr is logged at `WARN` instead of joining the result.
+- Both servers declare the empty `resources` capability (`"resources": {}`), so `resources/list` and `resources/templates/list` answer with empty lists instead of `-32601`.
+- Tool schemas tightened: `pr_review_submit.comments` items reject unknown keys and require `start_side` when `start_line` is set; `issue_field_set.values` accepts only strings, numbers, and arrays of strings; label arrays reject empty or whitespace-only names; `api_read.method` is restricted to `GET`, matching what the tool already accepts.
 
 ## [6.0.0] - 2026-12-19
 

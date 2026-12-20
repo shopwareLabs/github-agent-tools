@@ -7,7 +7,8 @@
   "capabilities": {
     "tools": {
       "listChanged": false
-    }
+    },
+    "resources": {}
   },
   "instructions": "Changes to remote GitHub data through the gh CLI. Needs enable_write_server: true in .mcp-gh-tooling.json, network access, and an authenticated gh CLI."
 }
