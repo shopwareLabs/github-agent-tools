@@ -3,6 +3,8 @@
 # =========================================================
 # Blocks MCP api/api_read tool calls when a dedicated tool exists.
 # Controlled by block_api_tool_read and block_api_tool_write in .mcp-gh-tooling.json.
+# The endpoint rules live in shared/api-tool-rules.sh; the MCP servers apply the
+# same rules to direct calls.
 #
 # Exit codes:
 #   0 - Call allowed
@@ -12,6 +14,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
+source "${SCRIPT_DIR}/../../shared/api-tool-rules.sh"
 
 INPUT=$(cat)
 resolve_hook_context "$INPUT"
@@ -35,161 +38,12 @@ fi
 # Load config
 load_mcp_config "gh-tooling"
 
-# Check the appropriate config flag
-BLOCK="false"
-if [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]]; then
-    if [[ "$IS_WRITE" == "true" ]]; then
-        BLOCK=$(jq -r 'if .block_api_tool_write == true then "true" else "false" end' "$CONFIG_FILE" 2>/dev/null || echo "false")
-    else
-        BLOCK=$(jq -r 'if .block_api_tool_read == true then "true" else "false" end' "$CONFIG_FILE" 2>/dev/null || echo "false")
-    fi
-fi
-
-[[ "$BLOCK" != "true" ]] && exit 0
+[[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]] || exit 0
+github_mcp_api_tool_blocking "$CONFIG_FILE" "$IS_WRITE" || exit 0
 
 COMMAND="api ${METHOD} ${ENDPOINT}"
-# The endpoint without its query string or fragment, for rules that match the
-# end of the path: text inside a query must not match one, and gh drops a
-# fragment before sending, so a fragment must not escape one.
-ENDPOINT_PATH="${ENDPOINT%%[?#]*}"
-
-# ============================================================================
-# Read endpoint mapping (GET requests with dedicated read tools)
-# Only fires for GET: POST/PATCH/PUT/DELETE to these paths are writes and
-# handled by the write section below (e.g. POST pulls/N/reviews is pr_review_submit,
-# not pr_reviews).
-# ============================================================================
-
-if [[ "$METHOD" == "GET" ]]; then
-
-# PR data
-if grep -qE 'pulls/[0-9]+/comments' <<< "$ENDPOINT"; then
-    block_tool "pr_comments" "Use pr_comments with number and optional jq_filter."
-fi
-
-if grep -qE 'pulls/[0-9]+/reviews' <<< "$ENDPOINT"; then
-    block_tool "pr_reviews" "Use pr_reviews with number and optional jq_filter."
-fi
-
-if grep -qE 'pulls/[0-9]+/files' <<< "$ENDPOINT"; then
-    block_tool "pr_files" "Use pr_files with number and optional jq_filter."
-fi
-
-if grep -qE 'pulls/[0-9]+/commits' <<< "$ENDPOINT"; then
-    block_tool "pr_commits" "Use pr_commits with number and optional jq_filter."
-fi
-
-# Job data — check logs before bare job ID
-if grep -qE 'actions/jobs/[0-9]+/logs' <<< "$ENDPOINT"; then
-    block_tool "job_logs" "Use job_logs with job_id and optional max_lines."
-fi
-
-if grep -qE 'actions/jobs/[0-9]+(/|$)' <<< "$ENDPOINT" && ! grep -qE 'actions/jobs/[0-9]+/logs' <<< "$ENDPOINT"; then
-    block_tool "job_view" "Use job_view with job_id and optional jq_filter."
-fi
-
-if grep -qE 'check-runs/[0-9]+/annotations' <<< "$ENDPOINT"; then
-    block_tool "job_annotations" "Use job_annotations with check_run_id and optional jq_filter."
-fi
-
-# Commit PR associations
-if grep -qE 'commits/[0-9a-fA-F]+/pulls' <<< "$ENDPOINT"; then
-    block_tool "commit_pulls" "Use commit_pulls with sha."
-fi
-
-# Repo browsing
-if grep -qE 'git/trees/' <<< "$ENDPOINT"; then
-    block_tool "repo_tree" "Use repo_tree with owner, repo, ref, and optional recursive parameter."
-fi
-
-if grep -qE 'contents/' <<< "$ENDPOINT"; then
-    block_tool "repo_tree or repo_file" "Use repo_tree for directory listings or repo_file for file content."
-fi
-
-# Labels
-if grep -qE 'labels(\?|$)' <<< "$ENDPOINT"; then
-    block_tool "label_list" "Use label_list with optional repo and filter parameters."
-fi
-
-# One issue. search/code stays allowed: search_code sends its search as one
-# exact phrase, so separate keywords, OR/NOT, and path: have no other route.
-if grep -qE '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/?$' <<< "$ENDPOINT_PATH"; then
-    block_tool "issue_view" "Use issue_view with number and optional repo, fields, and jq_filter. For a pull request number, use pr_view. issue_view does not return closed_by, author_association, or the lock state; those are not available while this block is on."
-fi
-
-# Issue field values on one issue
-if grep -qE 'issues/[0-9]+/issue-field-values' <<< "$ENDPOINT"; then
-    block_tool "issue_view" "Use issue_view with number and with_field_values true. It returns the issue's type and field values keyed by field name."
-fi
-
-# Organization issue types and issue fields
-if grep -qE 'orgs/[^/]+/issue-(types|fields)' <<< "$ENDPOINT"; then
-    block_tool "issue_schema" "Use issue_schema with optional org and type/field name filters. It returns both collections in one call."
-fi
-
-fi  # end GET-only read endpoint mapping
-
-# ============================================================================
-# Write endpoint mapping (POST/PATCH/PUT/DELETE with dedicated write tools)
-# Only checked when IS_WRITE is true (write server's api tool)
-# ============================================================================
-
-if [[ "$IS_WRITE" == "true" ]]; then
-
-    # Create PR
-    if [[ "$METHOD" == "POST" ]] && grep -qE 'repos/[^/]+/[^/]+/pulls$' <<< "$ENDPOINT"; then
-        block_tool "pr_create" "Use pr_create with title, body, labels, assignees, and reviewers."
-    fi
-
-    # Merge PR
-    if [[ "$METHOD" == "PUT" ]] && grep -qE 'pulls/[0-9]+/merge' <<< "$ENDPOINT"; then
-        block_tool "pr_merge" "Use pr_merge with number and method (merge/squash/rebase)."
-    fi
-
-    # Create issue
-    if [[ "$METHOD" == "POST" ]] && grep -qE 'repos/[^/]+/[^/]+/issues$' <<< "$ENDPOINT"; then
-        block_tool "issue_create" "Use issue_create with title, body, labels, and assignees."
-    fi
-
-    # Issue/PR comments (POST)
-    if [[ "$METHOD" == "POST" ]] && grep -qE 'issues/[0-9]+/comments' <<< "$ENDPOINT"; then
-        block_tool "issue_comment" "Use issue_comment with number and body."
-    fi
-
-    # Issue field values (POST/PUT/DELETE; a GET is handled by the read section)
-    if [[ "$METHOD" != "GET" ]] && grep -qE 'issues/[0-9]+/issue-field-values' <<< "$ENDPOINT"; then
-        block_tool "issue_field_set" "Use issue_field_set with number and a values object keyed by field name. It replaces the issue's whole set of field values."
-    fi
-
-    # Issue metadata, including the issue type (PATCH)
-    if [[ "$METHOD" == "PATCH" ]] && grep -qE 'repos/[^/]+/[^/]+/issues/[0-9]+(\?|$)' <<< "$ENDPOINT"; then
-        block_tool "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, or issue_type_set for the issue type."
-    fi
-
-    # Edit an existing comment: issue/PR conversation comment, inline review comment,
-    # review body. The anchored comment URL is the tool's input.
-    if [[ "$METHOD" == "PATCH" ]] && grep -qE '(^|/)repos/[^/]+/[^/]+/issues/comments/[0-9]+/?$' <<< "$ENDPOINT_PATH"; then
-        block_tool "comment_edit" "Use comment_edit with the comment's url and the new body. Take the url from the comment's own url field in issue_view or pr_view with fields=comments, or from the one issue_comment or pr_comment returned."
-    fi
-
-    if [[ "$METHOD" == "PATCH" ]] && grep -qE '(^|/)repos/[^/]+/[^/]+/pulls/comments/[0-9]+/?$' <<< "$ENDPOINT_PATH"; then
-        block_tool "comment_edit" "Use comment_edit with the inline comment's url (the html_url from pr_comments, or the one pr_review_reply returned) and the new body."
-    fi
-
-    if [[ "$METHOD" == "PUT" ]] && grep -qE '(^|/)repos/[^/]+/[^/]+/pulls/[0-9]+/reviews/[0-9]+/?$' <<< "$ENDPOINT_PATH"; then
-        block_tool "comment_edit" "Use comment_edit with the review's html_url (from pr_reviews, ending in #pullrequestreview-ID) and the new body."
-    fi
-
-    # PR review comment thread replies (POST)
-    if [[ "$METHOD" == "POST" ]] && grep -qE 'pulls/[0-9]+/comments/[0-9]+/replies$' <<< "$ENDPOINT"; then
-        block_tool "pr_review_reply" "Use pr_review_reply with number, comment_id, and body."
-    fi
-
-    # PR reviews (POST) — batched inline review comments live inside this endpoint
-    if [[ "$METHOD" == "POST" ]] && grep -qE 'pulls/[0-9]+/reviews$' <<< "$ENDPOINT"; then
-        block_tool "pr_review_submit" "Use pr_review_submit with number, event, body, and optional comments[] for inline review comments."
-    fi
-
+if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE"); then
+    block_tool "${RULE%%$'\n'*}" "${RULE#*$'\n'}"
 fi
 
 exit 0
