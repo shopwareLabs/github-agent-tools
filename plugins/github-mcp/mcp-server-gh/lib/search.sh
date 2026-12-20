@@ -240,7 +240,7 @@ tool_search_code() {
     local -a cmd=("gh" "search" "code")
 
     _gh_resolve_search_scope "${owner}" "${repo}" "search_code" || return 1
-    cmd+=(${_GH_SEARCH_SCOPE[@]+"${_GH_SEARCH_SCOPE[@]}"})
+    cmd+=("${_GH_SEARCH_SCOPE[@]}")
 
     [[ -n "${language}" ]]  && cmd+=("--language" "${language}")
     [[ -n "${extension}" ]] && cmd+=("--extension" "${extension}")
@@ -393,7 +393,7 @@ tool_search_commits() {
     local -a cmd=("gh" "search" "commits")
 
     _gh_resolve_search_scope "${owner}" "${repo}" "search_commits" || return 1
-    cmd+=(${_GH_SEARCH_SCOPE[@]+"${_GH_SEARCH_SCOPE[@]}"})
+    cmd+=("${_GH_SEARCH_SCOPE[@]}")
 
     [[ -n "${author}" ]]         && cmd+=("--author" "${author}")
     [[ -n "${committer}" ]]      && cmd+=("--committer" "${committer}")
