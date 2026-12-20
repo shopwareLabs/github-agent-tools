@@ -32,7 +32,8 @@ _gh_issue_org_collection() {
 #   The canonical type name on stdout, or an error listing the available types.
 #   When gh fails, its error, or nothing under suppress_errors.
 # Returns:
-#   0 when the name resolved, 1 otherwise.
+#   0 when the name resolved, 2 when the org issue-types lookup failed,
+#   1 otherwise (including an unknown type).
 #######################################
 _gh_resolve_issue_type() {
     local org="$1" wanted="$2" suppress_errors="$3"
@@ -40,7 +41,7 @@ _gh_resolve_issue_type() {
     local types_json
     types_json=$(_gh_issue_org_collection "${org}" "issue-types") || {
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list issue types for '${org}': ${types_json}"
-        return 1
+        return 2
     }
 
     local resolved
@@ -69,7 +70,8 @@ _gh_resolve_issue_type() {
 #   The issue_field_values JSON array on stdout, or an error message. When gh
 #   fails, its error, or nothing under suppress_errors.
 # Returns:
-#   0 when every entry resolved, 1 otherwise.
+#   0 when every entry resolved, 2 when the org issue-fields lookup failed,
+#   1 otherwise (including an unknown field or an invalid value).
 #######################################
 _gh_resolve_issue_field_values() {
     local org="$1" values="$2" suppress_errors="$3"
@@ -77,7 +79,7 @@ _gh_resolve_issue_field_values() {
     local fields_json
     fields_json=$(_gh_issue_org_collection "${org}" "issue-fields") || {
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list issue fields for '${org}': ${fields_json}"
-        return 1
+        return 2
     }
 
     local resolved
@@ -192,6 +194,9 @@ tool_issue_type_set() {
 
         local canonical
         canonical=$(_gh_resolve_issue_type "${effective_repo%%/*}" "${type}" "${suppress_errors}") || {
+            if [[ $? -eq 2 ]]; then
+                _gh_print_fallback "${args}" && return 0
+            fi
             [[ -z "${canonical}" ]] || printf '%s\n' "${canonical}"
             return 1
         }
@@ -250,6 +255,9 @@ tool_issue_field_set() {
 
     local field_values
     field_values=$(_gh_resolve_issue_field_values "${effective_repo%%/*}" "${values}" "${suppress_errors}") || {
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ -z "${field_values}" ]] || printf '%s\n' "${field_values}"
         return 1
     }

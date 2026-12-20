@@ -124,7 +124,7 @@ tool_project_view() {
 #   owner's project titles. When gh fails, its error, or nothing under
 #   suppress_errors.
 # Returns:
-#   0 when the title matched, 1 otherwise.
+#   0 when the title matched, 2 when gh project list failed, 1 otherwise.
 #######################################
 _gh_resolve_project_number() {
     local project_name="$1" owner="$2" suppress_errors="$3"
@@ -134,7 +134,7 @@ _gh_resolve_project_number() {
         gh project list --owner "${owner}" --format json --limit "${_GH_PROJECT_LIST_LIMIT}" || list_exit=$?
     if [[ ${list_exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: could not list projects for '${owner}': ${list_err:-${projects_json}}"
-        return 1
+        return 2
     fi
 
     local number
@@ -185,7 +185,9 @@ tool_project_item_add() {
     # Resolve project name to number
     local project_number
     project_number=$(_gh_resolve_project_number "${project}" "${effective_owner}" "${suppress_errors}") || {
-        _gh_print_fallback "${args}" && return 0
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ -z "${project_number}" ]] || printf '%s\n' "${project_number}"
         return 1
     }
@@ -252,7 +254,9 @@ tool_project_status_set() {
     # Resolve project name to number
     local project_number
     project_number=$(_gh_resolve_project_number "${project}" "${effective_owner}" "${suppress_errors}") || {
-        _gh_print_fallback "${args}" && return 0
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ -z "${project_number}" ]] || printf '%s\n' "${project_number}"
         return 1
     }

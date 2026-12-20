@@ -113,6 +113,38 @@ setup() {
     assert_output "35"
 }
 
+# Usage: _test_unknown_project_fails_despite_fallback <tool_fn> <args_json>
+_test_unknown_project_fails_despite_fallback() {
+    source "${GH_LIB_DIR}/project.sh"  # the real resolver instead of setup's mock
+    GH_STUB_OUTPUT='{"projects":[{"title":"Roadmap","number":1},{"title":"Sprint Board","number":2}]}'
+    run "$1" "$2"
+    assert_failure
+    assert_output "Error: project 'Missing' not found. Available projects: Roadmap, Sprint Board"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "the issue lookup ran for an unknown project"
+}
+
+# Usage: _test_returns_fallback_when_project_list_fails <tool_fn> <args_json>
+_test_returns_fallback_when_project_list_fails() {
+    source "${GH_LIB_DIR}/project.sh"  # the real resolver instead of setup's mock
+    GH_STUB_STDERR="HTTP 401: Bad credentials (https://api.github.com/graphql)"
+    GH_STUB_EXIT=1
+    run "$1" "$2"
+    assert_success
+    assert_output "list failed"
+    # the stub keeps only the last gh call, so a write after the list would replace it
+    grep -qF "project list" "${GH_ARGS_FILE}" || fail "gh did not end on the project list: $(cat "${GH_ARGS_FILE}")"
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "the issue lookup ran after a failed project list"
+}
+
+bats_test_function --description "project_item_add fails for an unknown project even with a fallback" -- \
+    _test_unknown_project_fails_despite_fallback tool_project_item_add '{"number": 1, "type": "issue", "project": "Missing", "fallback": "masked"}'
+bats_test_function --description "project_status_set fails for an unknown project even with a fallback" -- \
+    _test_unknown_project_fails_despite_fallback tool_project_status_set '{"number": 1, "type": "issue", "project": "Missing", "status": "Done", "fallback": "masked"}'
+bats_test_function --description "project_item_add returns the fallback when listing the projects fails" -- \
+    _test_returns_fallback_when_project_list_fails tool_project_item_add '{"number": 1, "type": "issue", "project": "Board", "fallback": "list failed"}'
+bats_test_function --description "project_status_set returns the fallback when listing the projects fails" -- \
+    _test_returns_fallback_when_project_list_fails tool_project_status_set '{"number": 1, "type": "issue", "project": "Board", "status": "Done", "fallback": "list failed"}'
+
 # ============================================================================
 # project_status_set
 # ============================================================================

@@ -29,6 +29,9 @@ tool_issue_schema() {
 
     local org
     org=$(_gh_resolve_org "${args}" "issue_schema") || {
+        if [[ $? -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         printf '%s\n' "${org}"
         return 1
     }

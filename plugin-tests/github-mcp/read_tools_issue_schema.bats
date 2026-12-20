@@ -180,6 +180,17 @@ setup() {
     refute_output --partial "Bad credentials"
 }
 
+@test "issue_schema returns the fallback when the org cannot be looked up through gh repo view" {
+    GH_DEFAULT_REPO=""
+    GH_STUB_STDERR="HTTP 401: Bad credentials (https://api.github.com/graphql)"
+    GH_STUB_EXIT=1
+
+    run tool_issue_schema '{"fallback": "no org"}'
+
+    assert_success
+    assert_output "no org"
+}
+
 @test "fallback does not mask an unresolvable org" {
     GH_DEFAULT_REPO=""
     run tool_issue_schema '{"org": "!!", "fallback": "ok"}'

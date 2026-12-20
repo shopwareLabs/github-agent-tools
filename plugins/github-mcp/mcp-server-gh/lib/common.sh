@@ -382,7 +382,8 @@ _gh_require_issue() {
 #   git-remote lookup fails, the message carries gh's reason unless the args
 #   set suppress_errors.
 # Returns:
-#   0 when an organization was resolved, 1 otherwise.
+#   0 when an organization was resolved, 2 when gh repo view failed,
+#   1 otherwise.
 #######################################
 _gh_resolve_org() {
     local args="$1" tool="$2"
@@ -431,6 +432,7 @@ _gh_resolve_org() {
         message+=". The current directory's repository could not be read: ${repo_view_err}"
     fi
     printf '%s\n' "${message}"
+    [[ ${repo_view_exit} -ne 0 ]] && return 2
     return 1
 }
 

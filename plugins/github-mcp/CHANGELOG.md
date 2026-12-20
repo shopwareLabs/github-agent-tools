@@ -24,7 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A failed `gh` call can now return an empty `fallback` as a successful result. Fallback text
-  such as `-n` is returned literally.
+  such as `-n` is returned literally. `fallback` now also applies when one of these `gh` lookups
+  fails: the organization's issue types or issue fields in `issue_type_set` and `issue_field_set`,
+  the `gh repo view` organization lookup in `issue_schema`, the project list in `project_item_add`
+  and `project_status_set`, and a tag's commit SHA in `release_list` with `resolve_sha: true`. A
+  project title that matches no project now returns an error even when `fallback` is set.
 - The `gh` and API blocking hooks pass command text through a here-string instead of a pipeline into
   `grep -q`, removing a `pipefail` race where an early match could fail the pipeline and let a
   blocked call through.

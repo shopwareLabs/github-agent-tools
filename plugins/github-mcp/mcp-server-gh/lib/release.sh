@@ -130,7 +130,11 @@ tool_release_list() {
             local tag sha
             while IFS= read -r tag; do
                 [[ -z "${tag}" ]] && continue
-                sha=$(gh api "repos/${owner}/${repo_name}/commits/${tag}" --jq '.sha' 2>/dev/null) || sha=""
+                local -a sha_cmd=("gh" "api" "repos/${owner}/${repo_name}/commits/${tag}" "--jq" ".sha")
+                if ! _gh_run_split sha read release_list "${sha_cmd[@]}"; then
+                    _gh_print_fallback "${args}" && return 0
+                    sha=""
+                fi
                 repo_result=$(echo "${repo_result}" | jq -c \
                     --arg t "${tag}" --arg s "${sha}" \
                     'map(if .tag_name == $t then . + {commit_sha: $s} else . end)')
