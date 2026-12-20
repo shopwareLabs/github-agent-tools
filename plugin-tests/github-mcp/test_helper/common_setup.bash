@@ -31,11 +31,61 @@ gh_stub_respond() {
     return "${GH_STUB_EXIT:-0}"
 }
 
+# Answer the issue-number preflight the issue-targeted write tools run before
+# their write: gh api repos/<repo>/issues/<n> --jq 'has("pull_request")'.
+# Prints GH_STUB_LOOKUP_OUTPUT (an issue unless a test sets "true"); the call
+# goes to GH_LOOKUP_ARGS_FILE, so GH_ARGS_FILE keeps only the write. Returns 1
+# for any other gh call, so a stub's gh() reads:
+#   gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+# After expect_issue_lookup, the call must be exactly the expected one, each
+# argument intact. A different call is written to the mismatch file that
+# teardown turns into a failure: `fail` inside `run` would only print.
+gh_stub_issue_lookup() {
+    [[ "$1" == "api" && "$*" == *'has("pull_request")'* ]] || return 1
+    printf '%s\n' "$*" > "${GH_LOOKUP_ARGS_FILE:-/dev/null}"
+    if [[ -n "${GH_LOOKUP_EXPECT_REPO:-}" ]]; then
+        local expected actual
+        expected=$(printf '<%s>' api "repos/${GH_LOOKUP_EXPECT_REPO}/issues/${GH_LOOKUP_EXPECT_NUMBER}" --jq 'has("pull_request")')
+        actual=$(printf '<%s>' "$@")
+        [[ "${actual}" == "${expected}" ]] \
+            || printf 'expected %s, got %s\n' "${expected}" "${actual}" >> "${BATS_TEST_TMPDIR}/gh_lookup_mismatch"
+    fi
+    [[ -z "${GH_STUB_LOOKUP_STDERR:-}" ]] || printf '%s\n' "${GH_STUB_LOOKUP_STDERR}" >&2
+    [[ -z "${GH_STUB_LOOKUP_OUTPUT:-}" ]] || printf '%s\n' "${GH_STUB_LOOKUP_OUTPUT}"
+    return 0
+}
+
+# Require the issue-number preflight to read this repository and number;
+# `{owner}/{repo}` stands for the placeholders gh fills from the git context.
+# Args: $1=owner/repo, $2=number
+expect_issue_lookup() {
+    GH_LOOKUP_EXPECT_REPO="$1"
+    GH_LOOKUP_EXPECT_NUMBER="$2"
+}
+
+# Assert the stub answered at least one issue-number preflight.
+assert_issue_lookup_ran() {
+    [[ -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "no issue lookup ran"
+}
+
+# Make the issue-number preflight fail the way gh api does for a missing
+# issue: the JSON error body on stdout, the reason on stderr, exit status 1.
+gh_stub_lookup_not_found() {
+    GH_STUB_LOOKUP_OUTPUT='{"message":"Not Found","documentation_url":"https://docs.github.com/rest/issues/issues#get-an-issue","status":"404"}'
+    GH_STUB_LOOKUP_STDERR="gh: Not Found (HTTP 404)"
+    GH_STUB_LOOKUP_EXIT=1
+}
+
 # Clear the canned gh answer; call from setup() so no test inherits another's.
 reset_gh_stub() {
     GH_STUB_OUTPUT=""
     GH_STUB_STDERR=""
     GH_STUB_EXIT=0
+    GH_STUB_LOOKUP_OUTPUT="false"
+    GH_STUB_LOOKUP_STDERR=""
+    GH_STUB_LOOKUP_EXIT=0
+    GH_LOOKUP_EXPECT_REPO=""
+    GH_LOOKUP_EXPECT_NUMBER=""
 }
 
 # Print one JSON-RPC 2.0 request line for piping into a server script.
@@ -52,4 +102,15 @@ jsonrpc_request() {
 # define a custom setup() (tool-function suites do) to replace this entirely.
 setup() {
     setup_config "${CONFIG_PREFIX:-gh-tooling}" '{"enforce_mcp_tools": true}'
+}
+
+# The root helper's teardown (env unsets), kept under another name because the
+# teardown below replaces it.
+eval "_root_teardown()$(declare -f teardown | tail -n +2)"
+
+# Fail the test when the stub saw an issue lookup other than the expected one.
+teardown() {
+    _root_teardown
+    local mismatch="${BATS_TEST_TMPDIR}/gh_lookup_mismatch"
+    [[ ! -f "${mismatch}" ]] || fail "unexpected issue lookup: $(cat "${mismatch}")"
 }

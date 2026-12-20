@@ -226,6 +226,8 @@ When disabled, the write server starts but returns an empty tools list, so the a
 
 After enabling, restart Claude Code or start a new Codex task. `/mcp` should show tools for `gh-tooling-write` alongside `gh-tooling`.
 
+Issue-targeted write tools refuse a pull request number instead of changing the pull request; see [REFERENCE.md](./REFERENCE.md) §Issue Number Checks for the affected tools and their behavior.
+
 ## Label Semantics
 
 When a `labels` map is configured, the label names and descriptions are injected into the SessionStart prompt. This gives the model context about what each label means, enabling it to:

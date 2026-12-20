@@ -12,11 +12,14 @@ setup() {
     source "${GH_LIB_DIR}/issue_write.sh"
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
+    GH_LOOKUP_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_lookup_args"
     gh() {
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         printf '%s\n' "$*" > "${GH_ARGS_FILE}"
         gh_stub_respond
     }
     reset_gh_stub
+    expect_issue_lookup "shopware/shopware" 42
 }
 
 # Helper to check gh was called with expected args
@@ -173,4 +176,116 @@ assert_gh_args_contain() {
     assert_success
     assert_gh_args_contain "issue comment 42"
     assert_gh_args_contain "--body"
+}
+
+# ============================================================================
+# pull request numbers
+# ============================================================================
+
+# Usage: _test_refuses_pull_request <tool_fn> <args_json> <remedy>
+_test_refuses_pull_request() {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    run "$1" "$2"
+    assert_failure
+    assert_output "Error: number 42 is a pull request, not an issue. $3"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write on a pull request: $(cat "${GH_ARGS_FILE}")"
+}
+
+# Usage: _test_returns_fallback_when_lookup_fails <tool_fn> <args_json>
+_test_returns_fallback_when_lookup_fails() {
+    gh_stub_lookup_not_found
+    run "$1" "$2"
+    assert_success
+    assert_output "lookup skipped"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+# Usage: _test_prints_nothing_when_lookup_fails_suppressed <tool_fn> <args_json>
+_test_prints_nothing_when_lookup_fails_suppressed() {
+    gh_stub_lookup_not_found
+    run "$1" "$2"
+    assert_failure
+    assert_output ""
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+bats_test_function --description "issue_edit refuses a pull request number and points to pr_edit" -- \
+    _test_refuses_pull_request tool_issue_edit '{"number": 42, "title": "t"}' "Use pr_edit."
+bats_test_function --description "issue_close refuses a pull request number and points to pr_close" -- \
+    _test_refuses_pull_request tool_issue_close '{"number": 42, "comment": "done"}' "Use pr_close."
+bats_test_function --description "issue_reopen refuses a pull request number and points to pr_reopen" -- \
+    _test_refuses_pull_request tool_issue_reopen '{"number": 42}' "Use pr_reopen."
+bats_test_function --description "issue_comment refuses a pull request number and points to pr_comment" -- \
+    _test_refuses_pull_request tool_issue_comment '{"number": 42, "body": "b"}' "Use pr_comment."
+
+bats_test_function --description "issue_edit returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_edit '{"number": 42, "title": "t", "fallback": "lookup skipped"}'
+bats_test_function --description "issue_close returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_close '{"number": 42, "fallback": "lookup skipped"}'
+bats_test_function --description "issue_reopen returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_reopen '{"number": 42, "fallback": "lookup skipped"}'
+bats_test_function --description "issue_comment returns the fallback when the lookup fails" -- \
+    _test_returns_fallback_when_lookup_fails tool_issue_comment '{"number": 42, "body": "b", "fallback": "lookup skipped"}'
+
+bats_test_function --description "issue_edit prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_edit '{"number": 42, "title": "t", "suppress_errors": true}'
+bats_test_function --description "issue_close prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_close '{"number": 42, "suppress_errors": true}'
+bats_test_function --description "issue_reopen prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_reopen '{"number": 42, "suppress_errors": true}'
+bats_test_function --description "issue_comment prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_comment '{"number": 42, "body": "b", "suppress_errors": true}'
+
+@test "issue_close does not write when the lookup fails and shows gh's error" {
+    gh_stub_lookup_not_found
+    run tool_issue_close '{"number": 42}'
+    assert_failure
+    assert_output --partial '"message":"Not Found"'
+    assert_output --partial "gh: Not Found (HTTP 404)"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
+}
+
+@test "issue_close returns the fallback, not nothing, when the lookup fails with suppress_errors set" {
+    gh_stub_lookup_not_found
+    run tool_issue_close '{"number": 42, "fallback": "lookup skipped", "suppress_errors": true}'
+    assert_success
+    assert_output "lookup skipped"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup"
+}
+
+@test "issue_close refuses a pull request even with fallback and suppress_errors set" {
+    GH_STUB_LOOKUP_OUTPUT="true"
+    run tool_issue_close '{"number": 42, "fallback": "ignored", "suppress_errors": true}'
+    assert_failure
+    assert_output --partial "pull request"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write on a pull request"
+}
+
+@test "issue_comment ignores a pull request of the same number in the default repo" {
+    expect_issue_lookup "acme/widgets" 7
+    gh() {
+        if [[ "$1" == "api" && "$2" == "repos/shopware/shopware/issues/7" ]]; then
+            printf '%s\n' "true"
+            return 0
+        fi
+        gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
+        printf '%s\n' "$*" > "${GH_ARGS_FILE}"
+        gh_stub_respond
+    }
+    GH_STUB_OUTPUT="https://github.com/acme/widgets/issues/7#issuecomment-1001"
+    run tool_issue_comment '{"number": 7, "body": "b", "repo": "acme/widgets"}'
+    assert_success
+    assert_output "${GH_STUB_OUTPUT}"
+    assert_issue_lookup_ran
+    assert_gh_args_contain "issue comment 7"
+    assert_gh_args_contain "--repo acme/widgets"
+}
+
+@test "issue_close lets gh fill the owner and repo placeholders when no repo is known" {
+    GH_DEFAULT_REPO=""
+    expect_issue_lookup '{owner}/{repo}' 42
+    GH_STUB_OUTPUT=""
+    run tool_issue_close '{"number": 42}'
+    assert_success
+    assert_issue_lookup_ran
 }

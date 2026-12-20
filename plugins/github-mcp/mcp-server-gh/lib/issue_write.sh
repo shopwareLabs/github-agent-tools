@@ -113,6 +113,9 @@ tool_issue_edit() {
         cmd+=("--repo" "${effective_repo}")
     fi
 
+    _gh_require_issue "issue_edit" "${number}" "${effective_repo}" "Use pr_edit." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
+
     log "INFO" "issue_edit: ${cmd[*]}"
     local __raw __exit=0
     _gh_run_split __raw write issue_edit "${cmd[@]}" || __exit=$?
@@ -133,12 +136,19 @@ tool_issue_edit() {
 #      The schema validator enforces the reason values; not_planned goes to
 #      gh as "not planned". gh posts comment before it closes the issue.
 # Outputs:
-#   An error message for a missing or invalid number or an invalid repo. On
-#   success, gh's confirmation. When gh fails, the fallback if set, else gh's
+#   An error message for a missing or invalid number or an invalid repo. For a
+#   pull request number, "Error: number <n> is a pull request, not an issue.
+#   Use pr_close."; an unreadable lookup answer also prints an error. Both
+#   ignore fallback and suppress_errors, and gh issue close does not run. When
+#   the lookup fails, the fallback if set, else gh's output unless
+#   suppress_errors is true, and gh issue close does not run. On success, gh's
+#   confirmation. When gh issue close fails, the fallback if set, else gh's
 #   output unless suppress_errors is true.
 # Returns:
-#   0 on success or when fallback is set and gh fails; 1 when number is missing
-#   or invalid or repo is invalid; otherwise gh's exit status.
+#   0 on success, or when fallback is set and the lookup or gh issue close
+#   fails; 1 when number is missing or invalid, repo is invalid, number is a
+#   pull request, the lookup answer is unreadable, or the lookup fails without
+#   a fallback; otherwise gh issue close's exit status.
 #######################################
 tool_issue_close() {
     local args="$1"
@@ -172,6 +182,9 @@ tool_issue_close() {
         _gh_validate_repo "${effective_repo}" || return 1
         cmd+=("--repo" "${effective_repo}")
     fi
+
+    _gh_require_issue "issue_close" "${number}" "${effective_repo}" "Use pr_close." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_close: ${cmd[*]}"
     local __raw __exit=0
@@ -209,6 +222,9 @@ tool_issue_reopen() {
         _gh_validate_repo "${effective_repo}" || return 1
         cmd+=("--repo" "${effective_repo}")
     fi
+
+    _gh_require_issue "issue_reopen" "${number}" "${effective_repo}" "Use pr_reopen." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_reopen: ${cmd[*]}"
     local __raw __exit=0
@@ -252,6 +268,9 @@ tool_issue_comment() {
         _gh_validate_repo "${effective_repo}" || return 1
         cmd+=("--repo" "${effective_repo}")
     fi
+
+    _gh_require_issue "issue_comment" "${number}" "${effective_repo}" "Use pr_comment." "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     log "INFO" "issue_comment: ${cmd[*]}"
     local __raw __exit=0

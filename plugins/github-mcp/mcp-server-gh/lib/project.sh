@@ -209,6 +209,11 @@ tool_project_item_add() {
         return 1
     }
 
+    if [[ "${type}" == "issue" ]]; then
+        _gh_require_issue "project_item_add" "${number}" "${effective_repo}" "Use project_item_add with type 'pr'." "${suppress_errors}" "${fallback}" \
+            || { [[ $? -eq 2 ]] && return 0; return 1; }
+    fi
+
     # Build the item URL
     local item_url
     if [[ "${type}" == "pr" ]]; then

@@ -199,6 +199,9 @@ tool_issue_type_set() {
         body=$(jq -nc --arg type "${canonical}" '{type: $type}')
     fi
 
+    _gh_require_issue "issue_type_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
+
     _gh_issue_schema_write "PATCH" "repos/${effective_repo}/issues/${number}" "${body}" \
         '{number: .number, type: (.type.name // null)}' "issue_type_set" "${suppress_errors}" "${fallback}"
 }
@@ -258,6 +261,9 @@ tool_issue_field_set() {
         printf '%s\n' "Error: could not build the request body for issue_field_set"
         return 1
     }
+
+    _gh_require_issue "issue_field_set" "${number}" "${effective_repo}" "" "${suppress_errors}" "${fallback}" \
+        || { [[ $? -eq 2 ]] && return 0; return 1; }
 
     _gh_issue_schema_write "PUT" "repos/${effective_repo}/issues/${number}/issue-field-values" \
         "${body}" '[.[] | {key: .issue_field_name, value: (

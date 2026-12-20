@@ -589,6 +589,14 @@ A successful call returns what `gh` prints on stdout. When stdout is empty, it r
 
 Unknown parameters are rejected at the MCP layer (`additionalProperties: false`), the same as on the read server. A misspelled or unsupported field (e.g. `body_file` on `pr_edit`) returns an error naming the allowed parameters instead of being silently dropped from the write.
 
+### Issue Number Checks
+
+GitHub numbers issues and pull requests in one sequence, and `gh issue close`, `reopen`, `comment`, and `edit` accept a pull request number and act on the pull request. `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment`, `issue_type_set`, and `issue_field_set` read `GET repos/<repo>/issues/<number>` before the write and refuse a pull request number. `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, and `project_item_add` do the same when their `type` parameter is `"issue"`, and skip the lookup when it is `"pr"`. The `type` parameter of `issue_type_set` names an issue type and does not select this check.
+
+The refusal reads `Error: number <n> is a pull request, not an issue.` followed by a remedy where one exists. `issue_edit`, `issue_close`, `issue_reopen`, and `issue_comment` name `pr_edit`, `pr_close`, `pr_reopen`, and `pr_comment` (`Use pr_close.`). `label_add`, `label_remove`, `assignee_add`, `assignee_remove`, and `project_item_add` name themselves with `type 'pr'` (`Use label_add with type 'pr'.`), and `issue_type_set` and `issue_field_set` name no remedy. The refusal is an input error, so `fallback` and `suppress_errors` do not change it.
+
+When the lookup fails, the tool skips the write and returns `fallback` if set, which wins over `suppress_errors`. Without `fallback`, it fails with gh's error output, or with empty output under `suppress_errors`. When the lookup answers neither `true` nor `false`, the tool skips the write and fails with an error naming the tool, whatever `fallback` and `suppress_errors` say.
+
 ### PR Write Tools
 
 #### `pr_create`

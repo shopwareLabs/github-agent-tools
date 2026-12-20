@@ -49,7 +49,7 @@ plugins/github-mcp/
     ├── tools-empty.json               # Tools list the write server reports while enable_write_server is false
     ├── mcp-gh-tooling.schema.json     # JSON Schema for .mcp-gh-tooling.json
     └── lib/
-        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
         ├── pr_write.sh                # tool_pr_create/edit/ready/merge/close/reopen()
         ├── issue.sh                   # tool_issue_view(), tool_issue_list()
@@ -128,6 +128,7 @@ Claude Code / Codex ← stdout ← JSON-RPC response ← formatted output
 Tools in `tools-read.json` and `tools-write.json` map to bash functions with `tool_` prefix:
 - Uses bash arrays (`local -a cmd=("gh" "pr" "view" "${number}")`) for injection-safe argument passing
 - `_gh_resolve_repo()` falls back to `GH_DEFAULT_REPO` from config
+- Write tools that would act on a pull request sharing the number call `_gh_require_issue()` before writing and refuse it; `REFERENCE.md` §Issue Number Checks lists them
 - Shared parameters (`suppress_errors`, `fallback`): which tools take them is in `REFERENCE.md` §Shared Tool Parameters
 - Tools with JSON output support `jq_filter` with pre-execution syntax validation
 - Tools that accept `grep_pattern` validate it with `_gh_validate_grep_pattern()` before calling `gh`
@@ -177,10 +178,11 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 1. Choose or create appropriate `mcp-server-gh/lib/<group>_write.sh`
 2. Add `tool_<name>()` function using bash arrays for gh CLI args
 3. Use the standard execution block (`_gh_run_split` with `write`, plus suppress_errors/fallback) instead of a bare `"${cmd[@]}"`
-4. Add tool definition to `mcp-server-gh/tools-write.json`
-5. If new file: source it in `mcp-server-gh/server-write.sh`
-6. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
-7. Update README.md and REFERENCE.md
+4. If the write would act on a pull request that has the same number as the issue, call `_gh_require_issue()` after the arguments are validated and before the write, and list the tool in `REFERENCE.md` §Issue Number Checks; a tool whose `type` chooses between `pr` and `issue` calls it for `issue` only. End the call with `|| { [[ $? -eq 2 ]] && return 0; return 1; }`: status 2 means the lookup failed and `fallback` answered, so the tool returns 0 without writing
+5. Add tool definition to `mcp-server-gh/tools-write.json`
+6. If new file: source it in `mcp-server-gh/server-write.sh`
+7. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
+8. Update README.md and REFERENCE.md
 
 **Modifying the pi extension:**
 1. `pi/index.ts` registers the servers, runs the SessionStart directive, and wires the two gates —
@@ -247,12 +249,12 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `tool_dispatch_declaration.bats` | Read and write server dispatch limited to the tools each declares |
 | `tool_schemas.bats` | Shipped tool schemas against the vendored validator: identifier unions, required fields, defaults, and validation round-trips |
 | `write_server_gating.bats` | Write-server gating and active-host config priority |
-| `write_tools_edit_params.bats` | `label_add`/`label_remove` and `assignee_add`/`assignee_remove` routing through `gh pr edit`/`gh issue edit` |
+| `write_tools_edit_params.bats` | `label_add`/`label_remove` and `assignee_add`/`assignee_remove` routing through `gh pr edit`/`gh issue edit`, and for `type: "issue"` the pull request refusal and a failed lookup |
 | `write_tools_graphql.bats` | `sub_issue_add`/`sub_issue_remove` GraphQL mutations and node-ID resolution |
-| `write_tools_issue.bats` | `issue_create`/`edit`/`close`/`reopen`/`comment` parameter handling |
-| `write_tools_issue_schema.bats` | `issue_type_set` and `issue_field_set` name resolution and value checks |
+| `write_tools_issue.bats` | `issue_create`/`edit`/`close`/`reopen`/`comment` parameter handling, and for `issue_edit`/`close`/`reopen`/`comment` the pull request refusal and a failed lookup |
+| `write_tools_issue_schema.bats` | `issue_type_set` and `issue_field_set` name resolution and value checks, the pull request refusal, and a failed lookup |
 | `write_tools_pr.bats` | `pr_create`/`edit`/`ready`/`merge`/`close`/`reopen` parameter handling |
-| `write_tools_project.bats` | `project_item_add` and `project_status_set` name-to-ID resolution |
+| `write_tools_project.bats` | `project_item_add` and `project_status_set` name-to-ID resolution; for `project_item_add` the pull request refusal and a failed lookup |
 | `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |

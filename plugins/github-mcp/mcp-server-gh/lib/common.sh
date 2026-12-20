@@ -302,6 +302,62 @@ _gh_view_with_comments() {
 }
 
 #######################################
+# Refuse a pull request number on a tool that targets issues. gh issue
+# close, reopen, comment and edit accept a pull request number and act on the
+# pull request. GET repos/<repo>/issues/<number> answers for both and carries a
+# pull_request key only for a pull request.
+# Arguments:
+#   $1 tool name, for the log and the messages,
+#   $2 number to check,
+#   $3 effective repository (owner/repo); empty lets gh fill the {owner} and
+#      {repo} placeholders from the git context,
+#   $4 remedy sentence appended to the refusal, may be empty,
+#   $5 suppress_errors flag, $6 fallback text.
+# Outputs:
+#   On a pull request, "Error: number <n> is a pull request, not an issue."
+#   and the remedy. When the lookup answers neither true nor false, "Error:
+#   could not tell whether number <n> is an issue for <tool>, got: <answer>".
+#   Both ignore the fallback and suppress_errors, as the other validation
+#   errors do. When the lookup fails, the fallback when one is set (it wins
+#   over suppress_errors), otherwise gh's stdout and stderr, or nothing under
+#   suppress_errors.
+# Returns:
+#   0 when the number is an issue; 1 on a pull request, an unreadable answer
+#   or a failed lookup without a fallback; 2 when the lookup failed and the
+#   fallback answered, so the caller returns 0 without running its command.
+#   Every nonzero status means the caller skips its write.
+#######################################
+_gh_require_issue() {
+    local tool="$1" number="$2" effective_repo="$3" remedy="$4"
+    local suppress_errors="$5" fallback="$6"
+
+    local endpoint="repos/{owner}/{repo}/issues/${number}"
+    [[ -z "${effective_repo}" ]] || endpoint="repos/${effective_repo}/issues/${number}"
+    local -a cmd=("gh" "api" "${endpoint}" "--jq" 'has("pull_request")')
+
+    log "INFO" "${tool}: ${cmd[*]}"
+    local __gh_ri_raw __gh_ri_exit=0
+    _gh_run_split __gh_ri_raw read "${tool}" "${cmd[@]}" || __gh_ri_exit=$?
+    if [[ ${__gh_ri_exit} -ne 0 ]]; then
+        [[ -z "${fallback}" ]] || { printf '%s\n' "${fallback}"; return 2; }
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__gh_ri_raw}"
+        return 1
+    fi
+
+    case "${__gh_ri_raw}" in
+        false) return 0 ;;
+        true)
+            printf 'Error: number %s is a pull request, not an issue.%s\n' "${number}" "${remedy:+ ${remedy}}"
+            return 1
+            ;;
+        *)
+            printf 'Error: could not tell whether number %s is an issue for %s, got: %s\n' "${number}" "${tool}" "${__gh_ri_raw}"
+            return 1
+            ;;
+    esac
+}
+
+#######################################
 # Resolve the organization owning org-level resources (issue types, issue fields).
 # Priority: org > owner > repo-shaped args > GH_DEFAULT_REPO > git remote.
 # Globals:
