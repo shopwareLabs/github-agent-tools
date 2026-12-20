@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The setup reference now states the bash prerequisite as 5.1 or newer, matching the SDK floor, and
   names Linux releases that still ship an older bash.
+- The setup reference now states the `gh` prerequisite as 2.97.0 or newer for `project_status_set`.
 
 ## [2.1.0] - 2026-12-19
 

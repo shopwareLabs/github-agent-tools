@@ -66,7 +66,7 @@ plugins/github-mcp/
         ├── label.sh                   # tool_label_list() (read), tool_label_add(), tool_label_remove() (write)
         ├── assignee_write.sh          # tool_assignee_add(), tool_assignee_remove()
         ├── sub_issue_write.sh         # tool_sub_issue_add(), tool_sub_issue_remove() (GraphQL)
-        ├── project.sh                 # tool_project_list(), tool_project_view() (read), tool_project_item_add(), tool_project_status_set() (write, name-to-ID resolution)
+        ├── project.sh                 # tool_project_list(), tool_project_view() (read), tool_project_item_add(), tool_project_status_set() (write, project name to number; status set by name through gh)
         ├── api.sh                     # tool_api_read() (GET only), tool_api() (all methods)
         └── before_tool_call.sh        # mcp_before_tool_call(): applies shared/api-tool-rules.sh to api_read/api calls in both servers
 ```
@@ -241,7 +241,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `read_tools_issue_schema.bats` | `issue_schema` org resolution, name filters, and merge output |
 | `read_tools_issue_view_fields.bats` | `issue_view`'s `with_field_values` REST merge, single-select option-name resolution, and validation |
 | `read_tools_jq_filter_fields.bats` | `jq_filter`/`fields` interaction across the pr, run, issue, and search read tools |
-| `read_tools_new.bats` | `label_list`, `project_list`, `project_view`, including their `jq_filter` handling |
+| `read_tools_new.bats` | `label_list`, `project_list`, `project_view`, including their `jq_filter` handling and `project_list` past gh's default limit of 30 projects |
 | `release_tools.bats` | `release_list` semver ranking, prereleases, major/minor constraints, batch mode, `fields`, and `resolve_sha` |
 | `server_startup_tools_list.bats` | `server-read.sh` startup validation of `tools-read.json` |
 | `session_start.bats` | Shared SessionStart context and host-specific config discovery |
@@ -255,7 +255,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `write_tools_issue.bats` | `issue_create`/`edit`/`close`/`reopen`/`comment` parameter handling, and for `issue_edit`/`close`/`reopen`/`comment` the pull request refusal and a failed lookup |
 | `write_tools_issue_schema.bats` | `issue_type_set` and `issue_field_set` name resolution and value checks, the pull request refusal, and a failed lookup |
 | `write_tools_pr.bats` | `pr_create`/`edit`/`ready`/`merge`/`close`/`reopen` parameter handling |
-| `write_tools_project.bats` | `project_item_add` and `project_status_set` name-to-ID resolution; for `project_item_add` the pull request refusal and a failed lookup |
+| `write_tools_project.bats` | `project_item_add` and `project_status_set` project name resolution, including projects past gh's default limit of 30; the `gh project item-edit` arguments `project_status_set` passes; for both tools the pull request refusal and a failed lookup |
 | `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |

@@ -27,7 +27,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 - **Labels** via `label_add`, `label_remove`
 - **Assignees** via `assignee_add`, `assignee_remove`
 - **Sub-issues** via `sub_issue_add`, `sub_issue_remove` (GraphQL)
-- **Projects** via `project_item_add`, `project_status_set` (name-to-ID resolution)
+- **Projects** via `project_item_add`, `project_status_set` (projects and statuses by name)
 - **Full API access** via `api` (all HTTP methods, JSON request bodies, GraphQL)
 
 ## Quick Start
@@ -446,7 +446,7 @@ Seven read tools need `fields` before a filter has JSON to run on, and `issue_vi
 
 - **bash** (5.1+) — the MCP servers refuse to start below this and say so on stderr. macOS ships 3.2 as `/bin/bash` and no install replaces it, so a Mac needs a newer bash on the `PATH` the host launches the server with.
 - **jq** (1.7+) — below this, tool argument validation is skipped, so the servers refuse to start rather than validate less than they claim.
-- **gh** CLI (GitHub CLI, authenticated)
+- **gh** CLI (GitHub CLI, authenticated) — `project_status_set` needs 2.97.0+, the first release whose `gh project item-edit` takes `--url`, `--field`, and `--value`.
 
 ## License
 
