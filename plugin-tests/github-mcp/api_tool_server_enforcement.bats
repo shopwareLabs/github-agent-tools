@@ -110,6 +110,63 @@ assert_tool_ran() {
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
+# Fails when the hook resolves an omitted method to GET for a call that carries a body, which lets a write past the block.
+@test "write server refuses an api call that posts through a body with no method" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues", "body": "{\"title\": \"Release notes\"}"}'
+    assert_success
+
+    [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
+    local text
+    text=$(jq -r '.result.content[0].text' <<<"${output}")
+    [[ "${text}" == *"Use the issue_create MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
+}
+
+# Fails if a body overrides an explicit PATCH method, so the comment_edit rule is missed.
+@test "write server refuses a PATCH comment edit with a body" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    run call_server_tool server-write.sh api '{"endpoint": "repos/shopware/shopware/issues/comments/123", "method": "PATCH", "body": {"body": "Updated comment"}}'
+    assert_success
+
+    [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
+    local text
+    text=$(jq -r '.result.content[0].text' <<<"${output}")
+    [[ "${text}" == *"Use the comment_edit MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
+}
+
+# Fails if the server gate ignores the GraphQL query in the body.
+@test "write server refuses a GraphQL closeIssue mutation without running gh" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    local query args
+    query="mutation(\$id: ID!) { closeIssue(input: {issueId: \$id}) { issue { number } } }"
+    args=$(jq -cn --arg query "${query}" '{endpoint: "graphql", body: {query: $query, variables: {id: "I_1"}}}')
+    run call_server_tool server-write.sh api "${args}"
+    assert_success
+
+    [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
+    local text
+    text=$(jq -r '.result.content[0].text' <<<"${output}")
+    [[ "${text}" == *"Use the issue_close MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
+}
+
+# Fails if the server gate blocks GraphQL mutations that have no dedicated tool.
+@test "write server runs a GraphQL mutation without a dedicated tool" {
+    write_config '{"enable_write_server": true, "block_api_tool_write": true}'
+
+    local query args
+    query="mutation(\$id: ID!) { pinIssue(input: {issueId: \$id}) { issue { id } } }"
+    args=$(jq -cn --arg query "${query}" '{endpoint: "graphql", body: {query: $query, variables: {id: "I_1"}}}')
+    run call_server_tool server-write.sh api "${args}"
+    assert_success
+    assert_tool_ran "${output}" "graphql"
+}
+
 # Fails when the read server's api_read reads block_api_tool_write instead of its own flag.
 @test "block_api_tool_write leaves the read server's api_read running" {
     write_config '{"enable_write_server": true, "block_api_tool_write": true}'

@@ -27,11 +27,112 @@ github_mcp_api_tool_blocking() {
     [[ "${enabled}" == "true" ]]
 }
 
+#######################################
+# The HTTP method an api call uses. An omitted method is POST on the write
+# server's api when the call carries a body, and GET otherwise.
+# Arguments:
+#   $1 the method argument, empty when omitted.
+#   $2 true when the call sets a non-empty body.
+#   $3 true for the write server's api, false for the read server's api_read.
+# Outputs:
+#   The method.
+#######################################
+github_mcp_api_effective_method() {
+    local method="$1"
+    local has_body="$2"
+    local is_write="$3"
+    if [[ -z "${method}" ]]; then
+        method="GET"
+        [[ "${has_body}" == "true" && "${is_write}" == "true" ]] && method="POST"
+    fi
+    printf '%s\n' "${method}"
+}
+
+#######################################
+# Whether an api call carries a request body. A body counts when it is a
+# non-empty string or an object.
+# Arguments:
+#   $1 the call's arguments JSON.
+# Outputs:
+#   true or false.
+#######################################
+github_mcp_api_has_body() {
+    jq -r '(.body // "") != ""' <<<"$1"
+}
+
+#######################################
+# The GraphQL query in an api call's body, or empty when the call has none.
+# A string body is parsed as JSON; an invalid string yields an empty query.
+# Arguments:
+#   $1 the call's arguments JSON.
+# Outputs:
+#   The query string.
+#######################################
+github_mcp_api_graphql_query() {
+    jq -r '
+        (.body // "")
+        | if type == "string" then (fromjson? // {}) else . end
+        | if type == "object" and (.query | type) == "string" then .query else "" end
+    ' <<<"$1"
+}
+
 # Whether text matches an extended regular expression. A here-string rather
 # than a pipe: under pipefail, grep -q closing the pipe early could fail the
 # writer and turn a match into a miss.
 _github_mcp_api_matches() {
     grep -qE "$2" <<<"$1"
+}
+
+#######################################
+# Find the dedicated write tool for a GraphQL mutation. Matches only mutation
+# operations whose root field has a dedicated write tool; queries and
+# mutations without one stay allowed.
+# Arguments:
+#   $1 GraphQL query string.
+# Outputs:
+#   On a match, the tool to use on the first line and what to use it with on
+#   the second.
+# Returns:
+#   0 on a match, 1 when no rule matches.
+#######################################
+_github_mcp_api_graphql_rule() {
+    local query="$1"
+    [[ -n "${query}" ]] || return 1
+    _github_mcp_api_matches "${query}" '(^|[^A-Za-z0-9_$])mutation([^A-Za-z0-9_$]|$)' || return 1
+
+    local pattern tool description
+    while IFS=: read -r pattern tool description; do
+        if _github_mcp_api_matches "${query}" "(^|[^A-Za-z0-9_\$])(${pattern})[[:space:]]*\("; then
+            printf '%s\n' "${tool}" "${description}"
+            return 0
+        fi
+    done <<'RULES'
+createIssue:issue_create:Use issue_create with title, body, labels, and assignees.
+updateIssue:issue_edit:Use issue_edit for title, body, labels, and assignees.
+closeIssue:issue_close:Use issue_close with number and optional reason.
+reopenIssue:issue_reopen:Use issue_reopen with number.
+addComment:issue_comment or pr_comment:Use issue_comment for issues or pr_comment for pull requests with number and body.
+updateIssueIssueType|updateIssueType:issue_type_set:Use issue_type_set with number and type.
+(set|update|clear)IssueFieldValues?:issue_field_set:Use issue_field_set with number and a values object keyed by field name.
+createPullRequest:pr_create:Use pr_create with title, body, labels, assignees, and reviewers.
+updatePullRequest:pr_edit:Use pr_edit for title, body, base, labels, and assignees.
+markPullRequestReadyForReview:pr_ready:Use pr_ready with number.
+mergePullRequest:pr_merge:Use pr_merge with number and method (merge/squash/rebase).
+closePullRequest:pr_close:Use pr_close with number.
+reopenPullRequest:pr_reopen:Use pr_reopen with number.
+addPullRequestReview|submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, event, body, and optional comments[] for inline review comments.
+addPullRequestReviewComment:pr_review_submit or pr_review_reply:Use pr_review_submit for new inline review comments or pr_review_reply for thread replies.
+addPullRequestReviewThreadReply:pr_review_reply:Use pr_review_reply with number, comment_id, and body.
+updateIssueComment|updatePullRequestReview|updatePullRequestReviewComment:comment_edit:Use comment_edit with the comment's url and the new body.
+addLabelsToLabelable:label_add:Use label_add with number, type, and labels.
+removeLabelsFromLabelable:label_remove:Use label_remove with number, type, and labels.
+addAssigneesToAssignable:assignee_add:Use assignee_add with number, type, and assignees.
+removeAssigneesFromAssignable:assignee_remove:Use assignee_remove with number, type, and assignees.
+addSubIssue:sub_issue_add:Use sub_issue_add with issue_number and sub_issue_number.
+removeSubIssue:sub_issue_remove:Use sub_issue_remove with issue_number and sub_issue_number.
+addProjectV2ItemById:project_item_add:Use project_item_add with number, type, and project.
+RULES
+    return 1
 }
 
 #######################################
@@ -42,6 +143,7 @@ _github_mcp_api_matches() {
 #   $1 HTTP method.
 #   $2 endpoint, as passed to the tool.
 #   $3 true for the write server's api, false for the read server's api_read.
+#   $4 GraphQL query from the call's body, empty when the call has none.
 # Outputs:
 #   On a match, the tool to use on the first line and what to use it with on
 #   the second.
@@ -52,6 +154,7 @@ github_mcp_api_tool_rule() {
     local method="$1"
     local endpoint="$2"
     local is_write="$3"
+    local query="${4:-}"
     # The endpoint without its query string or fragment, for rules that match
     # the end of the path: text inside a query must not match one, and gh drops
     # a fragment before sending, so a fragment must not escape one.
@@ -139,6 +242,12 @@ github_mcp_api_tool_rule() {
     # Write rules (POST/PATCH/PUT/DELETE with dedicated write tools), for the
     # write server's api only.
     if [[ "${is_write}" == "true" ]]; then
+        # GraphQL mutations whose root field has a dedicated write tool.
+        if _github_mcp_api_matches "${endpoint_path}" '^(/)?graphql/?$' \
+            && _github_mcp_api_graphql_rule "${query}"; then
+            return 0
+        fi
+
         # Create PR
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/pulls$'; then
             printf '%s\n' "pr_create" "Use pr_create with title, body, labels, assignees, and reviewers."
@@ -171,7 +280,46 @@ github_mcp_api_tool_rule() {
 
         # Issue metadata, including the issue type (PATCH)
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/issues/[0-9]+(\?|$)'; then
-            printf '%s\n' "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, or issue_type_set for the issue type."
+            printf '%s\n' "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, issue_type_set for the issue type, or issue_close/issue_reopen for state."
+            return 0
+        fi
+
+        # PR metadata (PATCH)
+        if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/pulls/[0-9]+/?$'; then
+            printf '%s\n' "pr_edit or pr_close or pr_reopen" "Use pr_edit for title, body, base, labels, and assignees, pr_close or pr_reopen for state."
+            return 0
+        fi
+
+        # Issue/PR labels
+        if [[ "${method}" == "POST" || "${method}" == "PUT" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/labels(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "label_remove" "Use label_remove with number, type, and labels."
+            else
+                printf '%s\n' "label_add" "Use label_add with number, type, and labels."
+            fi
+            return 0
+        fi
+
+        # Issue/PR assignees
+        if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/assignees(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "assignee_remove" "Use assignee_remove with number, type, and assignees."
+            else
+                printf '%s\n' "assignee_add" "Use assignee_add with number, type, and assignees."
+            fi
+            return 0
+        fi
+
+        # Sub-issues
+        if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
+            && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/sub_issues?(/|$)'; then
+            if [[ "${method}" == "DELETE" ]]; then
+                printf '%s\n' "sub_issue_remove" "Use sub_issue_remove with issue_number and sub_issue_number."
+            else
+                printf '%s\n' "sub_issue_add" "Use sub_issue_add with issue_number and sub_issue_number."
+            fi
             return 0
         fi
 

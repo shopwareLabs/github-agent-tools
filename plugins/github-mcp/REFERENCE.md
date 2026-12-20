@@ -1032,22 +1032,27 @@ Use gh-tooling-write project_status_set with number 8498 and type "issue" and pr
 
 #### `api`
 
-Execute a GitHub API call using gh api. Supports all HTTP methods (GET, POST, PATCH, PUT, DELETE). Use this as an escape hatch when specific write tools don't cover your use case.
+Execute a GitHub API call using gh api. Supports all HTTP methods (GET, POST, PATCH, PUT, DELETE) and a JSON request body, including GraphQL. Use this as an escape hatch when specific write tools don't cover your use case.
 
 ```
-Use gh-tooling-write api with endpoint "repos/shopware/shopware/pulls/14642/requested_reviewers" and method "POST"
+Use gh-tooling-write api with endpoint "repos/shopware/shopware/pulls/14642/requested_reviewers" and method "POST" and body {"reviewers": ["octocat"]}
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/labels" and method "DELETE"
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/timeline" and jq_filter ".[] | {event, actor: .actor.login}"
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498" and fields "id,title"
+Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/lock" and method "PUT" and body {"lock_reason": "resolved"}
+Use gh-tooling-write api with endpoint "graphql" and body {"query": "mutation($id: ID!) { pinIssue(input: {issueId: $id}) { issue { id } } }", "variables": {"id": "<issue node ID>"}}
 ```
 
 **Parameters:**
 - `endpoint` (string, required): GitHub API endpoint, relative to `https://api.github.com/`.
-- `method` (string, optional): HTTP method. Enum: `GET`, `POST`, `PATCH`, `PUT`, `DELETE`. Default: `GET`.
+- `method` (string, optional): HTTP method. Enum: `GET`, `POST`, `PATCH`, `PUT`, `DELETE`. Default: `GET`, or `POST` when a non-empty `body` is set and `method` is omitted.
+- `body` (string or object, optional): JSON request body for REST writes and for GraphQL at endpoint `graphql` (`{"query": "...", "variables": {...}}`). An object is sent as JSON; a non-empty string must already be JSON and is sent unchanged. `gh` receives it on stdin through `--input -`.
 - `jq_filter` (string, optional): jq expression to filter/transform the output.
 - `paginate` (boolean, optional): Enable pagination. Default: `false`.
 - `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`) from a JSON object or from each object in an array. Empty field names fail; missing keys return `null`. Applied before `jq_filter` when both are set.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
+
+`api_read` takes no `body` and stays GET-only. The tool does not check that a string body is valid JSON. An invalid body fails at the GitHub API; that failure follows the tool's normal error handling: `fallback` returns its text, `suppress_errors` returns empty output, and otherwise the API's error response is returned. With `block_api_tool_write` enabled, a call to endpoint `graphql` is blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without one are allowed.
 
 Shares the implementation of `api_read`, including its escape-sequence handling — see Read Server §Shared Tool Parameters.

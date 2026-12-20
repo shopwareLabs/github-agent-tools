@@ -2,6 +2,8 @@
 # Raw GitHub API tool for gh-tooling MCP server
 # Tools: api
 
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/api-tool-rules.sh"
+
 # Read-only API tool. Refuses every method but GET, then runs tool_api.
 # Used by the read server to prevent write operations through the API escape hatch.
 tool_api_read() {
@@ -20,7 +22,7 @@ tool_api_read() {
 
 # Execute a raw GitHub API call using gh api.
 # Use this as an escape hatch when specific tools don't cover your use case.
-# Maps to: gh api <endpoint> [-X METHOD] [--jq <filter>] [--paginate]
+# Maps to: gh api <endpoint> [-X METHOD] [--input -] [--jq <filter>] [--paginate]
 #
 # Common endpoints (relative to https://api.github.com/):
 #   repos/{owner}/{repo}/pulls/{number}/files
@@ -32,9 +34,10 @@ tool_api_read() {
 tool_api() {
     local args="$1" mode="write"
 
-    local endpoint method jq_filter paginate fields suppress_errors fallback max_lines tail_lines
+    local endpoint method has_body jq_filter paginate fields suppress_errors fallback max_lines tail_lines
     endpoint=$(echo "${args}" | jq -r '.endpoint // empty')
-    method=$(echo "${args}" | jq -r '.method // "GET"')
+    method=$(printf '%s' "${args}" | jq -r '.method // empty')
+    has_body=$(github_mcp_api_has_body "${args}")
     jq_filter=$(echo "${args}" | jq -r '.jq_filter // empty')
     paginate=$(echo "${args}" | jq -r '.paginate // false')
     fields=$(echo "${args}" | jq -r '.fields // empty')
@@ -55,6 +58,8 @@ tool_api() {
         echo "Error: endpoint must not be empty or whitespace-only"
         return 1
     fi
+
+    method=$(github_mcp_api_effective_method "${method}" "${has_body}" "true")
 
     case "${method}" in
         GET|POST|PATCH|PUT|DELETE) ;;
@@ -105,18 +110,25 @@ ${jq_filter}
 
     local -a cmd=("gh" "api" "${endpoint}")
 
-    # The endpoint is caller-chosen, so the body may be raw non-JSON (job logs,
+    # The endpoint is caller-chosen, so the response may be raw non-JSON (job logs,
     # raw file contents), which gh refuses to print when it carries ESC bytes.
     _gh_probe_allow_escape_flag
     [[ -n "${_GH_ALLOW_ESCAPE_FLAG}" ]] && cmd+=("${_GH_ALLOW_ESCAPE_FLAG}")
 
-    [[ "${method}" != "GET" ]] && cmd+=("-X" "${method}")
+    # gh turns a request with --input into a POST unless -X is given.
+    [[ "${method}" != "GET" || "${has_body}" == "true" ]] && cmd+=("-X" "${method}")
+    [[ "${has_body}" == "true" ]] && cmd+=("--input" "-")
     [[ "${paginate}" == "true" ]] && cmd+=("--paginate")
     [[ -n "${jq_expression}" ]] && cmd+=("--jq" "${jq_expression}")
 
     log "INFO" "api: ${cmd[*]}"
     local __raw __exit=0
-    _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
+    # Stream the payload straight to gh so a string body keeps its exact bytes.
+    if [[ "${has_body}" == "true" ]]; then
+        _gh_run_split __raw "${mode}" api "${cmd[@]}" < <(printf '%s' "${args}" | jq -jr '.body') || __exit=$?
+    else
+        _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?
+    fi
     if [[ ${__exit} -ne 0 ]]; then
         [[ -n "${fallback}" ]] && { echo "${fallback}"; return 0; }
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}

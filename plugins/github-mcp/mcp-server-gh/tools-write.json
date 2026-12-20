@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "api",
-      "description": "Execute a GitHub API call using gh api. Supports all HTTP methods (GET, POST, PATCH, PUT, DELETE). Use this as an escape hatch when specific write tools don't cover your use case.",
+      "description": "Execute a GitHub API call using gh api. Supports all HTTP methods (GET, POST, PATCH, PUT, DELETE) and a JSON request body, including GraphQL. Use this as an escape hatch when specific write tools don't cover your use case.",
       "inputSchema": {
         "type": "object",
         "required": ["endpoint"],
@@ -13,9 +13,12 @@
           },
           "method": {
             "type": "string",
-            "description": "HTTP method.",
-            "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"],
-            "default": "GET"
+            "description": "HTTP method. Defaults to GET, or to POST when a non-empty 'body' is set and 'method' is omitted.",
+            "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"]
+          },
+          "body": {
+            "type": ["string", "object"],
+            "description": "JSON request body, sent through 'gh api --input -'. Takes an object or a JSON string. Covers REST writes and GraphQL at endpoint 'graphql' (e.g. {\"query\": \"...\", \"variables\": {...}})."
           },
           "fields": {
             "type": "string",

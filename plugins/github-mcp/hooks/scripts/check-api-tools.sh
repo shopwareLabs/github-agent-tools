@@ -22,18 +22,23 @@ IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
     printf '%s' "$INPUT" | jq -r '[
         (.tool_name // ""),
         (.tool_input.endpoint // ""),
-        (.tool_input.method // "GET")
+        (.tool_input.method // "")
     ] | @tsv'
 )
 
 # Need endpoint to check
 [[ -z "$ENDPOINT" ]] && exit 0
 
+TOOL_INPUT=$(printf '%s' "$INPUT" | jq -c '.tool_input // {}')
+HAS_BODY=$(github_mcp_api_has_body "${TOOL_INPUT}")
+GRAPHQL_QUERY=$(github_mcp_api_graphql_query "${TOOL_INPUT}")
+
 # Determine read vs write server
 IS_WRITE="false"
 if [[ "$TOOL_NAME" == *"gh-tooling-write"* || "$TOOL_NAME" == *"gh_tooling_write"* ]]; then
     IS_WRITE="true"
 fi
+METHOD=$(github_mcp_api_effective_method "$METHOD" "$HAS_BODY" "$IS_WRITE")
 
 # Load config
 load_mcp_config "gh-tooling"
@@ -42,7 +47,7 @@ load_mcp_config "gh-tooling"
 github_mcp_api_tool_blocking "$CONFIG_FILE" "$IS_WRITE" || exit 0
 
 COMMAND="api ${METHOD} ${ENDPOINT}"
-if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE"); then
+if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE" "$GRAPHQL_QUERY"); then
     block_tool "${RULE%%$'\n'*}" "${RULE#*$'\n'}"
 fi
 
