@@ -20,7 +20,9 @@ _gh_resolve_owner() {
 }
 
 # List GitHub Projects (v2) for a user or organization.
-# Maps to: gh project list --owner <owner> --format json --limit 1000
+# Globals:
+#   _GH_PROJECT_LIST_LIMIT (read)
+# Maps to: gh project list [--owner <owner>] --format json --limit 1000
 tool_project_list() {
     local args="$1"
 
@@ -93,6 +95,8 @@ tool_project_view() {
 
 #######################################
 # Resolve a project title to its project number.
+# Globals:
+#   _GH_PROJECT_LIST_LIMIT (read)
 # Arguments:
 #   $1 project title, $2 owner login, $3 suppress_errors flag.
 # Outputs:

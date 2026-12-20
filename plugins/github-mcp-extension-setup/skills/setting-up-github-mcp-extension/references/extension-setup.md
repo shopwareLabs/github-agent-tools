@@ -3,9 +3,9 @@
 ## Prerequisites
 
 ### gh
-- **Check**: `gh --version`
+- **Check**: `gh --version` (2.97.0 or newer for `project_status_set`)
 - **Install**: https://cli.github.com/
-- **Required by**: The gh-tooling MCP server (all GitHub operations)
+- **Required by**: The gh-tooling MCP server (all GitHub operations); `project_status_set` needs 2.97.0 or newer
 
 ### gh authentication
 - **Check**: `gh auth status`

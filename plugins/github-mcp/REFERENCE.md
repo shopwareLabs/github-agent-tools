@@ -526,7 +526,7 @@ List GitHub Projects (v2) for a user or organization. Returns project numbers, t
 ```
 Use gh-tooling project_list
 Use gh-tooling project_list with owner "shopware"
-Use gh-tooling project_list with jq_filter ".[] | {number, title}"
+Use gh-tooling project_list with jq_filter ".projects[] | {number, title}"
 ```
 
 **Parameters:**
@@ -1014,7 +1014,7 @@ Use gh-tooling-write project_item_add with number 8498 and type "issue" and proj
 
 #### `project_status_set`
 
-Set the Status field of an issue or PR in a GitHub Project. Both project and status are given by name. The server resolves the project name to its number and runs `gh project item-edit` with the item's issue or PR URL, `--field Status`, and the status name as `--value`; gh matches the option name case-insensitively. The item must already be in the project (use `project_item_add` first). An unknown status or an item outside the project fails with gh's error, which lists the available options or names the missing item. Requires gh 2.97.0 or newer.
+Set the Status field of an issue or PR in a GitHub Project. Both project and status are given by name. The server resolves the project name to its number and runs `gh project item-edit` with the item's issue or PR URL, `--field Status`, and the status name as `--value`; gh matches the option name case-insensitively. The item must already be in the project (use `project_item_add` first). An unknown status or an item outside the project fails with gh's error, which lists the available options or names the missing item. See README.md §Dependencies for the gh version requirement.
 
 ```
 Use gh-tooling-write project_status_set with number 14642 and type "pr" and project "Sprint Board" and status "In Progress"

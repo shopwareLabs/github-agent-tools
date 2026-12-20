@@ -49,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   down a project failed as not found. It also passed the project number to `--project-id`, which
   expects the project's node ID. An unknown status or an item outside the project now fails with
   gh's error. With `type: "issue"` the tool reads the issue first and refuses a pull request
-  number, as the other issue-targeted write tools do. Requires gh 2.97.0 or newer.
+  number, as the other issue-targeted write tools do. **Breaking for** hosts on gh below 2.97.0:
+  `project_status_set` needs the name-based `item-edit` flags added in that release.
 
 ### Changed
 

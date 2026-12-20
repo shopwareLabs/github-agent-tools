@@ -227,8 +227,8 @@ setup() {
         gh_stub_issue_lookup "$@" && return "${GH_STUB_LOOKUP_EXIT}"
         printf '%s\n' "$@" >> "${GH_ARGS_FILE}"
     }
-    run tool_project_status_set '{"number": 1, "type": "pr", "project": "Board", "status": "Done"}'
+    run tool_project_status_set '{"number": 1, "type": "pr", "project": "Board", "status": "Done", "repo": "acme/app"}'
     assert_success
-    assert_equal "$(cat "${GH_ARGS_FILE}")" "$(printf '%s\n' project item-edit 42 --owner shopware --url https://github.com/shopware/shopware/pull/1 --field Status --value Done)"
+    assert_equal "$(cat "${GH_ARGS_FILE}")" "$(printf '%s\n' project item-edit 42 --owner acme --url https://github.com/acme/app/pull/1 --field Status --value Done)"
     [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]] || fail "type pr ran the issue lookup"
 }
