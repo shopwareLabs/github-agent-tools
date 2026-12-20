@@ -555,3 +555,33 @@ Use tools.mcp__gh_tooling__pr_files(...) with number and optional jq_filter."
     assert_line --index 0 "Call tools.mcp__gh_tooling__repo_tree(...) or tools.mcp__gh_tooling__repo_file(...) from a codemode script instead."
     assert_line --index 2 "Use tools.mcp__gh_tooling__repo_tree(...) for directory listings or tools.mcp__gh_tooling__repo_file(...) for file content."
 }
+
+# bats test_tags=config
+@test "read api: malformed config fails closed" {
+    setup_config "gh-tooling" '{not json'
+    run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/comments"
+    assert_failure 2
+    assert_output --partial "cannot read config"
+}
+
+# bats test_tags=config
+@test "write api: a config that is valid JSON but not an object fails closed" {
+    setup_config "gh-tooling" '[]'
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues" "POST"
+    assert_failure 2
+    assert_output --partial "config must be one JSON object"
+}
+
+@test "read api: Claude block message uses the server-qualified tool name" {
+    setup_read_blocking
+    run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/comments"
+    assert_failure 2
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling__pr_comments MCP tool instead."
+}
+
+@test "write api: Claude block message qualifies both tools in an or-list" {
+    setup_config "gh-tooling" '{"block_api_tool_write": true}'
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123" "PATCH"
+    assert_failure 2
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__issue_edit or mcp__plugin_github-mcp_gh-tooling-write__issue_type_set MCP tool instead."
+}

@@ -7,7 +7,6 @@ plugins/github-mcp-extension-setup/
 ├── .claude-plugin/plugin.json    # Claude Code plugin metadata
 ├── .codex-plugin/plugin.json     # Codex plugin metadata and skill registration
 ├── CHANGELOG.md                  # Version history
-├── CLAUDE.md                     # Points to AGENTS.md
 ├── AGENTS.md                     # This file
 ├── README.md                     # User documentation
 └── skills/

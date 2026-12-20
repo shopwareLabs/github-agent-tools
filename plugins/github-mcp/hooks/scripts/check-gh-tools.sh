@@ -17,13 +17,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 parse_hook_input
-load_mcp_config "gh-tooling"
+load_mcp_config "gh-tooling" || exit 2
 
 # Explicit == true check mirrors jq boolean handling in common.sh; opt-in, defaults false.
 BLOCK_API_COMMANDS="false"
 if [[ -n "${CONFIG_FILE:-}" && -f "$CONFIG_FILE" ]]; then
-    api_block_value=$(jq -r 'if .block_api_commands == true then "true" else "false" end' \
-        "$CONFIG_FILE" 2>/dev/null || echo "false")
+    api_block_value=$(github_mcp_config_value "$CONFIG_FILE" 'if .block_api_commands == true then "true" else "false" end' "false") || exit 2
     BLOCK_API_COMMANDS="$api_block_value"
 fi
 
@@ -70,7 +69,7 @@ fi
 # ============================================================================
 
 if grep -qE '(^|;|&&|\|)\s*gh\s+run\s+view(\s|$)' <<< "$COMMAND"; then
-    block_tool "mcp__gh-tooling__run_view or run_logs" \
+    block_tool "mcp__gh-tooling__run_view or mcp__gh-tooling__run_logs" \
         "Use run_view for status summary or run_logs (with failed_only and max_lines) for log output."
 fi
 
@@ -301,7 +300,7 @@ if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
 
     # Repository contents → repo_tree or repo_file
     if grep -qE 'gh\s+api\s+repos/[^/[:space:]]+/[^/[:space:]]+/contents/' <<< "$COMMAND"; then
-        block_tool "mcp__gh-tooling__repo_tree or repo_file" \
+        block_tool "mcp__gh-tooling__repo_tree or mcp__gh-tooling__repo_file" \
             "Use repo_tree for directory listings or repo_file to fetch a single file."
     fi
 

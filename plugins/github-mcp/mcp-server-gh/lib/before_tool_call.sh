@@ -27,7 +27,17 @@ mcp_before_tool_call() {
     esac
 
     [[ -n "${GH_TOOLING_CONFIG_FILE:-}" && -f "${GH_TOOLING_CONFIG_FILE}" ]] || return 0
-    github_mcp_api_tool_blocking "${GH_TOOLING_CONFIG_FILE}" "${is_write}" || return 0
+    local blocking_status=0
+    if github_mcp_api_tool_blocking "${GH_TOOLING_CONFIG_FILE}" "${is_write}"; then
+        blocking_status=0
+    else
+        blocking_status=$?
+    fi
+    if [[ $blocking_status -eq 1 ]]; then
+        return 0
+    elif [[ $blocking_status -ne 0 ]]; then
+        return 1
+    fi
 
     local method has_body endpoint query
     method=$(jq -r '.method // ""' <<<"$2")

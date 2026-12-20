@@ -2,28 +2,32 @@
 # Endpoint rules that block the api_read and api MCP tools when a dedicated tool
 # exists, shared by the check-api-tools.sh hook and the MCP servers.
 
+source "$(dirname "${BASH_SOURCE[0]}")/config-file.sh"
+
 #######################################
 # Report whether the config turns on endpoint blocking for one API tool.
 # Blocking needs the tool's flag set to true (block_api_tool_write for the
 # write server's api, block_api_tool_read for the read server's api_read) and
-# enforce_mcp_tools not set to false. An unreadable config blocks nothing.
+# enforce_mcp_tools not set to false. An absent config blocks nothing.
 # Arguments:
 #   $1 config file path.
 #   $2 true for the write server's api, false for the read server's api_read.
 # Returns:
-#   0 when blocking is on, 1 otherwise.
+#   0 when blocking is on, 1 when blocking is off, 2 when the config cannot
+#   be read or is not valid JSON.
 #######################################
 github_mcp_api_tool_blocking() {
     local config_file="$1"
     local is_write="$2"
-    local flag="block_api_tool_read"
-    [[ "${is_write}" == "true" ]] && flag="block_api_tool_write"
+    local filter='if .enforce_mcp_tools == false then "false" elif .block_api_tool_read == true then "true" else "false" end'
+    if [[ "${is_write}" == "true" ]]; then
+        filter='if .enforce_mcp_tools == false then "false" elif .block_api_tool_write == true then "true" else "false" end'
+    fi
 
-    # jq's // treats false as missing, so both flags are compared explicitly.
     local enabled
-    enabled=$(jq -r --arg flag "${flag}" \
-        'if .enforce_mcp_tools == false then "false" elif .[$flag] == true then "true" else "false" end' \
-        "${config_file}" 2>/dev/null) || enabled="false"
+    if ! enabled=$(github_mcp_config_value "${config_file}" "${filter}" "false"); then
+        return 2
+    fi
     [[ "${enabled}" == "true" ]]
 }
 
@@ -83,6 +87,19 @@ _github_mcp_api_matches() {
     grep -qE "$2" <<<"$1"
 }
 
+# Print one API rule as the server-qualified tool line and its description.
+# Arguments:
+#   $1 server-qualified prefix
+#   $2 tool name, or a list joined by " or "
+#   $3 description
+_github_mcp_api_rule_line() {
+    local prefix="$1"
+    local tools="$2"
+    local description="$3"
+    local qualified="${tools// or / or ${prefix}}"
+    printf '%s%s\n%s\n' "${prefix}" "${qualified}" "${description}"
+}
+
 #######################################
 # Find the dedicated write tool for a GraphQL mutation. Matches only mutation
 # operations whose root field has a dedicated write tool; queries and
@@ -103,7 +120,7 @@ _github_mcp_api_graphql_rule() {
     local pattern tool description
     while IFS=: read -r pattern tool description; do
         if _github_mcp_api_matches "${query}" "(^|[^A-Za-z0-9_\$])(${pattern})[[:space:]]*\("; then
-            printf '%s\n' "${tool}" "${description}"
+            _github_mcp_api_rule_line "mcp__gh-tooling-write__" "${tool}" "${description}"
             return 0
         fi
     done <<'RULES'
@@ -166,55 +183,55 @@ github_mcp_api_tool_rule() {
     if [[ "${method}" == "GET" ]]; then
         # PR data
         if _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/comments'; then
-            printf '%s\n' "pr_comments" "Use pr_comments with number and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__pr_comments" "Use pr_comments with number and optional jq_filter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/reviews'; then
-            printf '%s\n' "pr_reviews" "Use pr_reviews with number and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__pr_reviews" "Use pr_reviews with number and optional jq_filter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/files'; then
-            printf '%s\n' "pr_files" "Use pr_files with number and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__pr_files" "Use pr_files with number and optional jq_filter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/commits'; then
-            printf '%s\n' "pr_commits" "Use pr_commits with number and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__pr_commits" "Use pr_commits with number and optional jq_filter."
             return 0
         fi
 
         # Job data — logs before the bare job ID
         if _github_mcp_api_matches "${endpoint}" 'actions/jobs/[0-9]+/logs'; then
-            printf '%s\n' "job_logs" "Use job_logs with job_id and optional max_lines."
+            printf '%s\n' "mcp__gh-tooling__job_logs" "Use job_logs with job_id and optional max_lines."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'actions/jobs/[0-9]+(/|$)'; then
-            printf '%s\n' "job_view" "Use job_view with job_id and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__job_view" "Use job_view with job_id and optional jq_filter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'check-runs/[0-9]+/annotations'; then
-            printf '%s\n' "job_annotations" "Use job_annotations with check_run_id and optional jq_filter."
+            printf '%s\n' "mcp__gh-tooling__job_annotations" "Use job_annotations with check_run_id and optional jq_filter."
             return 0
         fi
 
         # Commit PR associations
         if _github_mcp_api_matches "${endpoint}" 'commits/[0-9a-fA-F]+/pulls'; then
-            printf '%s\n' "commit_pulls" "Use commit_pulls with sha."
+            printf '%s\n' "mcp__gh-tooling__commit_pulls" "Use commit_pulls with sha."
             return 0
         fi
 
         # Repo browsing
         if _github_mcp_api_matches "${endpoint}" 'git/trees/'; then
-            printf '%s\n' "repo_tree" "Use repo_tree with owner, repo, ref, and optional recursive parameter."
+            printf '%s\n' "mcp__gh-tooling__repo_tree" "Use repo_tree with owner, repo, ref, and optional recursive parameter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint}" 'contents/'; then
-            printf '%s\n' "repo_tree or repo_file" "Use repo_tree for directory listings or repo_file for file content."
+            printf '%s\n' "mcp__gh-tooling__repo_tree or mcp__gh-tooling__repo_file" "Use repo_tree for directory listings or repo_file for file content."
             return 0
         fi
 
         # Labels
         if _github_mcp_api_matches "${endpoint}" 'labels(\?|$)'; then
-            printf '%s\n' "label_list" "Use label_list with optional repo and filter parameters."
+            printf '%s\n' "mcp__gh-tooling__label_list" "Use label_list with optional repo and filter parameters."
             return 0
         fi
 
@@ -222,19 +239,19 @@ github_mcp_api_tool_rule() {
         # one exact phrase, so separate keywords, OR/NOT, and path: have no
         # other route.
         if _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/?$'; then
-            printf '%s\n' "issue_view" "Use issue_view with number and optional repo, fields, and jq_filter. For a pull request number, use pr_view. issue_view does not return closed_by, author_association, or the lock state; those are not available while this block is on."
+            printf '%s\n' "mcp__gh-tooling__issue_view" "Use issue_view with number and optional repo, fields, and jq_filter. For a pull request number, use pr_view. issue_view does not return closed_by, author_association, or the lock state; those are not available while this block is on."
             return 0
         fi
 
         # Issue field values on one issue
         if _github_mcp_api_matches "${endpoint}" 'issues/[0-9]+/issue-field-values'; then
-            printf '%s\n' "issue_view" "Use issue_view with number and with_field_values true. It returns the issue's type and field values keyed by field name."
+            printf '%s\n' "mcp__gh-tooling__issue_view" "Use issue_view with number and with_field_values true. It returns the issue's type and field values keyed by field name."
             return 0
         fi
 
         # Organization issue types and issue fields
         if _github_mcp_api_matches "${endpoint}" 'orgs/[^/]+/issue-(types|fields)'; then
-            printf '%s\n' "issue_schema" "Use issue_schema with optional org and type/field name filters. It returns both collections in one call."
+            printf '%s\n' "mcp__gh-tooling__issue_schema" "Use issue_schema with optional org and type/field name filters. It returns both collections in one call."
             return 0
         fi
     fi
@@ -250,43 +267,43 @@ github_mcp_api_tool_rule() {
 
         # Create PR
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/pulls$'; then
-            printf '%s\n' "pr_create" "Use pr_create with title, body, labels, assignees, and reviewers."
+            printf '%s\n' "mcp__gh-tooling-write__pr_create" "Use pr_create with title, body, labels, assignees, and reviewers."
             return 0
         fi
 
         # Merge PR
         if [[ "${method}" == "PUT" ]] && _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/merge'; then
-            printf '%s\n' "pr_merge" "Use pr_merge with number and method (merge/squash/rebase)."
+            printf '%s\n' "mcp__gh-tooling-write__pr_merge" "Use pr_merge with number and method (merge/squash/rebase)."
             return 0
         fi
 
         # Create issue
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/issues$'; then
-            printf '%s\n' "issue_create" "Use issue_create with title, body, labels, and assignees."
+            printf '%s\n' "mcp__gh-tooling-write__issue_create" "Use issue_create with title, body, labels, and assignees."
             return 0
         fi
 
         # Issue/PR comments (POST)
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'issues/[0-9]+/comments'; then
-            printf '%s\n' "issue_comment" "Use issue_comment with number and body."
+            printf '%s\n' "mcp__gh-tooling-write__issue_comment" "Use issue_comment with number and body."
             return 0
         fi
 
         # Issue field values (POST/PUT/DELETE; a GET is handled by the read rules)
         if [[ "${method}" != "GET" ]] && _github_mcp_api_matches "${endpoint}" 'issues/[0-9]+/issue-field-values'; then
-            printf '%s\n' "issue_field_set" "Use issue_field_set with number and a values object keyed by field name. It replaces the issue's whole set of field values."
+            printf '%s\n' "mcp__gh-tooling-write__issue_field_set" "Use issue_field_set with number and a values object keyed by field name. It replaces the issue's whole set of field values."
             return 0
         fi
 
         # Issue metadata, including the issue type (PATCH)
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint}" 'repos/[^/]+/[^/]+/issues/[0-9]+(\?|$)'; then
-            printf '%s\n' "issue_edit or issue_type_set" "Use issue_edit for title, body, labels, and assignees, issue_type_set for the issue type, or issue_close/issue_reopen for state."
+            printf '%s\n' "mcp__gh-tooling-write__issue_edit or mcp__gh-tooling-write__issue_type_set" "Use issue_edit for title, body, labels, and assignees, issue_type_set for the issue type, or issue_close/issue_reopen for state."
             return 0
         fi
 
         # PR metadata (PATCH)
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/pulls/[0-9]+/?$'; then
-            printf '%s\n' "pr_edit or pr_close or pr_reopen" "Use pr_edit for title, body, base, labels, and assignees, pr_close or pr_reopen for state."
+            printf '%s\n' "mcp__gh-tooling-write__pr_edit or mcp__gh-tooling-write__pr_close or mcp__gh-tooling-write__pr_reopen" "Use pr_edit for title, body, base, labels, and assignees, pr_close or pr_reopen for state."
             return 0
         fi
 
@@ -294,9 +311,9 @@ github_mcp_api_tool_rule() {
         if [[ "${method}" == "POST" || "${method}" == "PUT" || "${method}" == "DELETE" ]] \
             && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/labels(/|$)'; then
             if [[ "${method}" == "DELETE" ]]; then
-                printf '%s\n' "label_remove" "Use label_remove with number, type, and labels."
+                printf '%s\n' "mcp__gh-tooling-write__label_remove" "Use label_remove with number, type, and labels."
             else
-                printf '%s\n' "label_add" "Use label_add with number, type, and labels."
+                printf '%s\n' "mcp__gh-tooling-write__label_add" "Use label_add with number, type, and labels."
             fi
             return 0
         fi
@@ -305,9 +322,9 @@ github_mcp_api_tool_rule() {
         if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
             && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/assignees(/|$)'; then
             if [[ "${method}" == "DELETE" ]]; then
-                printf '%s\n' "assignee_remove" "Use assignee_remove with number, type, and assignees."
+                printf '%s\n' "mcp__gh-tooling-write__assignee_remove" "Use assignee_remove with number, type, and assignees."
             else
-                printf '%s\n' "assignee_add" "Use assignee_add with number, type, and assignees."
+                printf '%s\n' "mcp__gh-tooling-write__assignee_add" "Use assignee_add with number, type, and assignees."
             fi
             return 0
         fi
@@ -316,9 +333,9 @@ github_mcp_api_tool_rule() {
         if [[ "${method}" == "POST" || "${method}" == "DELETE" ]] \
             && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/[0-9]+/sub_issues?(/|$)'; then
             if [[ "${method}" == "DELETE" ]]; then
-                printf '%s\n' "sub_issue_remove" "Use sub_issue_remove with issue_number and sub_issue_number."
+                printf '%s\n' "mcp__gh-tooling-write__sub_issue_remove" "Use sub_issue_remove with issue_number and sub_issue_number."
             else
-                printf '%s\n' "sub_issue_add" "Use sub_issue_add with issue_number and sub_issue_number."
+                printf '%s\n' "mcp__gh-tooling-write__sub_issue_add" "Use sub_issue_add with issue_number and sub_issue_number."
             fi
             return 0
         fi
@@ -327,27 +344,27 @@ github_mcp_api_tool_rule() {
         # review comment, review body. The anchored comment URL is the tool's
         # input.
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/issues/comments/[0-9]+/?$'; then
-            printf '%s\n' "comment_edit" "Use comment_edit with the comment's url and the new body. Take the url from the comment's own url field in issue_view or pr_view with fields=comments, or from the one issue_comment or pr_comment returned."
+            printf '%s\n' "mcp__gh-tooling-write__comment_edit" "Use comment_edit with the comment's url and the new body. Take the url from the comment's own url field in issue_view or pr_view with fields=comments, or from the one issue_comment or pr_comment returned."
             return 0
         fi
         if [[ "${method}" == "PATCH" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/pulls/comments/[0-9]+/?$'; then
-            printf '%s\n' "comment_edit" "Use comment_edit with the inline comment's url (the html_url from pr_comments, or the one pr_review_reply returned) and the new body."
+            printf '%s\n' "mcp__gh-tooling-write__comment_edit" "Use comment_edit with the inline comment's url (the html_url from pr_comments, or the one pr_review_reply returned) and the new body."
             return 0
         fi
         if [[ "${method}" == "PUT" ]] && _github_mcp_api_matches "${endpoint_path}" '(^|/)repos/[^/]+/[^/]+/pulls/[0-9]+/reviews/[0-9]+/?$'; then
-            printf '%s\n' "comment_edit" "Use comment_edit with the review's html_url (from pr_reviews, ending in #pullrequestreview-ID) and the new body."
+            printf '%s\n' "mcp__gh-tooling-write__comment_edit" "Use comment_edit with the review's html_url (from pr_reviews, ending in #pullrequestreview-ID) and the new body."
             return 0
         fi
 
         # PR review comment thread replies (POST)
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/comments/[0-9]+/replies$'; then
-            printf '%s\n' "pr_review_reply" "Use pr_review_reply with number, comment_id, and body."
+            printf '%s\n' "mcp__gh-tooling-write__pr_review_reply" "Use pr_review_reply with number, comment_id, and body."
             return 0
         fi
 
         # PR reviews (POST) — batched inline review comments live inside this endpoint
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint}" 'pulls/[0-9]+/reviews$'; then
-            printf '%s\n' "pr_review_submit" "Use pr_review_submit with number, event, body, and optional comments[] for inline review comments."
+            printf '%s\n' "mcp__gh-tooling-write__pr_review_submit" "Use pr_review_submit with number, event, body, and optional comments[] for inline review comments."
             return 0
         fi
     fi

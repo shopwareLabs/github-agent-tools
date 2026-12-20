@@ -21,6 +21,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-dirs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/block-message.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-file.sh"
 
 #######################################
 # Resolve the active host and project directory from hook input.
@@ -118,7 +119,9 @@ load_mcp_config() {
         # Check if MCP tool enforcement is disabled (default: true)
         # Note: jq's // operator treats false as falsy, so we check explicitly
         local enforce_value
-        enforce_value=$(jq -r 'if .enforce_mcp_tools == false then "false" else "true" end' "$CONFIG_FILE" 2>/dev/null || echo "true")
+        if ! enforce_value=$(github_mcp_config_value "$CONFIG_FILE" 'if .enforce_mcp_tools == false then "false" else "true" end' "true"); then
+            return 1
+        fi
         if [[ "$enforce_value" == "false" ]]; then
             ENFORCE_MCP_TOOLS="false"
         fi

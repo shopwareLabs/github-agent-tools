@@ -64,7 +64,7 @@ assert_tool_ran() {
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
-    [[ "${text}" == *"Use the pr_comments MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ "${text}" == *"Use the mcp__plugin_github-mcp_gh-tooling__pr_comments MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ "${text}" == *"Bad command detected: api GET repos/shopware/shopware/pulls/123/comments"* ]] || fail "missing the blocked call: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
@@ -106,7 +106,7 @@ assert_tool_ran() {
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
-    [[ "${text}" == *"Use the issue_comment MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ "${text}" == *"Use the mcp__plugin_github-mcp_gh-tooling-write__issue_comment MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
@@ -120,7 +120,7 @@ assert_tool_ran() {
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
-    [[ "${text}" == *"Use the issue_create MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ "${text}" == *"Use the mcp__plugin_github-mcp_gh-tooling-write__issue_create MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
@@ -134,7 +134,7 @@ assert_tool_ran() {
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
-    [[ "${text}" == *"Use the comment_edit MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ "${text}" == *"Use the mcp__plugin_github-mcp_gh-tooling-write__comment_edit MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
@@ -151,7 +151,7 @@ assert_tool_ran() {
     [[ "$(jq -r '.result.isError' <<<"${output}")" == "true" ]] || fail "expected an error result, got: ${output}"
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
-    [[ "${text}" == *"Use the issue_close MCP tool instead."* ]] || fail "missing the block message: ${text}"
+    [[ "${text}" == *"Use the mcp__plugin_github-mcp_gh-tooling-write__issue_close MCP tool instead."* ]] || fail "missing the block message: ${text}"
     [[ ! -e "${GH_CALLS}" ]] || fail "gh ran: $(cat "${GH_CALLS}")"
 }
 
@@ -187,4 +187,39 @@ assert_tool_ran() {
     local text
     text=$(jq -r '.result.content[0].text' <<<"${output}")
     [[ "${text}" == *"Call tools.mcp__gh_tooling__pr_comments(...) from a codemode script instead."* ]] || fail "missing the codemode spelling: ${text}"
+}
+
+run_server() {
+    local server="$1"
+    jsonrpc_request "initialize" 1 \
+        | env PATH="${STUB_BIN}:${PATH}" GH_CALLS="${GH_CALLS}" PROJECT_ROOT="${PROJECT_DIR}" \
+            bash "${GH_SERVER_COPY_DIR}/${server}"
+}
+
+# Fails when malformed config JSON falls back to defaults at server startup.
+@test "read server refuses to start with a malformed config" {
+    printf '%s\n' '{not json' > "${PROJECT_DIR}/.mcp-gh-tooling.json"
+
+    run run_server server-read.sh
+    assert_failure
+    refute_output --partial '"jsonrpc"'
+    assert_output --partial "cannot read config"
+}
+
+@test "write server refuses to start with a malformed config" {
+    printf '%s\n' '{not json' > "${PROJECT_DIR}/.mcp-gh-tooling.json"
+
+    run run_server server-write.sh
+    assert_failure
+    refute_output --partial '"jsonrpc"'
+    assert_output --partial "cannot read config"
+}
+
+@test "read server refuses a config that is valid JSON but not an object" {
+    printf '%s\n' '[]' > "${PROJECT_DIR}/.mcp-gh-tooling.json"
+
+    run run_server server-read.sh
+    assert_failure
+    refute_output --partial '"jsonrpc"'
+    assert_output --partial "config must be one JSON object"
 }
