@@ -158,7 +158,8 @@ cancel_tool_call() {
     assert [ ! -e "${dest}" ]
 }
 
-# A replacement EXIT trap in the server's tool wrapper would leave the partial behind.
+# A cancellation that does not reach the tool group leaves the partial behind,
+# and cleanup that removes the destination loses the original file.
 assert_mcp_cancel_preserves_file() {
     local dest="$1" params="$2" reply original='{"name":"original"}'
     mkdir -p "${dest%/*}"
