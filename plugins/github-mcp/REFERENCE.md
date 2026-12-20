@@ -10,7 +10,7 @@ All gh-tooling MCP tools accept these parameters:
 
 | Parameter         | Type    | Default | Description                                                             |
 |-------------------|---------|---------|-------------------------------------------------------------------------|
-| `suppress_errors` | boolean | `false` | A failure produces empty output instead of an error message             |
+| `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
 A successful call builds its result from what `gh` prints on stdout. Notices `gh` prints on stderr, such as its hint to listen for pull request events instead of polling, are left out, so they never reach a `jq_filter`.
@@ -33,7 +33,9 @@ Tools with large text output (`run_logs`, `job_logs`, `pr_diff`) additionally ac
 
 A `grep_pattern` that `grep -E` rejects, such as an unbalanced `(`, fails the call with `Error: Invalid grep_pattern` before `gh` runs, the same as an invalid `jq_filter`. A pattern that matches nothing is not an error. The result is empty.
 
-`max_lines` and `tail_lines` are also available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `issue_view`, `api_read`, `label_list`, `project_list`, and `project_view` for output size control.
+`search_code` and `repo_file` accept every parameter in the table above. With `download_to` set, they return a confirmation and apply none of them. `search_discussions` and `api_read` accept `max_lines` and `tail_lines` but no grep parameters.
+
+`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
 
 `job_logs`, `repo_file`, and `api_read` remove terminal escape sequences from the text they return, so `grep_pattern`, `max_lines`, and `tail_lines` work on the words rather than on the colour codes wrapped around them. `repo_file` with `download_to` is the exception: it writes the file's bytes unchanged.
 
@@ -586,7 +588,7 @@ All gh-tooling-write MCP tools except `comment_edit` accept these parameters. `c
 
 | Parameter         | Type    | Default | Description                                                             |
 |-------------------|---------|---------|-------------------------------------------------------------------------|
-| `suppress_errors` | boolean | `false` | A failure produces empty output instead of an error message             |
+| `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
 A successful call returns what `gh` prints on stdout. When stdout is empty, it returns what `gh` prints on stderr instead: `gh pr close`, `gh pr reopen`, `gh pr ready`, `gh issue close` and `gh issue reopen` print their confirmation, or a notice that the item already had that state, only there. `gh pr merge` prints no confirmation without a terminal and reports only notices such as "already merged" there. An `api` GET request returns stdout alone, like a read tool.
@@ -1059,6 +1061,6 @@ Use gh-tooling-write api with endpoint "graphql" and body {"query": "mutation($i
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 
-`api_read` takes no `body` and stays GET-only. The tool does not check that a string body is valid JSON. An invalid body fails at the GitHub API; that failure follows the tool's normal error handling: `fallback` returns its text, `suppress_errors` returns empty output, and otherwise the API's error response is returned. With `block_api_tool_write` enabled, a call to endpoint `graphql` is blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without one are allowed.
+`api_read` takes no `body` and stays GET-only. The tool does not check that a string body is valid JSON. An invalid body fails at the GitHub API; that failure follows the tool's normal error handling: `fallback` returns its text, `suppress_errors` hides the error text and the call still fails, and otherwise the API's error response is returned. With `block_api_tool_write` enabled, a call to endpoint `graphql` is blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without one are allowed.
 
 Shares the implementation of `api_read`, including its escape-sequence handling — see Read Server §Shared Tool Parameters.
