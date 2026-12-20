@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-21
 
 ### Added
 
@@ -73,6 +73,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match
   nested paths. The `block_api_commands` hook applies the same GET and route boundaries to `gh api`
   reads, so a single review, review-scoped comments, release assets, and write methods pass.
+- A malformed or unreadable `.mcp-gh-tooling.json` now fails with an error naming the file
+  instead of silently falling back to defaults: the hooks exit with an error, both servers exit at
+  startup, and the server-side API gate refuses the call. The file must hold exactly one JSON
+  object. **Breaking for** projects whose config is not one JSON object.
+- Block suggestions now carry the server-qualified name for every listed tool, not only the first,
+  so a combined suggestion reaches each host correctly spelled: Claude Code with the
+  plugin-qualified name and pi as codemode calls.
 
 ### Changed
 

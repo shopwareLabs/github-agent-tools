@@ -40,6 +40,7 @@ directly — treat them as you would any source file. For `github-mcp` these are
 - `mcp-server-gh/` — the read/write servers, tool definitions (`tools-*.json`), and `lib/*.sh`
 - `shared/mcpserver_core.sh` — JSON-RPC protocol handler
 - `shared/config-dirs.sh` — host config directory order, used by the hooks and the servers (not vendored)
+- `shared/config-file.sh` — config value reads that fail on a malformed or unreadable config instead of falling back, used by the hooks and both servers
 - `shared/api-tool-rules.sh` — endpoint rules that block the `api_read` and `api` MCP tools, used by the hooks and both servers
 - `shared/block-message.sh` — block message builder that names the MCP tool to use instead, used by the hooks and both servers
 - `hooks/` — `hooks.json` plus the SessionStart/PreToolUse scripts

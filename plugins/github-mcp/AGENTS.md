@@ -36,6 +36,7 @@ plugins/github-mcp/
 ├── shared/                             # SHARED FRAMEWORK (language-agnostic)
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
 │   ├── config-dirs.sh                 # github_mcp_config_dirs(): host config directory order for hooks and servers
+│   ├── config-file.sh                 # github_mcp_config_value(): config value reads that report a malformed config instead of falling back
 │   ├── api-tool-rules.sh              # github_mcp_api_tool_blocking(), github_mcp_api_tool_rule(), github_mcp_api_effective_method(), github_mcp_api_has_body(), github_mcp_api_graphql_query(): api_read/api endpoint and GraphQL mutation rules for check-api-tools.sh and the servers
 │   └── block-message.sh               # github_mcp_block_message(), rewrite_for_codemode(): block message for hooks and servers
 │
