@@ -29,9 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Issue-targeted write tools refuse a pull request number instead of acting on the pull request.
   `issue_close` used to close the pull request, ignore `reason`, and post `comment` first. The
   refusal covers `issue_close`, `issue_edit`, `issue_reopen`, `issue_comment`, `issue_type_set`,
-  `issue_field_set`, and `label_add`, `label_remove`, `assignee_add`, `assignee_remove`,
-  `project_item_add`, and `project_status_set` with `type: "issue"`. The error points to `pr_edit`,
-  `pr_close`, `pr_reopen`, `pr_comment`, or `type: "pr"` where one exists.
+  `issue_field_set`, and the `type: "issue"` calls of `label_add`, `label_remove`, `assignee_add`,
+  `assignee_remove`, and `project_item_add`. Each check reads the issue first, and a failed lookup
+  skips the write; the error names the matching `pr_*` tool or `type: "pr"` where one exists.
 
 ### Changed
 

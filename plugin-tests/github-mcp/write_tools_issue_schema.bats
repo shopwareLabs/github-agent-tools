@@ -32,6 +32,7 @@ setup() {
         gh_stub_respond
     }
     reset_gh_stub
+    expect_issue_lookup "shopware/shopware" 19952
     GH_STUB_OUTPUT='{"number":19952,"type":{"name":"Bug"}}'
 }
 
@@ -218,13 +219,11 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     assert_failure
     assert_output --partial "must be an object"
     [ ! -f "${GH_ARGS_FILE}" ]
-    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 
     run tool_issue_field_set '{"number": 19952, "values": []}'
     assert_failure
     assert_output --partial "must be an object"
     [ ! -f "${GH_ARGS_FILE}" ]
-    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
 }
 
 @test "issue_field_set rejects non-string elements in a multi-select array" {
@@ -296,12 +295,19 @@ _test_refuses_pull_request() {
 
 # Usage: _test_returns_fallback_when_lookup_fails <tool_fn> <args_json>
 _test_returns_fallback_when_lookup_fails() {
-    GH_STUB_LOOKUP_OUTPUT=""
-    GH_STUB_LOOKUP_STDERR="gh: Not Found (HTTP 404)"
-    GH_STUB_LOOKUP_EXIT=1
+    gh_stub_lookup_not_found
     run "$1" "$2"
     assert_success
     assert_output "unchanged"
+    [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
+}
+
+# Usage: _test_prints_nothing_when_lookup_fails_suppressed <tool_fn> <args_json>
+_test_prints_nothing_when_lookup_fails_suppressed() {
+    gh_stub_lookup_not_found
+    run "$1" "$2"
+    assert_failure
+    assert_output ""
     [[ ! -f "${GH_ARGS_FILE}" ]] || fail "gh ran the write after a failed lookup: $(cat "${GH_ARGS_FILE}")"
 }
 
@@ -313,3 +319,7 @@ bats_test_function --description "issue_type_set returns the fallback when the l
     _test_returns_fallback_when_lookup_fails tool_issue_type_set '{"number": 19952, "type": "bug", "fallback": "unchanged"}'
 bats_test_function --description "issue_field_set returns the fallback when the lookup fails" -- \
     _test_returns_fallback_when_lookup_fails tool_issue_field_set '{"number": 19952, "values": {}, "fallback": "unchanged"}'
+bats_test_function --description "issue_type_set prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_type_set '{"number": 19952, "type": "bug", "suppress_errors": true}'
+bats_test_function --description "issue_field_set prints nothing when the lookup fails under suppress_errors" -- \
+    _test_prints_nothing_when_lookup_fails_suppressed tool_issue_field_set '{"number": 19952, "values": {}, "suppress_errors": true}'

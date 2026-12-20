@@ -226,7 +226,7 @@ When disabled, the write server starts but returns an empty tools list, so the a
 
 After enabling, restart Claude Code or start a new Codex task. `/mcp` should show tools for `gh-tooling-write` alongside `gh-tooling`.
 
-Issue-targeted write tools refuse a pull request number instead of changing the pull request. Where a matching tool exists, the error names the `pr_*` tool or `type: "pr"` alternative; see [REFERENCE.md](./REFERENCE.md) for the affected tools and details.
+Issue-targeted write tools refuse a pull request number instead of changing the pull request; see [REFERENCE.md](./REFERENCE.md) §Issue Number Checks for the affected tools and their behavior.
 
 ## Label Semantics
 

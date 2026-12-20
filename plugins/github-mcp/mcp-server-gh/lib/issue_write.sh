@@ -136,12 +136,19 @@ tool_issue_edit() {
 #      The schema validator enforces the reason values; not_planned goes to
 #      gh as "not planned". gh posts comment before it closes the issue.
 # Outputs:
-#   An error message for a missing or invalid number or an invalid repo. On
-#   success, gh's confirmation. When gh fails, the fallback if set, else gh's
+#   An error message for a missing or invalid number or an invalid repo. For a
+#   pull request number, "Error: number <n> is a pull request, not an issue.
+#   Use pr_close."; an unreadable lookup answer also prints an error. Both
+#   ignore fallback and suppress_errors, and gh issue close does not run. When
+#   the lookup fails, the fallback if set, else gh's output unless
+#   suppress_errors is true, and gh issue close does not run. On success, gh's
+#   confirmation. When gh issue close fails, the fallback if set, else gh's
 #   output unless suppress_errors is true.
 # Returns:
-#   0 on success or when fallback is set and gh fails; 1 when number is missing
-#   or invalid or repo is invalid; otherwise gh's exit status.
+#   0 on success, or when fallback is set and the lookup or gh issue close
+#   fails; 1 when number is missing or invalid, repo is invalid, number is a
+#   pull request, the lookup answer is unreadable, or the lookup fails without
+#   a fallback; otherwise gh issue close's exit status.
 #######################################
 tool_issue_close() {
     local args="$1"

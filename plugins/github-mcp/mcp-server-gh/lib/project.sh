@@ -287,11 +287,6 @@ tool_project_status_set() {
     local field_id option_id
     IFS=$'\t' read -r field_id option_id <<< "${status_ids}"
 
-    if [[ "${type}" == "issue" ]]; then
-        _gh_require_issue "project_status_set" "${number}" "${effective_repo}" "Use project_status_set with type 'pr'." "${suppress_errors}" "${fallback}" \
-            || { [[ $? -eq 2 ]] && return 0; return 1; }
-    fi
-
     # Build the item URL to look up the item ID in the project
     local item_url
     if [[ "${type}" == "pr" ]]; then

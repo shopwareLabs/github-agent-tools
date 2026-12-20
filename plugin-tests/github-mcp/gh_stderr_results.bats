@@ -36,7 +36,7 @@ setup() {
     gh() {
         case "$*" in
             "api --help") return 0 ;;
-            *'has("pull_request")'*)
+            "api repos/shopware/shopware/issues/"*' --jq has("pull_request")')
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' "false"
                 return 0 ;;

@@ -47,15 +47,23 @@ tool_label_list() {
 # Arguments:
 #   $1 JSON args string; $2 list parameter name (labels or assignees);
 #   $3 gh edit flag per value, e.g. --add-label or --remove-assignee,
-#   $4 tool name, for the lookup log and the pull request refusal. With type issue,
-#   a pull request number is refused before gh edit runs.
+#   $4 tool name, for the lookup log and the pull request refusal. With type
+#   issue, the number is looked up first and a pull request is refused before
+#   gh edit runs.
 # Outputs:
 #   gh's output on stdout (its stderr when stdout is empty); on failure the
 #   fallback text when one is set, otherwise gh's stdout and stderr unless
-#   suppress_errors is set, or a validation error.
+#   suppress_errors is set, or a validation error. With type issue, a pull
+#   request number prints "Error: number <n> is a pull request, not an issue.
+#   Use <tool> with type 'pr'." and an unreadable lookup answer prints an
+#   error; both ignore fallback and suppress_errors. A failed lookup prints
+#   the fallback when one is set (it wins over suppress_errors), otherwise
+#   gh's stdout and stderr unless suppress_errors is set; gh edit does not run.
 # Returns:
-#   0 on success or when the fallback answers; 1 on a validation error;
-#   gh's exit status when gh fails without a fallback.
+#   0 on success or when the fallback answers, including a failed lookup;
+#   1 on a validation error; with type issue also 1 on a pull request number,
+#   an unreadable lookup answer, or a failed lookup without a fallback; gh
+#   edit's exit status when it fails without a fallback.
 #######################################
 _gh_edit_list_param() {
     local args="$1" param_name="$2" gh_flag="$3" tool_name="$4"
