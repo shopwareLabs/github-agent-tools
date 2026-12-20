@@ -270,7 +270,8 @@ blocks the call when a script exits `2`. This covers calls a `codemode` script m
 call throws in the script with the block message.
 
 A gate script blocks only by exiting `2`. Any other outcome — a crash, a timeout, a missing script —
-lets the call through, on every host.
+lets the call past the gate, on every host. An `api_read` or `api` call that passes the gate still
+goes through the servers' own endpoint check, which returns the block message as an error result.
 
 All hook layers respect the `enforce_mcp_tools` setting and are disabled when set to `false`.
 
