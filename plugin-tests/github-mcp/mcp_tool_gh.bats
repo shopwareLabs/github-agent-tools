@@ -613,6 +613,79 @@ bats_test_function --description "pr_checks: fails without repo outside git"  --
 }
 
 # =============================================================================
+# fields — tested via tool_api_read and tool_api
+# =============================================================================
+
+@test "api_read: fields selects the named JSON fields" {
+    gh() {
+        gh_respond_with_jq '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z","body":"text"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,created_at"}'
+    assert_success
+    assert_output '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z"}'
+}
+
+@test "api: fields trims spaces around field names" {
+    gh() {
+        gh_respond_with_jq '{"id":1,"title":"Fix","state":"open"}' "$@"
+    }
+    run tool_api '{"endpoint":"repos/shopware/shopware/pulls","method":"POST","fields":"id, title"}'
+    assert_success
+    assert_output '{"id":1,"title":"Fix"}'
+}
+
+@test "api_read: fields and jq_filter apply in one --jq, filter over selected fields" {
+    gh() {
+        gh_respond_with_jq '{"id":2080158371,"created_at":"2024-04-26T21:44:55Z","body":"text"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,created_at","jq_filter":"{comment: .id, body: .body}"}'
+    assert_success
+    assert_output '{"comment":2080158371,"body":null}'
+}
+
+@test "api_read: fields rejects an empty field name" {
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/2080158371","fields":"id,"}'
+    assert_failure
+    assert_output --partial "Invalid fields"
+}
+
+@test "api_read: jq_filter alone filters the response" {
+    gh() {
+        gh_respond_with_jq '{"id":1,"body":"x"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/1","jq_filter":".id"}'
+    assert_success
+    assert_output '1'
+}
+
+@test "api_read: jq_filter ending in a comment composes with fields" {
+    gh() {
+        gh_respond_with_jq '{"id":1,"body":"x"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/1","fields":"id","jq_filter":".id # keep id"}'
+    assert_success
+    assert_output '1'
+}
+
+@test "api_read: fields selects each object of an array response" {
+    gh() {
+        gh_respond_with_jq '[{"id":1,"body":"x"},{"id":2,"body":"y"}]' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/shopware/shopware/issues","fields":"id"}'
+    assert_success
+    assert_output '[{"id":1},{"id":2}]'
+}
+
+@test "api_read: fields keeps a dash-prefixed field name as a field" {
+    gh() {
+        gh_respond_with_jq '{"id":1,"-r":"value"}' "$@"
+    }
+    run tool_api_read '{"endpoint":"repos/cli/cli/issues/comments/1","fields":"id,-r"}'
+    assert_success
+    assert_output '{"id":1,"-r":"value"}'
+}
+
+# =============================================================================
 # grep_pattern — tested via tool_run_logs
 # =============================================================================
 

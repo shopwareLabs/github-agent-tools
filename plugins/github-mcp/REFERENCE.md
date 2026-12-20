@@ -558,6 +558,7 @@ Read-only GitHub REST API call (GET only). Use the gh-tooling-write server's `ap
 Use gh-tooling api_read with endpoint "repos/shopware/shopware/issues/8498/timeline"
 Use gh-tooling api_read with endpoint "repos/shopware/shopware/pulls/14642/comments" and paginate true
 Use gh-tooling api_read with endpoint "search/issues" and jq_filter ".items[] | {number, title, state}"
+Use gh-tooling api_read with endpoint "repos/cli/cli/issues/comments/2080158371" and fields "id,created_at"
 ```
 
 **Parameters:**
@@ -565,7 +566,7 @@ Use gh-tooling api_read with endpoint "search/issues" and jq_filter ".items[] | 
 - `method` (string, optional): HTTP method. Enum: `GET`. Default: `GET`.
 - `jq_filter` (string, optional): jq expression to filter/transform the JSON response.
 - `paginate` (boolean, optional): Fetch all pages of paginated results. Default: `false`.
-- `fields` (string, optional): Comma-separated fields for `--jq` selection.
+- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`) from a JSON object or from each object in an array. Empty field names fail; missing keys return `null`. Applied before `jq_filter` when both are set.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 
@@ -1029,6 +1030,7 @@ Execute a GitHub API call using gh api. Supports all HTTP methods (GET, POST, PA
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/pulls/14642/requested_reviewers" and method "POST"
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/labels" and method "DELETE"
 Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/timeline" and jq_filter ".[] | {event, actor: .actor.login}"
+Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498" and fields "id,title"
 ```
 
 **Parameters:**
@@ -1036,7 +1038,7 @@ Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498/time
 - `method` (string, optional): HTTP method. Enum: `GET`, `POST`, `PATCH`, `PUT`, `DELETE`. Default: `GET`.
 - `jq_filter` (string, optional): jq expression to filter/transform the output.
 - `paginate` (boolean, optional): Enable pagination. Default: `false`.
-- `fields` (string, optional): jq expression for `--jq` flag on the gh api call.
+- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`) from a JSON object or from each object in an array. Empty field names fail; missing keys return `null`. Applied before `jq_filter` when both are set.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 
