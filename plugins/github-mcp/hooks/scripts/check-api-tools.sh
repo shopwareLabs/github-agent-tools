@@ -41,10 +41,20 @@ fi
 METHOD=$(github_mcp_api_effective_method "$METHOD" "$HAS_BODY" "$IS_WRITE")
 
 # Load config
-load_mcp_config "gh-tooling"
+load_mcp_config "gh-tooling" || exit 2
 
 [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]] || exit 0
-github_mcp_api_tool_blocking "$CONFIG_FILE" "$IS_WRITE" || exit 0
+blocking_status=0
+if github_mcp_api_tool_blocking "$CONFIG_FILE" "$IS_WRITE"; then
+    blocking_status=0
+else
+    blocking_status=$?
+fi
+if [[ $blocking_status -eq 1 ]]; then
+    exit 0
+elif [[ $blocking_status -ne 0 ]]; then
+    exit 2
+fi
 
 COMMAND="api ${METHOD} ${ENDPOINT}"
 if RULE=$(github_mcp_api_tool_rule "$METHOD" "$ENDPOINT" "$IS_WRITE" "$GRAPHQL_QUERY"); then

@@ -49,9 +49,9 @@ bats_test_function --description "blocks gh issue list → suggests issue_list" 
 
 # bats test_tags=blocking,run
 bats_test_function --description "blocks gh run view → suggests run_view or run_logs" \
-    -- gh_hook_blocks "gh run view 21534190745" "run_view or run_logs"
+    -- gh_hook_blocks "gh run view 21534190745" "mcp__plugin_github-mcp_gh-tooling__run_view or mcp__plugin_github-mcp_gh-tooling__run_logs"
 bats_test_function --description "blocks gh run view --log-failed → suggests run_view or run_logs" \
-    -- gh_hook_blocks "gh run view 22245862281 --log-failed" "run_view or run_logs"
+    -- gh_hook_blocks "gh run view 22245862281 --log-failed" "mcp__plugin_github-mcp_gh-tooling__run_view or mcp__plugin_github-mcp_gh-tooling__run_logs"
 bats_test_function --description "blocks gh run list → suggests run_list" \
     -- gh_hook_blocks "gh run list --branch tests/content-system-unit-tests --limit 5" "run_list"
 
@@ -89,7 +89,7 @@ bats_test_function --description "blocks gh release view → suggests release_li
 bats_test_function --description "blocks gh pr view in && chain → suggests pr_view" \
     -- gh_hook_blocks "git fetch && gh pr view 14642" "pr_view"
 bats_test_function --description "blocks gh run view in ; chain → suggests run_view or run_logs" \
-    -- gh_hook_blocks "echo 'checking CI'; gh run view 21534190745" "run_view or run_logs"
+    -- gh_hook_blocks "echo 'checking CI'; gh run view 21534190745" "mcp__plugin_github-mcp_gh-tooling__run_view or mcp__plugin_github-mcp_gh-tooling__run_logs"
 
 # ============================================================================
 # Allowed gh subcommands (no dedicated MCP tool → not blocked)
@@ -378,7 +378,7 @@ bats_test_function \
     --description "blocks gh api .../contents/... → suggests repo_tree or repo_file" \
     -- gh_api_hook_blocks \
     "gh api repos/shopware/shopware/contents/src/Core" \
-    "repo_tree or repo_file"
+    "mcp__plugin_github-mcp_gh-tooling__repo_tree or mcp__plugin_github-mcp_gh-tooling__repo_file"
 
 # ============================================================================
 # block_api_commands: true — gh api endpoints without a dedicated MCP tool
@@ -428,4 +428,18 @@ bats_test_function \
     setup_config "gh-tooling" '{"enforce_mcp_tools": true, "block_api_commands": true}'
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/commits/15a7c2bb86"
     assert_success
+}
+
+# bats test_tags=config
+@test "a malformed config fails closed instead of falling back to enforcement defaults" {
+    setup_config "gh-tooling" '{not json'
+    run_hook "check-gh-tools.sh" "gh pr view 14642"
+    assert_failure 2
+    assert_output --partial "cannot read config"
+}
+
+@test "Claude hook suggestions qualify every tool in an or-list" {
+    run_hook "check-gh-tools.sh" "gh run view 21534190745"
+    assert_failure 2
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling__run_view or mcp__plugin_github-mcp_gh-tooling__run_logs MCP tool instead."
 }

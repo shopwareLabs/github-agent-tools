@@ -129,3 +129,11 @@ run_session_start_context() {
     refute_output --partial "claude-label"
     refute_output --partial "codex-label"
 }
+
+# Fails when a malformed config falls back to defaults and emits a directive.
+@test "fails on a malformed config instead of emitting the directive" {
+    setup_config "gh-tooling" '{not json'
+    run_session_start
+    assert_failure 1
+    assert_output --partial "cannot read config"
+}

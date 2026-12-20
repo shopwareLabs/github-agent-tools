@@ -3,6 +3,7 @@
 # Provides input validation and repo resolution helpers
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/config-dirs.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/config-file.sh"
 
 #######################################
 # Locate .mcp-gh-tooling.json. MCP_GH_TOOLING_CONFIG wins outright; otherwise
@@ -420,24 +421,6 @@ _gh_resolve_org() {
     fi
     printf '%s\n' "${message}"
     return 1
-}
-
-#######################################
-# Read a value from the gh-tooling config file.
-# Globals:
-#   GH_TOOLING_CONFIG_FILE (read)
-# Arguments:
-#   $1 jq path, e.g. '.repo'; $2 value to use when the file or key is absent.
-# Outputs:
-#   The value, or the default, on stdout.
-#######################################
-_gh_config_value() {
-    local path="$1"
-    local default="${2:-}"
-    [[ -f "${GH_TOOLING_CONFIG_FILE:-}" ]] || { echo "${default}"; return 0; }
-    local value
-    value=$(jq -r "${path} // empty" "${GH_TOOLING_CONFIG_FILE}" 2>/dev/null || echo "")
-    [[ -n "${value}" ]] && echo "${value}" || echo "${default}"
 }
 
 #######################################

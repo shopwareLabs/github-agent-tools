@@ -26,19 +26,18 @@ _read_gh_config() {
     if [[ -z "${GH_TOOLING_CONFIG_FILE}" ]] || [[ ! -f "${GH_TOOLING_CONFIG_FILE}" ]]; then
         return 0
     fi
-    GH_DEFAULT_REPO=$(jq -r '.repo // empty' "${GH_TOOLING_CONFIG_FILE}" 2>/dev/null || echo "")
+    GH_DEFAULT_REPO=$(github_mcp_config_value "${GH_TOOLING_CONFIG_FILE}" '.repo // empty' "") || exit 1
     log "INFO" "Default repo from config: ${GH_DEFAULT_REPO:-<none>}"
 
     local log_file_val
-    log_file_val=$(jq -r '.log_file // empty' "${GH_TOOLING_CONFIG_FILE}" 2>/dev/null || echo "")
+    log_file_val=$(github_mcp_config_value "${GH_TOOLING_CONFIG_FILE}" '.log_file // empty' "") || exit 1
     _configure_extra_log_file "$log_file_val"
 }
 
 _check_write_enabled() {
     local enabled="false"
     if [[ -n "${GH_TOOLING_CONFIG_FILE}" && -f "${GH_TOOLING_CONFIG_FILE}" ]]; then
-        enabled=$(jq -r 'if .enable_write_server == true then "true" else "false" end' \
-            "${GH_TOOLING_CONFIG_FILE}" 2>/dev/null || echo "false")
+        enabled=$(github_mcp_config_value "${GH_TOOLING_CONFIG_FILE}" 'if .enable_write_server == true then "true" else "false" end' "false") || exit 1
     fi
     if [[ "${enabled}" != "true" ]]; then
         log "INFO" "Write server disabled (enable_write_server != true)"
