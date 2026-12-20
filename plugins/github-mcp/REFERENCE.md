@@ -566,7 +566,7 @@ Use gh-tooling api_read with endpoint "repos/cli/cli/issues/comments/2080158371"
 - `method` (string, optional): HTTP method. Enum: `GET`. Default: `GET`.
 - `jq_filter` (string, optional): jq expression to filter/transform the JSON response.
 - `paginate` (boolean, optional): Fetch all pages of paginated results. Default: `false`.
-- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`). Applied before `jq_filter` when both are set.
+- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`) from a JSON object or from each object in an array. Empty field names fail; missing keys return `null`. Applied before `jq_filter` when both are set.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 
@@ -1037,7 +1037,7 @@ Use gh-tooling-write api with endpoint "repos/shopware/shopware/issues/8498" and
 - `method` (string, optional): HTTP method. Enum: `GET`, `POST`, `PATCH`, `PUT`, `DELETE`. Default: `GET`.
 - `jq_filter` (string, optional): jq expression to filter/transform the output.
 - `paginate` (boolean, optional): Enable pagination. Default: `false`.
-- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`). Applied before `jq_filter` when both are set.
+- `fields` (string, optional): Comma-separated JSON fields to return (e.g. `id,created_at`) from a JSON object or from each object in an array. Empty field names fail; missing keys return `null`. Applied before `jq_filter` when both are set.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 - `tail_lines` (integer, optional): Return only the last N lines of output.
 

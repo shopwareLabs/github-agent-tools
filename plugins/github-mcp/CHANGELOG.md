@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blocked call through.
 - `max_lines`, `tail_lines`, and grep context counts accept whole-valued JSON numbers such as
   `2.0`, and non-integers fail with an error instead of an ignored Bash arithmetic error.
-- `api_read` and `api` now use `fields` to select comma-separated JSON fields (e.g. `id,created_at`) from the response. Previously the value went to `gh api --jq` unchanged, so the comma-separated form failed. When `fields` and `jq_filter` are both set, `jq_filter` applies to the selected fields and `gh` receives one `--jq` expression. **Breaking for** callers that passed a jq expression in `fields` to the write server's `api` tool: pass it in `jq_filter` instead.
+- `api_read` and `api` now use `fields` to select comma-separated JSON fields (e.g. `id,created_at`) from an object response or from each object in an array response. Previously the value went to `gh api --jq` unchanged, so the comma-separated form failed. When `fields` and `jq_filter` are both set, `jq_filter` applies to the selected fields and `gh` receives one `--jq` expression. Empty field names fail before `gh` runs. **Breaking for** callers that passed a jq expression in `fields` to `api` or `api_read`: pass it in `jq_filter` instead.
 
 ### Changed
 

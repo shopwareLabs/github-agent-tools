@@ -84,7 +84,9 @@ tool_api() {
         done
         fields_jq=$(jq -crn '$ARGS.positional
             | map("\(@json): .[\(@json)]")
-            | "{" + join(", ") + "}"' --args "${field_names[@]}") || {
+            | "{" + join(", ") + "}" as $selection
+            | "if type == \"array\" then map(\($selection)) else \($selection) end"' \
+            --args -- "${field_names[@]}") || {
             echo "Error: could not build a jq selection for fields: '${fields}'"
             return 1
         }
@@ -93,7 +95,9 @@ tool_api() {
     local jq_expression="${jq_filter}"
     if [[ -n "${fields_jq}" ]]; then
         if [[ -n "${jq_filter}" ]]; then
-            jq_expression="(${fields_jq}) | (${jq_filter})"
+            jq_expression="(${fields_jq}) | (
+${jq_filter}
+)"
         else
             jq_expression="${fields_jq}"
         fi
