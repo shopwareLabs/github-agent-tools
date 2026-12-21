@@ -179,7 +179,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 4. If the write would act on a pull request that has the same number as the issue, call `_gh_require_issue()` after the arguments are validated and before the write, and list the tool in `REFERENCE.md` §Issue Number Checks; a tool whose `type` chooses between `pr` and `issue` calls it for `issue` only. End the call with `|| { [[ $? -eq 2 ]] && return 0; return 1; }`: status 2 means the lookup failed and `fallback` answered, so the tool returns 0 without writing
 5. Add tool definition to `mcp-server-gh/tools-write.json`
 6. If new file: source it in `mcp-server-gh/server-write.sh`
-7. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
+7. Add bash command blocking in `hooks/scripts/check-gh-tools.sh` with `gh_command`, `gh_api_command` or `gh_api_read` over the parsed commands
 8. Update README.md and REFERENCE.md
 
 **Modifying the pi extension:**
