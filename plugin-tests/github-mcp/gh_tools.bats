@@ -102,38 +102,197 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
 # Shell syntax: gh commands wherever bash runs them, never in quoted text
 # ============================================================================
 
-# Assert gh pr view inside a shell construct is blocked.
-gh_nested_blocks() {
-    # Fails when the parser loses the command behind the construct's keyword,
-    # separator, parenthesis or brace.
-    gh_hook_blocks "$1" "pr_view"
+# bats test_tags=blocking,shell
+@test "blocks gh pr view in an if condition" {
+    # Fails when if is not skipped as a keyword, so gh becomes its argument.
+    gh_hook_blocks 'if gh pr view 1 >/dev/null; then :; fi' "pr_view"
 }
 
-# bats test_tags=blocking,shell
-bats_test_function --description "blocks gh pr view in a then branch" \
-    -- gh_nested_blocks 'if true; then gh pr view 1; fi'
-bats_test_function --description "blocks gh pr view in a while loop body" \
-    -- gh_nested_blocks 'while true; do gh pr view 1; done'
-bats_test_function --description "blocks gh pr view in a case arm" \
-    -- gh_nested_blocks 'case x in x) gh pr view 1 ;; esac'
-bats_test_function --description "blocks gh pr view in a subshell" \
-    -- gh_nested_blocks '(gh pr view 1)'
-bats_test_function --description "blocks gh pr view in a brace group" \
-    -- gh_nested_blocks '{ gh pr view 1; }'
-bats_test_function --description "blocks gh pr view in a function body" \
-    -- gh_nested_blocks 'f() { gh pr view 1; }; f'
-bats_test_function --description "blocks gh pr view in a process substitution" \
-    -- gh_nested_blocks 'diff <(gh pr view 1) <(gh pr view 2)'
-bats_test_function --description "blocks gh pr view after a newline" \
-    -- gh_nested_blocks $'echo start\ngh pr view 1'
-bats_test_function --description "blocks gh pr view after a pipe" \
-    -- gh_nested_blocks 'true | gh pr view 1'
-bats_test_function --description "blocks gh pr view after ||" \
-    -- gh_nested_blocks 'false || gh pr view 1'
-bats_test_function --description "blocks gh pr view after a background job" \
-    -- gh_nested_blocks 'sleep 1 & gh pr view 1'
-bats_test_function --description "blocks gh pr view after a [[ ]] test" \
-    -- gh_nested_blocks '[[ -n x ]]&&gh pr view 1'
+@test "blocks gh pr view in a then branch" {
+    # Fails when then is not skipped as a keyword, so gh becomes its argument.
+    gh_hook_blocks 'if true; then gh pr view 1; fi' "pr_view"
+}
+
+@test "blocks gh pr view when if is followed directly by (" {
+    # Fails when a word before ( is taken as an extglob prefix, discarding the command inside if(.
+    gh_hook_blocks 'if(gh pr view 1); then :; fi' "pr_view"
+}
+
+@test "blocks gh pr view in a while condition after !" {
+    # Fails when while or ! is not skipped as a keyword, so gh is not the command word.
+    gh_hook_blocks 'while ! gh run view 123; do :; done' "run_logs"
+}
+
+@test "blocks gh pr view in a while loop body" {
+    # Fails when do is not skipped as a keyword, so gh becomes its argument.
+    gh_hook_blocks 'while true; do gh pr view 1; done' "pr_view"
+}
+
+@test "blocks gh pr view in an until condition" {
+    # Fails when until is not skipped as a keyword, so gh becomes its argument.
+    gh_hook_blocks 'until gh pr checks 1; do :; done' "pr_checks"
+}
+
+@test "blocks gh pr view in a case arm written with in(" {
+    # Fails when the word before ( is not ended for a keyword, so the in( form is misread.
+    gh_hook_blocks 'case x in(x) gh pr view 1;; esac' "pr_view"
+}
+
+@test "blocks gh pr view after a case statement" {
+    # Fails when esac does not end the pattern state, so the gh after it is discarded as a pattern.
+    gh_hook_blocks 'case x in x) echo a;; esac; gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view in a subshell" {
+    # Fails when ( starts no subshell, so gh is not the first word of a command.
+    gh_hook_blocks '(gh pr view 1)' "pr_view"
+}
+
+@test "blocks gh pr view in a negated subshell" {
+    # Fails when ! before ( is taken as an extglob word, discarding the commands in the subshell.
+    gh_hook_blocks '!(gh pr view 1)' "pr_view"
+}
+
+@test "blocks gh pr view in a brace group" {
+    # Fails when { is not skipped as a keyword, so gh becomes its argument.
+    gh_hook_blocks '{ gh pr view 1; }' "pr_view"
+}
+
+@test "blocks gh pr view in a function body" {
+    # Fails when name() is not read as a function header, so the body attaches to the name.
+    gh_hook_blocks 'f() { gh pr view 1; }; f' "pr_view"
+}
+
+@test "blocks gh pr view in a process substitution" {
+    # Fails when <( is read as a redirection, so the command inside is lost.
+    gh_hook_blocks 'cat <(gh pr view 1)' "pr_view"
+}
+
+@test "blocks gh pr view in a process substitution inside [[ ]]" {
+    # Fails when a <( inside [[ ]] is skipped as test text instead of parsed.
+    gh_hook_blocks '[[ -e <(gh pr view 1) ]]' "pr_view"
+}
+
+@test "blocks gh pr view in a process substitution in a parameter default" {
+    # Fails when the body of ${ } ignores <( and drops the command inside it.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo ${x:-<(gh pr view 1)}' "pr_view"
+}
+
+@test "blocks gh pr view in a command list inside a braced expansion" {
+    # Fails when ${ followed by a blank or ${| is read as a parameter expansion and skips the commands.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo ${ gh pr view 1; }' "pr_view"
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo ${| gh pr view 1; }' "pr_view"
+}
+
+@test "blocks gh pr view spelled with ANSI-C escapes" {
+    # Fails when $'...' escapes are kept literal, so the command word is not gh.
+    gh_hook_blocks "\$'\\x67h' pr view 1" "pr_view"
+}
+
+@test "blocks gh pr view after time --" {
+    # Fails when -- after time is not skipped, so gh is not the command word.
+    gh_hook_blocks 'time -- gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after coproc" {
+    # Fails when coproc is not skipped as a keyword, or the name after it stays the command word.
+    gh_hook_blocks 'coproc gh pr view 1' "pr_view"
+    gh_hook_blocks 'coproc T { gh pr view 1; }' "pr_view"
+}
+
+@test "blocks gh pr view in arithmetic grouping closed by one parenthesis" {
+    # Fails when (( or $(( always requires )) and does not re-read a single ) as a subshell
+    # or command substitution.
+    gh_hook_blocks '((gh pr view 1) )' "pr_view"
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo $((gh pr view 1) | cat)' "pr_view"
+}
+
+@test "blocks gh pr view after a command separator" {
+    # Fails when a newline, |, || or & does not end the command before the gh command.
+    gh_hook_blocks $'echo start\ngh pr view 1' "pr_view"
+    gh_hook_blocks 'true | gh pr view 1' "pr_view"
+    gh_hook_blocks 'false || gh pr view 1' "pr_view"
+    gh_hook_blocks 'sleep 1 & gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after a [[ ]] test" {
+    # Fails when the closing ]] does not end the test, so && and gh stay inside it.
+    gh_hook_blocks '[[ -n x ]]&&gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after a [[ ]] test with a regex containing #" {
+    # Fails when the =~ operand is parsed as shell syntax: the # starts a comment and hides the gh after ]].
+    gh_hook_blocks '[[ x =~ (#|x) ]]; gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after a backtick substitution" {
+    # Fails when parsing the backtick body leaves the position inside the nested text, so gh is lost.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo `date`; gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after a parameter default with a double quote in single quotes" {
+    # Fails when single quotes inside ${ } are literal, so the double quote closes early and hides gh.
+    gh_hook_blocks "echo \"\${x:-'\"'}\" && gh pr view 1" "pr_view"
+}
+
+@test "a quoted heredoc delimiter hides a substitution in its body and the next command still runs" {
+    # Fails when a quoted heredoc body's $( ) is parsed as a command, or when parsing stops at its delimiter.
+    run_hook "check-gh-tools.sh" $'cat <<\'EOF\'\n$(gh pr view 1)\nEOF\ngh issue list'
+    assert_failure 2
+    assert_output --partial "issue_list"
+    refute_output --partial "pr_view"
+}
+
+@test "a substitution in a heredoc delimiter word is not a command and the next command still runs" {
+    # Fails when substitutions in the delimiter word are recorded as commands (bash reads the
+    # delimiter literally), or when parsing does not resume after the delimiter line.
+    run_hook "check-gh-tools.sh" $'cat <<$(gh pr view 1)\ntext\n$(gh pr view 1)\ngh issue list'
+    assert_failure 2
+    assert_output --partial "issue_list"
+    refute_output --partial "pr_view"
+}
+
+@test "blocks gh pr view in the body of a heredoc with an unquoted delimiter" {
+    # Fails when a $ in the delimiter word makes the body look quoted, so its $( ) is not parsed.
+    run_hook "check-gh-tools.sh" $'cat <<$END\n$(gh pr view 1)\n$END'
+    assert_failure 2
+    assert_output --partial "pr_view"
+}
+
+@test "a backslash-newline joins an unquoted heredoc body line before the delimiter is matched" {
+    # Fails when the join is missing in an unquoted body (the delimiter ends it early and body
+    # text runs as a command) or applied to a quoted one (a command after the delimiter is hidden).
+    run_hook "check-gh-tools.sh" $'cat <<EOF\ntext\\\nEOF\ngh pr view 1\nEOF'
+    assert_success
+
+    run_hook "check-gh-tools.sh" $'cat <<\'EOF\'\ntext\\\nEOF\ngh issue list'
+    assert_failure 2
+    assert_output --partial "issue_list"
+}
+
+@test "blocks gh pr view after a heredoc whose body contains a substitution" {
+    # Fails when parsing the heredoc body leaves the position inside the nested text, so gh is lost.
+    run_hook "check-gh-tools.sh" $'cat <<EOF\n$(date)\nEOF\ngh pr view 1'
+    assert_failure 2
+    assert_output --partial "pr_view"
+}
+
+@test "refuses a command line past the parser budget" {
+    # Fails when the parser has no nesting budget: deeply nested substitutions crash bash or
+    # time out the hook instead of exiting 2 with the parse-budget message.
+    local command="" i
+    # shellcheck disable=SC2016
+    for ((i = 0; i < 1024; i++)); do command+='$('; done
+    for ((i = 0; i < 1024; i++)); do command+=')'; done
+    run_hook "check-gh-tools.sh" "$command"
+    assert_failure 2
+    assert_output --partial "Could not parse the Bash command within the parser budget"
+}
 
 # bats test_tags=blocking,shell
 @test "blocks gh project field-list in a command substitution assigned to a variable" {
@@ -205,8 +364,8 @@ gh pr view 1" "pr_view"
 }
 
 @test "blocks gh pr view in a 256-byte command line that ends with &" {
-    # Fails when reading one character past the end trips set -u: the hook would exit 1,
-    # and pi lets a call through on any exit other than 2.
+    # Fails when the command at the 256-byte boundary is misread, or the hook crashes or hangs
+    # instead of blocking with exit 2 (pi lets a call through on any exit other than 2).
     local command
     printf -v command '%-255s&' "gh pr view 1"
     gh_hook_blocks "$command" "pr_view"
@@ -226,9 +385,9 @@ gh pr view 1" "pr_view"
 }
 
 @test "allows gh text single-quoted inside a command substitution" {
-    # Fails when the quotes inside $( ) stop counting as quotes.
+    # Fails when the single quotes inside $( ) stop quoting: the ; splits the command and gh runs.
     # shellcheck disable=SC2016
-    run_hook "check-gh-tools.sh" 'echo "$(echo '"'gh pr view 1'"')"'
+    run_hook "check-gh-tools.sh" 'echo "$(echo '"'"'x; gh pr view 1'"'"')"'
     assert_success
 }
 
@@ -651,6 +810,47 @@ bats_test_function \
 @test "blocks gh api with a combined -iq filter before the endpoint → suggests pr_comments" {
     # Fails when only the first argument that does not start with - is matched: here the filter.
     gh_api_hook_blocks "gh api -iq '.[].body' repos/shopware/shopware/pulls/14642/comments" "pr_comments"
+}
+
+# bats test_tags=blocking,api
+@test "blocks gh api PATCH .../issues/comments/ID in every method-flag form → suggests comment_edit" {
+    # Fails when PATCH is not read from -iX PATCH, -iXPATCH, -iX=PATCH, --method=PATCH or -X=PATCH.
+    gh_api_hook_blocks "gh api -iX PATCH repos/shopware/shopware/issues/comments/1 -f body=hi" "comment_edit"
+    gh_api_hook_blocks "gh api -iXPATCH repos/shopware/shopware/issues/comments/1 -f body=hi" "comment_edit"
+    gh_api_hook_blocks "gh api -iX=PATCH repos/shopware/shopware/issues/comments/1 -f body=hi" "comment_edit"
+    gh_api_hook_blocks "gh api --method=PATCH repos/shopware/shopware/issues/comments/1 -f body=x" "comment_edit"
+    gh_api_hook_blocks "gh api -X=PATCH repos/shopware/shopware/issues/comments/1 -f body=x" "comment_edit"
+}
+
+@test "reads a glued -X method before the body flag" {
+    # Fails when a glued -X method is ignored: -XPOST falls back to an inferred GET and -XGET is
+    # turned into a POST by the body flag.
+    gh_api_hook_allows "gh api -XPOST repos/shopware/shopware/pulls/14642/comments"
+    gh_api_hook_blocks "gh api -XGET repos/shopware/shopware/pulls/14642/reviews -f per_page=100" "pr_reviews"
+}
+
+@test "reads the value of -t as the template, neither an endpoint nor a body flag" {
+    # Fails when -t does not consume its value: the template matches the releases endpoint, or
+    # -ftemplate is read as a body flag.
+    gh_api_hook_allows "gh api user -t repos/shopware/shopware/releases"
+    gh_api_hook_blocks "gh api repos/shopware/shopware/releases -t -ftemplate" "release_list"
+}
+
+@test "allows gh api writes whose body flag is in any supported form" {
+    # Fails when a glued -if, --input, --raw-field, --field=value or a glued -f misses the body
+    # flag, so the write looks like an inferred GET.
+    gh_api_hook_allows "gh api repos/shopware/shopware/releases -if tag_name=v1"
+    gh_api_hook_allows "gh api repos/shopware/shopware/pulls/14642/reviews --input -"
+    gh_api_hook_allows "gh api repos/shopware/shopware/pulls/14642/reviews --raw-field per_page=100"
+    gh_api_hook_allows "gh api repos/shopware/shopware/pulls/14642/reviews --field=per_page=100"
+    gh_api_hook_allows "gh api repos/shopware/shopware/pulls/14642/reviews -fa=1"
+}
+
+@test "blocks gh api GET .../pulls/N/comments after an earlier command option or gh api write" {
+    # Fails when gh api options are read from the start of the command line or not reset per
+    # command, so an earlier -X POST leaks in as the method.
+    gh_api_hook_blocks "curl -X POST x; gh api repos/shopware/shopware/pulls/14642/comments" "pr_comments"
+    gh_api_hook_blocks "gh api -X POST repos/shopware/shopware/releases -f tag_name=v1; gh api repos/shopware/shopware/pulls/14642/comments" "pr_comments"
 }
 
 # ============================================================================
