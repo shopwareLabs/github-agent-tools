@@ -21,10 +21,10 @@ For each prerequisite listed under `## Prerequisites`:
 2. Record the result: installed (with version) or missing
 
 For each config file listed under `## Configuration Files`:
-1. If `MCP_GH_TOOLING_CONFIG` is non-empty, record the selected path and whether it exists. Otherwise, use Glob to check the host, editor, and root locations in priority order under the git worktree root (or the project root outside git).
-2. With no override or worktree-local file, check whether the worktree's `.git` file points to an admin directory directly under `worktrees/` in a common git directory named `.git`. Require the admin directory's `gitdir` backlink to resolve to the worktree's `.git`.
-   Use the common git directory's physical parent as the main checkout only if it is a non-bare worktree root with the same common directory and no superproject. Search its locations in the same order and record the first matching path as inherited.
-3. Record the discovery result: missing, exists in the worktree, or inherited from the main checkout. Report an explicit override separately.
+1. If `MCP_GH_TOOLING_CONFIG` is non-empty, check whether that file exists with a filesystem existence test (`test -f`) via Bash. Record the selected path and whether it exists. If the file is missing, report the missing override and stop config creation until the user fixes or unsets `MCP_GH_TOOLING_CONFIG`; do not create a project config file the resolver ignores.
+2. Otherwise, determine the project anchor for the active host: on Claude Code use `CLAUDE_PROJECT_DIR`, on Codex and pi use the project directory. Resolve the anchor to its git worktree root with `git -C <anchor> rev-parse --show-toplevel` when git succeeds; when git fails or is unavailable, use the anchor as given. Check the host directories in priority order (the active host's directory first, then the others in `.claude/`, `.codex/`, `.pi/` order), then the editor directories (`.zed`, `.windsurf`, `.kiro`, `.cursor`, `.cline`, `.amazonq`, `.aiassistant`), then the project root. Check each candidate with a filesystem existence test (`test -f`) via Bash, not a glob, because the config is usually gitignored.
+3. If no file exists there and the resolved root has a regular `.git` file, run `git -C <root> worktree list --porcelain` and read only its first record. Use that record's `worktree` path as the main checkout only when the record is not `bare` and that path has a `.git` entry. Search the main checkout in the same location order and record the first matching path as inherited. Otherwise there is no main checkout.
+4. Record the discovery result for the file: `missing`, `exists locally`, or `inherited from main checkout`, with the selected path. Report an explicit override separately.
 
 Report findings to the user:
 - Active host
@@ -33,12 +33,8 @@ Report findings to the user:
 - Existing config files, including the path of any file inherited from the main checkout
 - Missing config files
 
-Treat inherited config as satisfying setup and continue with the remaining phases.
-If the user asks for different settings, offer to edit the inherited file at the
-recorded main-checkout path. Warn that a file at any searched worktree location
-shadows every inherited setting (`repo`, `enable_write_server`, and `labels`).
-Then offer to create a worktree-local file instead. Confirm which file to use
-before writing.
+Treat an existing or inherited config as satisfying setup and continue with the remaining phases.
+If the config is inherited, report its path and that a worktree-local file at any searched worktree location shadows every inherited setting (`repo`, `enable_write_server`, and `labels`). The user can edit the inherited file directly; this skill only creates missing config files and does not offer to edit an inherited file or create a worktree-local copy.
 
 If everything is already configured, skip to Phase 5 on Claude Code, or Phase 6 on Codex and pi — permissions are offered on Claude Code only.
 
@@ -63,7 +59,7 @@ For each config file from the guide marked missing in Phase 1:
 4. Skip conditional questions when their condition is not met (conditions are noted in parentheses, e.g., "only if environment = docker")
 5. Build the config JSON object from the answers
 6. Present the complete config to the user and ask for confirmation
-7. Write the file to the highest-priority existing location: the active host's override file if it exists, otherwise the first existing override in `.claude/`, `.codex/`, `.pi/`, otherwise the project-root file; if none exists, write the project-root file
+7. Choose the target file. Outside a linked worktree, write the project-root file. Inside a linked worktree with a main checkout, default to the main checkout root so other worktrees inherit the file; ask once before choosing the worktree-local root instead. If the host cannot write outside its cwd, report the main-checkout path for the user to create.
 
 ### Phase 4: Plugin Scope Setup (optional)
 
@@ -107,6 +103,7 @@ Read the `## Post-Setup` section of the guide. Report the remaining host-specifi
 - Ask one question at a time. Use a structured question tool when the host provides one; otherwise ask in conversation. Never batch multiple questions.
 - Skip phases and individual steps that are already satisfied (prerequisite installed, config file exists locally or is inherited, permission pattern already in settings).
 - Never proceed to config file creation if a required prerequisite it depends on is missing.
+- When `MCP_GH_TOOLING_CONFIG` is non-empty and its file is missing, stop config creation and report the missing path until the user fixes or unsets it.
 - Always show the user the complete config content before writing it.
 - Configure `.claude/settings.local.json` only on Claude Code; skip permission setup on Codex and pi.
 - When updating `.claude/settings.local.json`, only append new entries. Never remove, reorder, or move existing permission entries between lists.

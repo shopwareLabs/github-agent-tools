@@ -9,12 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The setup reference recommends the project root for a new config and tells users to edit
-  an inherited file where it was found in the main checkout.
+- The setup reference recommends the project root for a new config and notes that a linked
+  worktree uses the main checkout's file when it has none, while a worktree-local file shadows
+  every inherited setting.
 
-- The setup skill reports the inherited config path and treats that config as satisfying setup.
-  If the user asks for different settings, the skill offers to edit the inherited file or,
-  after warning that a local file shadows all inherited settings, to create a worktree-local file.
+- The setup skill checks config locations with explicit filesystem tests, stops config creation
+  when a non-empty `MCP_GH_TOOLING_CONFIG` is missing, treats an existing or inherited config as
+  satisfying setup, and defaults a new config in a linked worktree to the main checkout root
+  unless the user confirms the worktree-local root. It no longer offers to edit an inherited
+  config or create a worktree-local copy.
 
 ## [2.1.1] - 2026-12-21
 

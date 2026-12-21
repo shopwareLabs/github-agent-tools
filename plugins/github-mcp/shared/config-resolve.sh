@@ -4,37 +4,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/config-dirs.sh"
 
 #######################################
-# Resolve a directory to its physical path, rejecting empty and nonexistent
-# paths.
-# Globals:
-#   _GITHUB_MCP_PHYSICAL (set)
-# Arguments:
-#   $1 directory path.
-# Returns:
-#   0 when resolved, 1 when the path is invalid or cannot be entered.
-#######################################
-_github_mcp_physical_dir() {
-    local path="$1"
-
-    if [[ -z "${path}" ]]; then
-        return 1
-    fi
-
-    local physical
-    # The trailing sentinel keeps a directory name ending in a newline from
-    # collapsing onto a sibling name.
-    physical=$(CDPATH='' cd -P -- "${path}" 2>/dev/null && pwd -P && printf x) || return 1
-    physical="${physical%x}"
-    physical="${physical%$'\n'}"
-    if [[ -z "${physical}" ]]; then
-        return 1
-    fi
-
-    _GITHUB_MCP_PHYSICAL="${physical}"
-    return 0
-}
-
-#######################################
 # Run git in a directory with repository-locating variables unset and discard
 # stderr.
 # Globals:
@@ -114,80 +83,47 @@ _github_mcp_find_config() {
 }
 
 #######################################
-# Derive the main worktree root of a linked worktree in a standard repository.
-# Structure decides, not the worktree registry: a registry entry can be forged
-# by a path with a newline, while the admin directory layout and its gitdir
-# backlink cannot name a different worktree.
+# Derive the main checkout root from the first worktree list porcelain record.
+# The record qualifies only when it is not bare and its path has a .git entry.
+# Later records are never read.
 # Globals:
+#   _GITHUB_MCP_OUT, _GITHUB_MCP_STATUS (read, set by _github_mcp_git_capture);
 #   _GITHUB_MCP_MAIN_ROOT (set)
 # Arguments:
-#   $1 physical worktree root.
+#   $1 worktree root.
 # Returns:
-#   0 when a verified main root is set, 1 otherwise.
+#   0 when a usable main checkout root is set, 1 otherwise.
 #######################################
-_github_mcp_main_root() {
+_github_mcp_worktree_main_root() {
     local worktree_root="$1"
+    local line
+    local record_root=""
+    local is_bare="false"
 
-    _github_mcp_git_capture "${worktree_root}" rev-parse --git-dir --git-common-dir
-    local dirs="${_GITHUB_MCP_OUT}"
-    # The two values split on one newline; a newline inside a path is ambiguous.
-    if [[ "${_GITHUB_MCP_STATUS}" != "0" ]] || [[ "${dirs}" != ?*$'\n'?* ]] || [[ "${dirs#*$'\n'}" == *$'\n'* ]]; then
-        return 1
-    fi
-    local git_dir="${dirs%%$'\n'*}"
-    local common_dir="${dirs#*$'\n'}"
-    # Relative output is relative to the directory git ran in.
-    if [[ "${git_dir}" != /* ]]; then
-        git_dir="${worktree_root}/${git_dir}"
-    fi
-    if [[ "${common_dir}" != /* ]]; then
-        common_dir="${worktree_root}/${common_dir}"
-    fi
-    _github_mcp_physical_dir "${git_dir}" || return 1
-    git_dir="${_GITHUB_MCP_PHYSICAL}"
-    _github_mcp_physical_dir "${common_dir}" || return 1
-    common_dir="${_GITHUB_MCP_PHYSICAL}"
-
-    # A common dir not named .git is a submodule or separate git dir, whose
-    # parent is not a main checkout.
-    local admin="${git_dir#"${common_dir}/worktrees/"}"
-    if [[ "${admin}" == "${git_dir}" ]] || [[ "${admin}" == */* ]] || [[ "${common_dir##*/}" != ".git" ]]; then
+    _github_mcp_git_capture "${worktree_root}" worktree list --porcelain
+    if [[ "${_GITHUB_MCP_STATUS}" != "0" ]]; then
         return 1
     fi
 
-    # A copied .git file or a forged admin directory names a different
-    # worktree than the one that owns it.
-    local backlink=""
-    { IFS= read -r backlink || [[ -n "${backlink}" ]]; } 2>/dev/null < "${git_dir}/gitdir" || return 1
-    if [[ "${backlink}" != /* ]]; then
-        backlink="${git_dir}/${backlink}"
-    fi
-    if [[ "${backlink##*/}" != ".git" ]]; then
+    while IFS= read -r line; do
+        if [[ -z "${line}" ]]; then
+            break
+        fi
+        if [[ -z "${record_root}" && "${line}" == "worktree "* ]]; then
+            record_root="${line#worktree }"
+        elif [[ "${line}" == "bare" ]]; then
+            is_bare="true"
+        fi
+    done <<< "${_GITHUB_MCP_OUT}"
+
+    if [[ -z "${record_root}" || "${is_bare}" == "true" ]]; then
         return 1
     fi
-    _github_mcp_physical_dir "${backlink%/*}" || return 1
-    if [[ "${_GITHUB_MCP_PHYSICAL}" != "${worktree_root}" ]]; then
+    if [[ ! -e "${record_root%/}/.git" ]]; then
         return 1
     fi
 
-    _github_mcp_physical_dir "${common_dir%/*}" || return 1
-    local main_root="${_GITHUB_MCP_PHYSICAL}"
-
-    # The toplevel must be the main root itself: git fails it in a bare
-    # repository and reports the configured tree under core.worktree. A second
-    # output line is a superproject, because an old-form submodule keeps an
-    # embedded .git directory that passes every layout check above.
-    _github_mcp_git_capture "${main_root}" rev-parse --show-toplevel --show-superproject-working-tree
-    local toplevel="${_GITHUB_MCP_OUT}"
-    if [[ "${toplevel}" == *$'\n'* ]]; then
-        return 1
-    fi
-    _github_mcp_physical_dir "${toplevel}" || return 1
-    if [[ "${_GITHUB_MCP_PHYSICAL}" != "${main_root}" ]]; then
-        return 1
-    fi
-
-    _GITHUB_MCP_MAIN_ROOT="${main_root}"
+    _GITHUB_MCP_MAIN_ROOT="${record_root}"
     return 0
 }
 
@@ -195,26 +131,18 @@ _github_mcp_main_root() {
 # Resolve the config file for an anchor directory, following linked worktrees.
 #
 # MCP_GH_TOOLING_CONFIG wins before any git call. Otherwise the anchor is
-# canonicalized to its git worktree root and locations are searched in order:
-# host directories from github_mcp_config_dirs, editor directories, then the
-# root file. When the root has no config and is a linked worktree of a
-# standard repository, the same search runs at the main worktree root.
+# resolved to its git worktree root and locations are searched in order: host
+# directories from github_mcp_config_dirs, editor directories, then the root
+# file. When the root has a regular .git file and no config, the first
+# `git worktree list --porcelain` record supplies the main checkout root, which
+# is searched the same way only when the record is not bare and its path has a
+# .git entry. Results never merge.
 #
-# The main root is the parent of the common git directory, which must be named
-# .git. The worktree qualifies only when its git directory is a direct child
-# of <common>/worktrees and that directory's gitdir backlink names this
-# worktree's .git file, so copied or forged .git files never inherit. The main
-# root must be a non-bare work tree whose toplevel is itself and that is not a
-# submodule checkout, so a core.worktree repository, a bare repository at
-# <dir>/.git and an old-form submodule with an embedded .git directory get no
-# fallback.
-#
-# Known limitations: a git safe.directory refusal is treated as git failure
-# and searches the anchor itself without worktree fallback. Worktrees of
-# submodules (modules directory) and of separate-git-dir checkouts have no
-# fallback, but a separate git dir literally named .git (for example
-# store/.git) is indistinguishable from a normal checkout. A newline in the
-# git directory or main root path disables the fallback.
+# Limitations: newline paths, hand-edited or copied .git metadata, and
+# core.worktree redirection are unsupported. Bare, modern-submodule, and
+# separate-git-dir worktrees get no inheritance; use MCP_GH_TOOLING_CONFIG to
+# select a file explicitly. When git fails or is unavailable, the anchor is
+# searched as-is with no fallback.
 # Globals:
 #   MCP_GH_TOOLING_CONFIG (read)
 # Arguments:
@@ -251,36 +179,29 @@ github_mcp_resolve_config() {
         return 2
     fi
 
-    if ! _github_mcp_physical_dir "${anchor}"; then
+    if [[ -z "${anchor}" ]]; then
         return 1
     fi
-    local physical_anchor="${_GITHUB_MCP_PHYSICAL}"
 
-    local worktree_root="${physical_anchor}"
-    _github_mcp_git_capture "${physical_anchor}" rev-parse --is-inside-work-tree --show-toplevel
-    if [[ "${_GITHUB_MCP_STATUS}" == "0" ]]; then
-        local probe_body="${_GITHUB_MCP_OUT}"
-        local inside="${probe_body%%$'\n'*}"
-        local toplevel=""
-        if [[ "${probe_body}" == *$'\n'* ]]; then
-            toplevel="${probe_body#*$'\n'}"
-        fi
-        if [[ "${inside}" == "true" ]] && [[ -n "${toplevel}" ]]; then
-            # git output loses a trailing newline of the toplevel, so require
-            # the anchor to sit under the resolved root.
-            if _github_mcp_physical_dir "${toplevel}" && [[ "${physical_anchor}/" == "${_GITHUB_MCP_PHYSICAL%/}/"* ]]; then
-                worktree_root="${_GITHUB_MCP_PHYSICAL}"
-            fi
-        fi
+    local search_root="${anchor}"
+    local git_resolved="false"
+    _github_mcp_git_capture "${anchor}" rev-parse --show-toplevel
+    if [[ "${_GITHUB_MCP_STATUS}" == "0" && -n "${_GITHUB_MCP_OUT}" ]]; then
+        search_root="${_GITHUB_MCP_OUT}"
+        git_resolved="true"
     fi
 
     local local_config=""
-    if local_config=$(_github_mcp_find_config "${worktree_root}" "${host}" "${config_name}"); then
+    if local_config=$(_github_mcp_find_config "${search_root}" "${host}" "${config_name}"); then
         printf '%s\n' "${local_config}"
         return 0
     fi
 
-    if ! _github_mcp_main_root "${worktree_root}"; then
+    if [[ "${git_resolved}" != "true" || ! -f "${search_root%/}/.git" ]]; then
+        return 1
+    fi
+
+    if ! _github_mcp_worktree_main_root "${search_root}"; then
         return 1
     fi
 

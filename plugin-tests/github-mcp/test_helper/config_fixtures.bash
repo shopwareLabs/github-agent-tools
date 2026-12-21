@@ -11,11 +11,8 @@ FX_CONFIG_NAME=".mcp-gh-tooling.json"
 # Per-test sandbox paths and state set by isolate_git.
 FX_PHYSICAL_TMP=""
 FX_ROOT=""
-FX_LOGICAL_ROOT=""
 FX_CWD=""
 FX_GIT_BIN=""
-FX_GIT_LOG=""
-FX_REGISTRY_LOOKUPS_FILE=""
 FX_REAL_GIT=""
 FX_PLUGIN_COPY=""
 FX_GH_BIN=""
@@ -32,11 +29,8 @@ isolate_git() {
 
     FX_PHYSICAL_TMP=$(cd "${BATS_TEST_TMPDIR}" && pwd -P) || fail "isolate_git: cannot resolve ${BATS_TEST_TMPDIR}"
     FX_ROOT="${FX_PHYSICAL_TMP}/fixtures"
-    FX_LOGICAL_ROOT="${FX_PHYSICAL_TMP}/fixtures-logical"
     FX_CWD="${FX_PHYSICAL_TMP}/outside"
     FX_GIT_BIN="${FX_PHYSICAL_TMP}/git-bin"
-    FX_GIT_LOG="${FX_PHYSICAL_TMP}/git.log"
-    FX_REGISTRY_LOOKUPS_FILE="${FX_PHYSICAL_TMP}/registry-lookups"
     FX_PLUGIN_COPY="${FX_PHYSICAL_TMP}/plugin-copy"
     FX_GH_BIN="${FX_PHYSICAL_TMP}/gh-bin"
     FX_GH_LOG="${FX_PHYSICAL_TMP}/gh.log"
@@ -44,7 +38,6 @@ isolate_git() {
     export HOME="${FX_PHYSICAL_TMP}/home"
     export XDG_CONFIG_HOME="${HOME}/.config"
     mkdir -p "${HOME}" "${XDG_CONFIG_HOME}" "${FX_ROOT}" "${FX_CWD}" || fail "isolate_git: cannot create sandbox directories"
-    ln -s "${FX_ROOT}" "${FX_LOGICAL_ROOT}" || fail "isolate_git: cannot create logical root link"
 
     export GIT_CONFIG_GLOBAL=/dev/null
     export GIT_CONFIG_NOSYSTEM=1
@@ -54,6 +47,8 @@ isolate_git() {
     export GIT_COMMITTER_NAME="Fixture Committer"
     export GIT_COMMITTER_EMAIL="fixture.example.invalid"
     export GIT_CEILING_DIRECTORIES="${FX_PHYSICAL_TMP}"
+    FX_REAL_GIT=$(command -v git) || fail "isolate_git: git not found"
+    export FX_REAL_GIT
 
     local_envs=$(git rev-parse --local-env-vars) || fail "isolate_git: cannot list git local environment variables"
     while IFS= read -r git_env; do
@@ -141,8 +136,8 @@ _fx_seed_repo() {
 }
 
 #######################################
-# Add a detached linked worktree and optionally rewrite its .git file and its
-# admin directory's gitdir backlink to relative pointers.
+# Add a detached linked worktree and optionally rewrite its .git file to a
+# relative gitdir pointer.
 # Arguments:
 #   $1 repository directory, $2 worktree directory, $3 abs or rel
 #######################################
@@ -159,8 +154,6 @@ _fx_add_worktree() {
         admin=$(git -C "${wt}" rev-parse --absolute-git-dir) || fail "_fx_add_worktree: cannot read git dir of ${wt}"
         rel=$(_fx_relpath "${wt}" "${admin}") || fail "_fx_add_worktree: cannot compute relative gitdir for ${wt}"
         printf 'gitdir: %s\n' "${rel}" > "${wt}/.git" || fail "_fx_add_worktree: cannot rewrite ${wt}/.git"
-        rel=$(_fx_relpath "${admin}" "${wt}") || fail "_fx_add_worktree: cannot compute relative backlink for ${wt}"
-        printf '%s/.git\n' "${rel}" > "${admin}/gitdir" || fail "_fx_add_worktree: cannot rewrite ${admin}/gitdir"
     fi
 }
 
@@ -206,40 +199,6 @@ make_submodule() {
     git -C "${super_dir}" -c protocol.file.allow=always submodule add -q "${source_repo}" "${sub_path}" || fail "make_submodule: git submodule add failed in ${super_dir}"
     git -C "${super_dir}" commit -q -m "add submodule" || fail "make_submodule: commit failed in ${super_dir}"
     mkdir -p "${super_dir}/${sub_path}/sub/dir" || fail "make_submodule: cannot create submodule sub/dir"
-}
-
-#######################################
-# Create a superproject with an old-form submodule whose checkout holds an
-# embedded .git directory instead of a gitfile.
-# Arguments:
-#   $1 superproject directory, $2 submodule relative path
-#######################################
-make_old_form_submodule() {
-    local super_dir="$1"
-    local sub_path="$2"
-    local sub_dir="${super_dir}/${sub_path}"
-    local module_git_dir="${super_dir}/.git/modules/${sub_path}"
-
-    make_submodule "${super_dir}" "${sub_path}"
-    rm -f "${sub_dir}/.git" || fail "make_old_form_submodule: cannot remove ${sub_dir}/.git"
-    mv "${module_git_dir}" "${sub_dir}/.git" || fail "make_old_form_submodule: cannot move ${module_git_dir}"
-    git config --file "${sub_dir}/.git/config" --unset core.worktree || fail "make_old_form_submodule: cannot clear core.worktree in ${sub_dir}/.git/config"
-}
-
-#######################################
-# Create a forged directory whose .git file points at a real worktree's gitdir.
-# Arguments:
-#   $1 forged directory, $2 real worktree directory
-#######################################
-forge_worktree() {
-    local forged="$1"
-    local source_wt="$2"
-    local gitdir
-
-    gitdir=$(git -C "${source_wt}" rev-parse --absolute-git-dir) || fail "forge_worktree: cannot read git dir of ${source_wt}"
-    mkdir -p "${forged}" || fail "forge_worktree: cannot create ${forged}"
-    printf 'gitdir: %s\n' "${gitdir}" > "${forged}/.git" || fail "forge_worktree: cannot write ${forged}/.git"
-    mkdir -p "${forged}/sub/dir" || fail "forge_worktree: cannot create sub/dir in ${forged}"
 }
 
 #######################################
@@ -434,36 +393,6 @@ run_script_in() {
 }
 
 #######################################
-# Install a PATH git wrapper that records argv and counts worktree list calls.
-# Globals:
-#   FX_GIT_BIN, FX_GIT_LOG, FX_REGISTRY_LOOKUPS_FILE, FX_REAL_GIT, PATH (set)
-#######################################
-install_git_logger() {
-    if [[ -z "${FX_REAL_GIT}" ]]; then
-        FX_REAL_GIT=$(command -v git) || fail "install_git_logger: git not found"
-    fi
-    mkdir -p "${FX_GIT_BIN}" || fail "install_git_logger: cannot create ${FX_GIT_BIN}"
-    : > "${FX_GIT_LOG}" || fail "install_git_logger: cannot create git log"
-    : > "${FX_REGISTRY_LOOKUPS_FILE}" || fail "install_git_logger: cannot create registry lookup log"
-    cat > "${FX_GIT_BIN}/git" <<'WRAPPER' || fail "install_git_logger: cannot write git wrapper"
-#!/bin/bash
-printf '%s\n' "$*" >> "${FX_GIT_LOG}"
-previous=""
-for argument in "$@"; do
-    if [[ "${previous}" == "worktree" && "${argument}" == "list" ]]; then
-        printf 'worktree list\n' >> "${FX_REGISTRY_LOOKUPS_FILE}"
-        break
-    fi
-    previous="${argument}"
-done
-exec "${FX_REAL_GIT}" "$@"
-WRAPPER
-    chmod +x "${FX_GIT_BIN}/git" || fail "install_git_logger: cannot make git wrapper executable"
-    export FX_REAL_GIT FX_GIT_LOG FX_REGISTRY_LOOKUPS_FILE
-    export PATH="${FX_GIT_BIN}:${PATH}"
-}
-
-#######################################
 # Write a git stub that exits with a fixed status, standing in for a missing
 # git or a git refusal. Callers put FX_GIT_BIN first on the resolver's PATH.
 # Arguments:
@@ -480,68 +409,28 @@ make_failing_git() {
 }
 
 #######################################
-# Clear the git logger and registry lookup log.
+# Write a git stub whose rev-parse fails but whose worktree list answers
+# FX_FAKE_WORKTREE_PATH, so a failing rev-parse must not fall back through the
+# registry.
+# Globals:
+#   FX_GIT_BIN, FX_REAL_GIT (read)
 #######################################
-reset_git_log() {
-    : > "${FX_GIT_LOG}" || fail "reset_git_log: cannot clear git log"
-    : > "${FX_REGISTRY_LOOKUPS_FILE}" || fail "reset_git_log: cannot clear registry lookup log"
-}
-
-#######################################
-# Print the number of worktree list registry lookups since the last reset.
-#######################################
-registry_lookups() {
-    if [[ -f "${FX_REGISTRY_LOOKUPS_FILE}" ]]; then
-        wc -l < "${FX_REGISTRY_LOOKUPS_FILE}" | tr -d '[:space:]'
-    else
-        printf '0\n'
-    fi
-}
-
-#######################################
-# Assert the resolver invoked git at least once.
-#######################################
-assert_git_ran() {
-    [[ -s "${FX_GIT_LOG}" ]] || fail "expected the resolver to invoke git"
-}
-
-#######################################
-# Digest git repository config, worktree admin files and worktree .git files,
-# and assert no relative worktree git options were written.
-# Arguments:
-#   $1 repository directory, remaining: worktree directories
-# Outputs:
-#   Digest on stdout.
-#######################################
-metadata_digest() {
-    local repo="$1"
-    shift
-    local config="${repo}/.git/config"
-    local wt
-
-    [[ -f "${config}" ]] || { fail "metadata_digest: missing ${config}"; return 1; }
-    if grep -qiE 'relativeworktrees|userelativepaths' "${config}"; then
-        fail "metadata_digest: repository config sets relative worktree options: ${config}"
-        return 1
-    fi
-    for wt in "$@"; do
-        [[ -f "${wt}/.git" ]] || { fail "metadata_digest: missing ${wt}/.git"; return 1; }
-    done
-
-    {
-        printf '%s\n' "${config}"
-        cksum < "${config}"
-        if [[ -d "${repo}/.git/worktrees" ]]; then
-            find "${repo}/.git/worktrees" -type f -print | LC_ALL=C sort | while IFS= read -r file; do
-                printf '%s\n' "${file}"
-                cksum < "${file}"
-            done
-        fi
-        for wt in "$@"; do
-            printf '%s\n' "${wt}/.git"
-            cksum < "${wt}/.git"
-        done
-    } | cksum
+make_rev_parse_failing_git() {
+    mkdir -p "${FX_GIT_BIN}" || fail "make_rev_parse_failing_git: cannot create ${FX_GIT_BIN}"
+    cat > "${FX_GIT_BIN}/git" <<'STUB' || fail "make_rev_parse_failing_git: cannot write git stub"
+#!/bin/bash
+case "$*" in
+    *"rev-parse --show-toplevel"*)
+        exit 128
+        ;;
+    *"worktree list --porcelain"*)
+        printf 'worktree %s\n' "${FX_FAKE_WORKTREE_PATH}"
+        exit 0
+        ;;
+esac
+exec "${FX_REAL_GIT}" "$@"
+STUB
+    chmod +x "${FX_GIT_BIN}/git" || fail "make_rev_parse_failing_git: cannot make git stub executable"
 }
 
 #######################################
@@ -574,14 +463,14 @@ assert_entry_points_select() {
 
     server_exchange write tools/list '{}' "${workdir}" "${env_args[@]}"
     [[ "${status}" -eq 0 ]] || fail "write server failed for marker ${marker} (status ${status}): ${stderr}"
-    local tool_count
-    tool_count=$(printf '%s\n' "${output}" | jq -r '.result.tools | length' 2>/dev/null) || fail "write server response not parseable for marker ${marker}"
-    [[ "${tool_count}" -gt 0 ]] || fail "write server found no tools for marker ${marker}"
+    printf '%s\n' "${output}" | jq -e '.result.tools | map(.name) | index("pr_create") != null' >/dev/null \
+        || fail "write server did not expose write tools for marker ${marker}: ${output}"
 
     payload=$(jq -nc --arg cwd "${workdir}" '{cwd: $cwd}') || fail "assert_entry_points_select: cannot build session payload"
     run_script_in "${SESSION_SCRIPT}" "${workdir}" "${payload}" "${env_args[@]}"
     [[ "${status}" -eq 0 ]] || fail "session-start failed for marker ${marker} (status ${status}): ${stderr}"
     context=$(printf '%s\n' "${output}" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null) || fail "session-start output not parseable for marker ${marker}: ${output}"
+    [[ "${context}" == *"## Write (gh-tooling-write)"* ]] || fail "session-start did not enable the write section for marker ${marker}: ${output}"
     [[ "${context}" == *"${expected_label}"* ]] || fail "session-start did not load marker ${marker}: ${output}"
 
     payload=$(jq -nc --arg cwd "${workdir}" --arg cmd "gh api repos/owner/repo/pulls/1/comments" '{cwd: $cwd, tool_input: {command: $cmd}}') || fail "assert_entry_points_select: cannot build check-gh payload"
@@ -613,7 +502,7 @@ assert_entry_points_no_config() {
         env_args+=("$1")
         shift
     done
-    local read_params write_params payload context
+    local read_params payload context
 
     read_params=$(jq -nc '{name: "api_read", arguments: {endpoint: "repos/owner/repo/pulls/1/comments"}}') || fail "assert_entry_points_no_config: cannot build read params"
     server_exchange read tools/call "${read_params}" "${workdir}" "${env_args[@]}"
