@@ -51,13 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The `gh` command hook parses the bash command line instead of matching its raw text. It now
-  blocks `gh` inside command substitutions, backticks, process substitutions, subshells, brace
-  groups, function bodies, loop, `if` and `case` bodies and substitutions in unquoted heredoc
-  bodies, after `&` and `|&`, after leading redirections and `NAME=value` assignments, and with
-  quoted command words. It no longer blocks literal `gh` text in quotes, comments or heredoc bodies. With
-  `block_api_commands: true`, the method, body flags and endpoint are read from each `gh api`
-  command alone, so a `-f` or `-X` of another command in the line no longer changes its result.
+- The `gh` command hook parses the Bash command line instead of matching its raw text. It applies
+  the existing blocking rules to `gh` commands inside command substitutions, backticks, process
+  substitutions, subshells, brace groups, function bodies, loop, `if` and `case` bodies, and
+  substitutions in unquoted heredocs. It checks commands after `&`, `|&`, leading redirections and
+  `NAME=value` assignments, and recognizes quoted command words. Literal `gh` text in arguments,
+  comments and heredoc bodies doesn't trigger a block on its own.
+- With `block_api_commands: true`, `gh api` rules match the positional endpoint, not option values.
+  The hook reads method and body flags per command, including short flag clusters.
 
 ## [7.0.0] - 2026-12-21
 
