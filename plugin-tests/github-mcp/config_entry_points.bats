@@ -69,18 +69,16 @@ assert_editor_directory_agreement() {
     fi
 }
 
-assert_stale_claude_project_dir_ignored() {
-    local host="$1"
-    local repo="${FX_ROOT}/live-${host}"
-    local wt="${FX_ROOT}/live-${host}-wt"
-    local stale="${FX_ROOT}/stale-${host}"
-    local marker="live-${host}"
+make_stale_project_fixture() {
+    local wt="$1"
+    local stale="$2"
+    local marker="$3"
+    local repo="${wt}-main"
 
     make_repo "${repo}"
     add_linked_worktree "${repo}" "${wt}" abs
     write_marker_config "${repo}/${FX_CONFIG_NAME}" "${marker}"
-    write_config "${stale}/${FX_CONFIG_NAME}" '{}'
-    assert_entry_points_select "${marker}" "${wt}" "${host}" "CLAUDE_PROJECT_DIR=${stale}"
+    write_config "${stale}/${FX_CONFIG_NAME}" '{"enforce_mcp_tools": false}'
 }
 
 @test "linked worktree inheritance works for claude with an absolute gitdir pointer" {
@@ -130,12 +128,43 @@ assert_stale_claude_project_dir_ignored() {
 
 @test "pi ignores a stale CLAUDE_PROJECT_DIR in hooks and servers" {
     # Fails when pi honors an inherited CLAUDE_PROJECT_DIR instead of the worktree anchor.
-    assert_stale_claude_project_dir_ignored pi
+    local wt="${FX_ROOT}/live-pi-wt"
+    local stale="${FX_ROOT}/stale-pi"
+
+    make_stale_project_fixture "${wt}" "${stale}" "live-pi"
+
+    assert_entry_points_select "live-pi" "${wt}" pi "CLAUDE_PROJECT_DIR=${stale}"
 }
 
 @test "codex ignores a stale CLAUDE_PROJECT_DIR in hooks and servers" {
-    # Fails when codex honors an inherited CLAUDE_PROJECT_DIR instead of the worktree anchor.
-    assert_stale_claude_project_dir_ignored codex
+    # Fails when hooks require the server's GITHUB_MCP_HOST marker to ignore CLAUDE_PROJECT_DIR.
+    local wt="${FX_ROOT}/live-codex-wt"
+    local stale="${FX_ROOT}/stale-codex"
+    local session_payload gh_payload api_payload
+    local expected_block="Use the mcp__gh_tooling__pr_comments MCP tool instead."
+    local -a hook_env=("PLUGIN_ROOT=${PLUGIN_DIR}" "CLAUDE_PLUGIN_ROOT=${PLUGIN_DIR}" "CLAUDE_PROJECT_DIR=${stale}")
+
+    make_stale_project_fixture "${wt}" "${stale}" "live-codex"
+    session_payload=$(jq -nc --arg cwd "${wt}" '{cwd: $cwd}')
+    gh_payload=$(jq -nc --arg cwd "${wt}" \
+        '{cwd: $cwd, tool_input: {command: "gh api repos/owner/repo/pulls/1/comments"}}')
+    api_payload=$(jq -nc --arg cwd "${wt}" \
+        '{cwd: $cwd, tool_name: "mcp__gh_tooling__api_read", tool_input: {endpoint: "repos/owner/repo/pulls/1/comments"}}')
+
+    assert_servers_select_marker "live-codex" "${wt}" "GITHUB_MCP_HOST=codex" "CLAUDE_PROJECT_DIR=${stale}"
+
+    run_script_in "${SESSION_SCRIPT}" "${FX_CWD}" "${session_payload}" "${hook_env[@]}"
+    assert_success
+    jq -e '.hookSpecificOutput.additionalContext | contains("- marker-live-codex: fixture marker")' <<<"${output}" >/dev/null \
+        || fail "session-start did not load the payload config: ${output}"
+
+    run_script_in "${SCRIPTS_DIR}/check-gh-tools.sh" "${FX_CWD}" "${gh_payload}" "${hook_env[@]}"
+    assert_failure 2
+    assert_equal "${stderr%%$'\n'*}" "${expected_block}"
+
+    run_script_in "${SCRIPTS_DIR}/check-api-tools.sh" "${FX_CWD}" "${api_payload}" "${hook_env[@]}"
+    assert_failure 2
+    assert_equal "${stderr%%$'\n'*}" "${expected_block}"
 }
 
 @test "a write-disabled worktree config stays selected over a main enabled config" {

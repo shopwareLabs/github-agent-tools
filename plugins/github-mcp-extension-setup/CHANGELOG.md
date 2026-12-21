@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that a configuration file at a searched location inside a linked git worktree shadows settings
   inherited from the main checkout when the host anchors inside the worktree.
 
+- The setup skill checks inherited main-checkout configuration in a linked worktree and asks before
+  creating a worktree-local file that shadows it.
+
 ## [2.1.1] - 2026-12-21
 
 ### Changed

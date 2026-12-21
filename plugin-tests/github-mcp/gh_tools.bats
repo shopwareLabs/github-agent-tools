@@ -256,7 +256,7 @@ Use tools.mcp__gh_tooling__pr_view(...) with number, repo (or repository/owner+r
 # GITHUB_MCP_HOST=pi or codex ignores a stale CLAUDE_PROJECT_DIR: the stale
 # Claude project disables enforcement, while the payload project opts into API
 # blocking. The hook must load the payload project's host config.
-# Args: $1=GITHUB_MCP_HOST
+# Args: $1=GITHUB_MCP_HOST, $2=expected block message line
 host_wins_over_stale_claude_project_dir() {
     local stale_project="${BATS_TEST_TMPDIR}/stale-claude-project"
     local payload_project="${BATS_TEST_TMPDIR}/payload-project"
@@ -267,17 +267,21 @@ host_wins_over_stale_claude_project_dir() {
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/files"
 
     assert_failure 2
-    assert_output --partial "pr_files"
+    assert_line --index 0 "$2"
 }
 
-# Fails when pi honors a stale CLAUDE_PROJECT_DIR and loads the stale Claude config instead of the payload cwd config.
-bats_test_function \
-    --description "GITHUB_MCP_HOST=pi beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" \
-    -- host_wins_over_stale_claude_project_dir "pi"
-# Fails when codex honors a stale CLAUDE_PROJECT_DIR and loads the stale Claude config instead of the payload cwd config.
-bats_test_function \
-    --description "GITHUB_MCP_HOST=codex beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" \
-    -- host_wins_over_stale_claude_project_dir "codex"
+@test "GITHUB_MCP_HOST=pi beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" {
+    # Fails when an inherited PLUGIN_ROOT or CLAUDE_PROJECT_DIR overrides pi's explicit host.
+    export PLUGIN_ROOT="${PLUGIN_DIR}"
+    host_wins_over_stale_claude_project_dir pi \
+        "Call tools.mcp__gh_tooling__pr_files(...) from a codemode script instead."
+}
+
+@test "GITHUB_MCP_HOST=codex beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" {
+    # Fails when Codex uses the stale config or recommends the pi codemode call.
+    host_wins_over_stale_claude_project_dir codex \
+        "Use the mcp__gh_tooling__pr_files MCP tool instead."
+}
 
 @test "Claude prefers a .pi config over the project-root config" {
     local project="${BATS_TEST_TMPDIR}/claude-project"

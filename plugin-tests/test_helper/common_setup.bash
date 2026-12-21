@@ -13,10 +13,11 @@ _get_repo_root() {
 REPO_ROOT="$(_get_repo_root)"
 
 # The hooks and servers select their host and project anchor from
-# GITHUB_MCP_HOST, CLAUDE_PROJECT_DIR, MCP_GH_TOOLING_CONFIG, and PROJECT_ROOT;
-# values from the developer's shell would redirect config lookup. Tests that
-# need any of them set it explicitly.
+# GITHUB_MCP_HOST, PLUGIN_ROOT, CLAUDE_PROJECT_DIR, MCP_GH_TOOLING_CONFIG, and
+# PROJECT_ROOT. Values from the developer's shell would redirect config lookup.
+# Tests that need any of them set it explicitly.
 unset GITHUB_MCP_HOST
+unset PLUGIN_ROOT
 unset CLAUDE_PROJECT_DIR
 unset MCP_GH_TOOLING_CONFIG
 unset PROJECT_ROOT

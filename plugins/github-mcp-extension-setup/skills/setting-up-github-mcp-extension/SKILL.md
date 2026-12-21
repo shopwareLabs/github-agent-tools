@@ -21,14 +21,15 @@ For each prerequisite listed under `## Prerequisites`:
 2. Record the result: installed (with version) or missing
 
 For each config file listed under `## Configuration Files`:
-1. Check whether the project-root path and any host override path (`.claude/`, `.codex/`, or `.pi/`) exist using Glob
-2. Record the result: exists or missing
+1. Check whether the file exists using Glob at the project root, host overrides (`.claude/`, `.codex/`, `.pi/`), or editor directories, and check `MCP_GH_TOOLING_CONFIG` when set
+2. In a linked git worktree, if no searched worktree location has the file, also check the main checkout's searched locations; a main-checkout file is inherited and counts as existing
+3. Record the result: exists (including inherited from the main checkout) or missing
 
 Report findings to the user:
 - Active host
 - Installed prerequisites with versions
 - Missing prerequisites (distinguish required vs optional)
-- Existing config files
+- Existing config files, noting any inherited from the main checkout
 - Missing config files
 
 If everything is already configured, skip to Phase 5 on Claude Code, or Phase 6 on Codex and pi — permissions are offered on Claude Code only.
@@ -54,7 +55,8 @@ For each config file from the guide that does not exist:
 4. Skip conditional questions when their condition is not met (conditions are noted in parentheses, e.g., "only if environment = docker")
 5. Build the config JSON object from the answers
 6. Present the complete config to the user and ask for confirmation
-7. Write the file to the highest-priority existing location: the active host's override file if it exists, otherwise the first existing override in `.claude/`, `.codex/`, `.pi/`, otherwise the project-root file; if none exists, write the project-root file
+7. If a linked git worktree inherits a config from the main checkout, treat it as existing: keep configuration in the main checkout's project root, and ask before overriding it with a worktree-local file, which shadows every configuration inherited from the main checkout (including its `repo`, `enable_write_server`, and `labels` settings)
+8. Write the file to the highest-priority existing location: the active host's override file if it exists, otherwise the first existing override in `.claude/`, `.codex/`, `.pi/`, otherwise the project-root file; if none exists, write the project-root file
 
 ### Phase 4: Plugin Scope Setup (optional)
 

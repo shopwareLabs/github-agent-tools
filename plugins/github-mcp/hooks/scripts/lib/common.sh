@@ -25,11 +25,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-file.sh"
 
 #######################################
 # Resolve the active host and project directory from hook input.
-# GITHUB_MCP_HOST of pi or codex names the host and ignores CLAUDE_PROJECT_DIR.
-# Otherwise a nonempty CLAUDE_PROJECT_DIR selects claude, and codex is assumed.
+# GITHUB_MCP_HOST of pi or codex takes precedence.
+# Prefer PLUGIN_ROOT to CLAUDE_PROJECT_DIR because Codex hooks can inherit the latter.
 # Claude Code anchors on CLAUDE_PROJECT_DIR; Codex and pi on the payload cwd.
 # Globals:
-#   CLAUDE_PROJECT_DIR, GITHUB_MCP_HOST (read); HOOK_HOST, PROJECT_DIR (set)
+#   CLAUDE_PROJECT_DIR, GITHUB_MCP_HOST, PLUGIN_ROOT (read); HOOK_HOST, PROJECT_DIR (set)
 # Arguments:
 #   $1 raw hook payload JSON.
 #######################################
@@ -38,6 +38,8 @@ resolve_hook_context() {
 
     if [[ "${GITHUB_MCP_HOST:-}" == "pi" || "${GITHUB_MCP_HOST:-}" == "codex" ]]; then
         HOOK_HOST="${GITHUB_MCP_HOST}"
+    elif [[ -n "${PLUGIN_ROOT:-}" ]]; then
+        HOOK_HOST="codex"
     elif [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
         HOOK_HOST="claude"
     else

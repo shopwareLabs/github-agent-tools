@@ -110,10 +110,34 @@ make_repo() {
     local repo="$1"
     mkdir -p "${repo}" || fail "make_repo: cannot create ${repo}"
     git -C "${repo}" init -q || fail "make_repo: git init failed in ${repo}"
-    printf 'seed\n' > "${repo}/README.md" || fail "make_repo: cannot write README in ${repo}"
-    git -C "${repo}" add README.md || fail "make_repo: git add failed in ${repo}"
-    git -C "${repo}" commit -q -m seed || fail "make_repo: git commit failed in ${repo}"
-    mkdir -p "${repo}/sub/dir" || fail "make_repo: cannot create sub/dir in ${repo}"
+    _fx_seed_repo "${repo}"
+}
+
+#######################################
+# Create a repository whose git directory lives outside its work tree, so the
+# work tree holds a .git file.
+# Arguments:
+#   $1 work tree directory, $2 git directory
+#######################################
+make_separate_git_dir_repo() {
+    local repo="$1"
+    local git_dir="$2"
+    mkdir -p "${repo}" "$(dirname "${git_dir}")" || fail "make_separate_git_dir_repo: cannot create ${repo}"
+    git init -q --separate-git-dir "${git_dir}" "${repo}" || fail "make_separate_git_dir_repo: git init failed in ${repo}"
+    _fx_seed_repo "${repo}"
+}
+
+#######################################
+# Commit a seed file in a fresh repository and create its sub/dir directory.
+# Arguments:
+#   $1 repository directory
+#######################################
+_fx_seed_repo() {
+    local repo="$1"
+    printf 'seed\n' > "${repo}/README.md" || fail "_fx_seed_repo: cannot write README in ${repo}"
+    git -C "${repo}" add README.md || fail "_fx_seed_repo: git add failed in ${repo}"
+    git -C "${repo}" commit -q -m seed || fail "_fx_seed_repo: git commit failed in ${repo}"
+    mkdir -p "${repo}/sub/dir" || fail "_fx_seed_repo: cannot create sub/dir in ${repo}"
 }
 
 #######################################
@@ -247,11 +271,22 @@ write_marker_config() {
 #   RESOLVER_FILE, FX_CWD (read); status, output, stderr (set by run)
 #######################################
 run_resolver() {
-    local anchor="$1"
-    local host="${2:-}"
-    local name="${3:-${FX_CONFIG_NAME}}"
+    run_resolver_env "$1" "${2:-}" "${3:-${FX_CONFIG_NAME}}"
+}
 
-    run --separate-stderr bash -c '
+#######################################
+# Run the resolver like run_resolver with extra environment assignments set for
+# the resolver process only.
+# Arguments:
+#   $1 anchor directory, $2 active host, $3 config file name, remaining: VAR=value
+#######################################
+run_resolver_env() {
+    local anchor="$1"
+    local host="$2"
+    local name="$3"
+    shift 3
+
+    run --separate-stderr env "$@" bash -c '
         set -euo pipefail
         cd "$5" || exit 9
         source "$1"
@@ -409,6 +444,22 @@ WRAPPER
 }
 
 #######################################
+# Write a git stub that exits with a fixed status, standing in for a missing
+# git or a git refusal. Callers put FX_GIT_BIN first on the resolver's PATH.
+# Arguments:
+#   $1 exit status
+# Globals:
+#   FX_GIT_BIN (read)
+#######################################
+make_failing_git() {
+    local exit_status="$1"
+
+    mkdir -p "${FX_GIT_BIN}" || fail "make_failing_git: cannot create ${FX_GIT_BIN}"
+    printf '#!/bin/bash\nexit %s\n' "${exit_status}" > "${FX_GIT_BIN}/git" || fail "make_failing_git: cannot write git stub"
+    chmod +x "${FX_GIT_BIN}/git" || fail "make_failing_git: cannot make git stub executable"
+}
+
+#######################################
 # Clear the git logger and registry lookup log.
 #######################################
 reset_git_log() {
@@ -448,12 +499,13 @@ metadata_digest() {
     local config="${repo}/.git/config"
     local wt
 
-    [[ -f "${config}" ]] || fail "metadata_digest: missing ${config}"
-    if grep -qiE 'relativeworktrees|worktree\.userelativepaths' "${config}"; then
+    [[ -f "${config}" ]] || { fail "metadata_digest: missing ${config}"; return 1; }
+    if grep -qiE 'relativeworktrees|userelativepaths' "${config}"; then
         fail "metadata_digest: repository config sets relative worktree options: ${config}"
+        return 1
     fi
     for wt in "$@"; do
-        [[ -f "${wt}/.git" ]] || fail "metadata_digest: missing ${wt}/.git"
+        [[ -f "${wt}/.git" ]] || { fail "metadata_digest: missing ${wt}/.git"; return 1; }
     done
 
     {

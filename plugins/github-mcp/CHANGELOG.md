@@ -33,9 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a non-empty `CLAUDE_PROJECT_DIR` unless `GITHUB_MCP_HOST` is `pi` or `codex`, then the startup working
   directory. `PROJECT_ROOT` remains the base for relative `log_file` paths, which can differ from
   the config search root.
+- Without `PROJECT_ROOT`, config discovery in the servers now uses a non-empty `CLAUDE_PROJECT_DIR`
+  as its anchor unless `GITHUB_MCP_HOST` is `pi` or `codex`, instead of the startup working directory.
+  Outside git, discovery searches that anchor as-is.
 - In hooks, `GITHUB_MCP_HOST` of `pi` or `codex` now takes precedence over a stale
-  `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the
-  fallback.
+  `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `PLUGIN_ROOT` in the Codex hook environment selects Codex,
+  then a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the fallback.
 
 ## [7.0.0] - 2026-12-21
 

@@ -282,7 +282,7 @@ assert_editor_priority() {
 }
 
 @test "a submodule does not inherit the superproject config" {
-    # Fails when a submodule's gitdir-file metadata is mistaken for a linked worktree of the superproject.
+    # Fails when a submodule with no config of its own falls back to the superproject working tree.
     local super_dir="${FX_ROOT}/super"
     local decoy="${super_dir}/${FX_CONFIG_NAME}"
 
@@ -294,7 +294,7 @@ assert_editor_priority() {
 }
 
 @test "a worktree of a bare repository does not inherit a bare directory config" {
-    # Fails when a bare repository is accepted as a non-bare main checkout during worktree fallback.
+    # Fails when the bare marker on the first worktree entry is ignored and the bare repository directory is searched as the main root.
     local bare="${FX_ROOT}/bare"
     local wt="${FX_ROOT}/bare-wt"
 
@@ -302,6 +302,51 @@ assert_editor_priority() {
     write_config "${bare}/${FX_CONFIG_NAME}" '{}'
 
     run_resolver "${wt}" claude
+    assert_resolved_nothing
+}
+
+@test "a worktree of a submodule does not inherit the submodule checkout or superproject config" {
+    # Fails when fallback maps the submodule's git directory back to its checkout and searches it.
+    local super_dir="${FX_ROOT}/super"
+    local wt="${FX_ROOT}/submod-wt"
+
+    make_submodule "${super_dir}" "submod"
+    add_linked_worktree "${super_dir}/submod" "${wt}" abs
+    write_config "${super_dir}/${FX_CONFIG_NAME}" '{}'
+    write_config "${super_dir}/submod/.claude/${FX_CONFIG_NAME}" '{}'
+
+    run_resolver "${wt}" claude
+    assert_resolved_nothing
+    run_resolver "${wt}/sub/dir" claude
+    assert_resolved_nothing
+}
+
+@test "a separate-git-dir checkout finds its own config from a subdirectory" {
+    # Fails when the search root is derived from the git directory or a .git directory instead of the checkout root.
+    local repo="${FX_ROOT}/sep-repo"
+    local own_config="${repo}/.claude/${FX_CONFIG_NAME}"
+
+    make_separate_git_dir_repo "${repo}" "${FX_ROOT}/sep-repo.git"
+    write_config "${own_config}" '{}'
+    write_config "${FX_ROOT}/${FX_CONFIG_NAME}" '{}'
+
+    run_resolver "${repo}/sub/dir" claude
+    assert_resolved_to "${own_config}"
+}
+
+@test "a worktree of a separate-git-dir checkout does not inherit the checkout config" {
+    # Fails when fallback maps the separate git directory back to its checkout (for example by stripping a .git suffix) and searches it.
+    local repo="${FX_ROOT}/sep-repo"
+    local wt="${FX_ROOT}/sep-wt"
+
+    make_separate_git_dir_repo "${repo}" "${FX_ROOT}/sep-repo.git"
+    add_linked_worktree "${repo}" "${wt}" abs
+    write_config "${repo}/.claude/${FX_CONFIG_NAME}" '{}'
+    write_config "${repo}/${FX_CONFIG_NAME}" '{}'
+
+    run_resolver "${wt}" claude
+    assert_resolved_nothing
+    run_resolver "${wt}/sub/dir" claude
     assert_resolved_nothing
 }
 
@@ -387,6 +432,51 @@ assert_editor_priority() {
     assert_resolved_to "${wt_config}"
     run_resolver "${link}/" claude
     assert_resolved_to "${wt_config}"
+}
+
+@test "a git that fails or is missing makes the resolver search the anchor as-is" {
+    # Fails when a nonzero git status aborts resolution, or the anchor is normalized to the worktree root without git.
+    local repo="${FX_ROOT}/repo"
+    local wt="${FX_ROOT}/wt"
+    local anchor="${wt}/sub/dir"
+    local anchor_config="${anchor}/${FX_CONFIG_NAME}"
+    local git_status
+
+    make_repo "${repo}"
+    add_linked_worktree "${repo}" "${wt}" abs
+    write_config "${repo}/.claude/${FX_CONFIG_NAME}" '{}'
+    write_config "${wt}/${FX_CONFIG_NAME}" '{}'
+    write_config "${anchor_config}" '{}'
+
+    for git_status in 127 128; do
+        make_failing_git "${git_status}"
+        run_resolver_env "${anchor}" claude "${FX_CONFIG_NAME}" PATH="${FX_GIT_BIN}:${PATH}"
+        assert_resolved_to "${anchor_config}"
+        run_resolver_env "${wt}/sub" claude "${FX_CONFIG_NAME}" PATH="${FX_GIT_BIN}:${PATH}"
+        assert_resolved_nothing
+    done
+}
+
+@test "exported git repository variables do not redirect resolution to another repository" {
+    # Fails when the resolver runs git with an inherited GIT_DIR, GIT_WORK_TREE or GIT_COMMON_DIR instead of unsetting them.
+    local repo="${FX_ROOT}/repo"
+    local wt="${FX_ROOT}/wt"
+    local other="${FX_ROOT}/other"
+    local main_config="${repo}/.claude/${FX_CONFIG_NAME}"
+    local assignment anchor
+
+    make_repo "${repo}"
+    make_repo "${other}"
+    add_linked_worktree "${repo}" "${wt}" abs
+    write_config "${main_config}" '{}'
+    write_config "${other}/.claude/${FX_CONFIG_NAME}" '{}'
+
+    for assignment in "GIT_DIR=${other}/.git" "GIT_WORK_TREE=${other}" "GIT_COMMON_DIR=${other}/.git"; do
+        for anchor in "${wt}" "${wt}/sub/dir"; do
+            run_resolver_env "${anchor}" claude "${FX_CONFIG_NAME}" "${assignment}"
+            assert_resolved_to "${main_config}"
+        done
+    done
 }
 
 @test "an existing override config wins over project locations" {

@@ -31,31 +31,6 @@ _github_mcp_physical_dir() {
 }
 
 #######################################
-# Resolve a path reported by git to its physical path. Relative paths resolve
-# against the given base directory.
-# Globals:
-#   _GITHUB_MCP_PHYSICAL (set)
-# Arguments:
-#   $1 path reported by git.
-#   $2 base directory for relative paths.
-# Returns:
-#   0 when resolved, 1 when the path is invalid or cannot be entered.
-#######################################
-_github_mcp_git_path() {
-    local path="$1"
-    local base="$2"
-
-    if [[ "${path}" != /* ]]; then
-        path="${base}/${path}"
-    fi
-
-    if ! _github_mcp_physical_dir "${path}"; then
-        return 1
-    fi
-    return 0
-}
-
-#######################################
 # Run git in a directory with repository-locating variables unset and discard
 # stderr.
 # Globals:
@@ -142,6 +117,8 @@ _github_mcp_find_config() {
 # host directories from github_mcp_config_dirs, editor directories, then the
 # root file. When the root is a linked worktree with no local config, the same
 # search runs at the main worktree root.
+# The main root is the first worktree-list entry; a bare first entry or a
+# worktree root missing from the list yields no config.
 # Known limitations: a git safe.directory refusal is treated as git failure
 # and searches the anchor itself without worktree fallback. A worktree of a
 # repository with a separate git dir has no main-root fallback.
@@ -208,37 +185,6 @@ github_mcp_resolve_config() {
         return 0
     fi
 
-    _github_mcp_git_capture "${worktree_root}" rev-parse --git-dir --git-common-dir
-    if [[ "${_GITHUB_MCP_STATUS}" != "0" ]]; then
-        return 1
-    fi
-
-    local git_dir_raw=""
-    local common_dir_raw=""
-    {
-        IFS= read -r git_dir_raw
-        IFS= read -r common_dir_raw
-    } <<< "${_GITHUB_MCP_OUT}"
-    if [[ -z "${git_dir_raw}" ]] || [[ -z "${common_dir_raw}" ]]; then
-        return 1
-    fi
-    if [[ ! -f "${worktree_root}/.git" ]]; then
-        return 1
-    fi
-
-    if ! _github_mcp_git_path "${git_dir_raw}" "${worktree_root}"; then
-        return 1
-    fi
-    local git_dir="${_GITHUB_MCP_PHYSICAL}"
-    if ! _github_mcp_git_path "${common_dir_raw}" "${worktree_root}"; then
-        return 1
-    fi
-    local common_dir="${_GITHUB_MCP_PHYSICAL}"
-
-    if [[ "${git_dir%/*}" != "${common_dir}/worktrees" ]]; then
-        return 1
-    fi
-
     _github_mcp_git_capture "${worktree_root}" worktree list --porcelain
     if [[ "${_GITHUB_MCP_STATUS}" != "0" ]]; then
         return 1
@@ -282,49 +228,6 @@ github_mcp_resolve_config() {
         return 1
     fi
     local candidate="${_GITHUB_MCP_PHYSICAL}"
-    if [[ "${candidate}" == "${worktree_root}" ]]; then
-        return 1
-    fi
-    if [[ ! -e "${candidate}/.git" ]]; then
-        return 1
-    fi
-
-    _github_mcp_git_capture "${candidate}" rev-parse --is-bare-repository --is-inside-work-tree --git-common-dir
-    if [[ "${_GITHUB_MCP_STATUS}" != "0" ]]; then
-        return 1
-    fi
-    local candidate_bare=""
-    local candidate_inside=""
-    local candidate_common_raw=""
-    {
-        IFS= read -r candidate_bare
-        IFS= read -r candidate_inside
-        IFS= read -r candidate_common_raw
-    } <<< "${_GITHUB_MCP_OUT}"
-    if [[ "${candidate_bare}" != "false" ]] || [[ "${candidate_inside}" != "true" ]] || [[ -z "${candidate_common_raw}" ]]; then
-        return 1
-    fi
-    if ! _github_mcp_git_path "${candidate_common_raw}" "${candidate}"; then
-        return 1
-    fi
-    if [[ "${_GITHUB_MCP_PHYSICAL}" != "${common_dir}" ]]; then
-        return 1
-    fi
-
-    _github_mcp_git_capture "${candidate}" rev-parse --show-toplevel
-    if [[ "${_GITHUB_MCP_STATUS}" != "0" ]]; then
-        return 1
-    fi
-    local candidate_top="${_GITHUB_MCP_OUT}"
-    if [[ -z "${candidate_top}" ]]; then
-        return 1
-    fi
-    if ! _github_mcp_physical_dir "${candidate_top}"; then
-        return 1
-    fi
-    if [[ "${_GITHUB_MCP_PHYSICAL}" != "${candidate}" ]]; then
-        return 1
-    fi
 
     local main_config=""
     if main_config=$(_github_mcp_find_config "${candidate}" "${host}" "${config_name}"); then
