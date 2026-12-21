@@ -27,7 +27,10 @@ if [[ -n "${CONFIG_FILE:-}" && -f "$CONFIG_FILE" ]]; then
 fi
 
 source "${SCRIPT_DIR}/lib/shell-commands.sh"
-shell_commands_parse "$COMMAND"
+if ! shell_commands_parse "$COMMAND"; then
+    printf '%s\n' 'gh-tooling: Could not parse the Bash command within the parser budget. Split it into smaller commands and retry.' >&2
+    exit 2
+fi
 
 # Per gh command found: its first word index, word count, and its first and
 # second argument ("" when absent).
@@ -93,19 +96,18 @@ gh_command() {
     return 1
 }
 
-# Per gh api command: its arguments one per line, explicit method, and whether
-# a body flag is set.
-GH_API_ARGS=()
+# Per gh api command: positional endpoint, explicit method, and body flag presence.
+GH_API_ENDPOINTS=()
 GH_API_METHODS=()
 GH_API_BODIES=()
 
 #######################################
-# Collect the arguments, -X/--method value and body flags of every gh api command.
+# Collect the first positional endpoint and the options that affect the method.
 # Globals:
-#   GH_*, SHELL_CMD_WORDS (read); GH_API_ARGS, GH_API_METHODS, GH_API_BODIES (set)
+#   GH_*, SHELL_CMD_WORDS (read); GH_API_ENDPOINTS, GH_API_METHODS, GH_API_BODIES (set)
 #######################################
 gh_api_collect() {
-    local i=0 j end group arg args method body
+    local i=0 j end group arg flag value endpoint method body
     while ((i < ${#GH_GROUPS[@]})); do
         j=$((GH_STARTS[i] + 2))
         end=$((GH_STARTS[i] + GH_COUNTS[i]))
@@ -114,24 +116,54 @@ gh_api_collect() {
         if [[ $group != api ]]; then
             continue
         fi
-        args="" method="" body=0
+        endpoint="" method="" body=0
         while ((j < end)); do
             arg=${SHELL_CMD_WORDS[j]}
-            args+=$arg$'\n'
             j=$((j + 1))
             case $arg in
-                -X | --method)
-                    if ((j < end)); then
-                        method=${SHELL_CMD_WORDS[j]}
+                --)
+                    if [[ -z $endpoint ]] && ((j < end)); then
+                        endpoint=${SHELL_CMD_WORDS[j]}
+                    fi
+                    break
+                    ;;
+                --*)
+                    flag=${arg%%=*}
+                    value=${arg#"$flag"}
+                    ;;
+                -?*)
+                    arg=${arg#-}
+                    # Skip leading -i flags so -iX consumes a method, not an endpoint.
+                    while [[ $arg == i* && $arg != i=* ]]; do
+                        arg=${arg#i}
+                    done
+                    flag=${arg:0:1}
+                    value=${arg:1}
+                    ;;
+                *)
+                    if [[ -z $endpoint ]]; then
+                        endpoint=$arg
+                    fi
+                    continue
+                    ;;
+            esac
+            case $flag in
+                X | H | q | t | p | f | F | --method | --header | --jq | --template | --preview | --raw-field | --field | --input | --hostname | --cache)
+                    if [[ -n $value ]]; then
+                        value=${value#=}
+                    elif ((j < end)); then
+                        value=${SHELL_CMD_WORDS[j]}
+                        j=$((j + 1))
                     fi
                     ;;
-                --method=*) method=${arg#--method=} ;;
-                -X=*) method=${arg#-X=} ;;
-                -X*) method=${arg#-X} ;;
-                -f | -F | --field | --raw-field | --input | -f* | -F* | --field=* | --raw-field=* | --input=*) body=1 ;;
+                *) continue ;;
+            esac
+            case $flag in
+                X | --method) method=$value ;;
+                f | F | --raw-field | --field | --input) body=1 ;;
             esac
         done
-        GH_API_ARGS[${#GH_API_ARGS[@]}]=$args
+        GH_API_ENDPOINTS[${#GH_API_ENDPOINTS[@]}]=$endpoint
         GH_API_METHODS[${#GH_API_METHODS[@]}]=$method
         GH_API_BODIES[${#GH_API_BODIES[@]}]=$body
     done
@@ -139,15 +171,15 @@ gh_api_collect() {
 }
 
 #######################################
-# Test whether a gh api command with an argument matching a pattern sends a method.
+# Match a gh api endpoint and explicit method.
 # Arguments:
-#   $1 extended regular expression for the endpoint, matched against each argument.
+#   $1 extended regular expression for the positional endpoint.
 #   $2 HTTP method given with -X/--method.
 #######################################
 gh_api_command() {
     local i=0
-    while ((i < ${#GH_API_ARGS[@]})); do
-        if [[ ${GH_API_ARGS[i]} =~ $1 && ${GH_API_METHODS[i]} == "$2" ]]; then
+    while ((i < ${#GH_API_ENDPOINTS[@]})); do
+        if [[ ${GH_API_ENDPOINTS[i]} =~ $1 && ${GH_API_METHODS[i]} == "$2" ]]; then
             return 0
         fi
         i=$((i + 1))
@@ -156,16 +188,14 @@ gh_api_command() {
 }
 
 #######################################
-# Test whether a gh api GET call has an argument matching a pattern. GET is
-# explicit, or the default when no write method and no body flag is given:
-# -f/-F/--field/--raw-field/--input make gh send POST.
+# Match a gh api endpoint with an explicit or inferred GET method.
 # Arguments:
-#   $1 extended regular expression for the endpoint, matched against each argument.
+#   $1 extended regular expression for the positional endpoint.
 #######################################
 gh_api_read() {
     local i=0
-    while ((i < ${#GH_API_ARGS[@]})); do
-        if [[ ${GH_API_ARGS[i]} =~ $1 ]]; then
+    while ((i < ${#GH_API_ENDPOINTS[@]})); do
+        if [[ ${GH_API_ENDPOINTS[i]} =~ $1 ]]; then
             case ${GH_API_METHODS[i]} in
                 GET) return 0 ;;
                 POST | PATCH | PUT | DELETE | HEAD | OPTIONS | TRACE | CONNECT) ;;
