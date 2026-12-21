@@ -30,7 +30,8 @@
         "GITHUB_MCP_HOST": "codex"
       },
       "env_vars": [
-        "CODEX_HOME"
+        "CODEX_HOME",
+        "MCP_GH_TOOLING_CONFIG"
       ]
     },
     "gh-tooling-write": {
@@ -45,7 +46,8 @@
         "GITHUB_MCP_HOST": "codex"
       },
       "env_vars": [
-        "CODEX_HOME"
+        "CODEX_HOME",
+        "MCP_GH_TOOLING_CONFIG"
       ]
     }
   },

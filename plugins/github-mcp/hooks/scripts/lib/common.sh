@@ -19,16 +19,15 @@
 #   CONFIG_FILE - Path to loaded config file (or empty)
 #   ENFORCE_MCP_TOOLS - Whether to enforce MCP tools (true/false)
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-dirs.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-resolve.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/block-message.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-file.sh"
 
 #######################################
 # Resolve the active host and project directory from hook input.
-# Claude Code provides CLAUDE_PROJECT_DIR, which selects claude even when
-# GITHUB_MCP_HOST is exported in the shell. Otherwise GITHUB_MCP_HOST=pi or
-# codex names the host, and codex is assumed. Codex and pi provide cwd in the
-# JSON payload.
+# GITHUB_MCP_HOST of pi or codex names the host and ignores CLAUDE_PROJECT_DIR.
+# Otherwise a nonempty CLAUDE_PROJECT_DIR selects claude, and codex is assumed.
+# Claude Code anchors on CLAUDE_PROJECT_DIR; Codex and pi on the payload cwd.
 # Globals:
 #   CLAUDE_PROJECT_DIR, GITHUB_MCP_HOST (read); HOOK_HOST, PROJECT_DIR (set)
 # Arguments:
@@ -37,10 +36,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../../shared/config-file.sh"
 resolve_hook_context() {
     local input="${1:-}"
 
-    if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
-        HOOK_HOST="claude"
-    elif [[ "${GITHUB_MCP_HOST:-}" == "pi" || "${GITHUB_MCP_HOST:-}" == "codex" ]]; then
+    if [[ "${GITHUB_MCP_HOST:-}" == "pi" || "${GITHUB_MCP_HOST:-}" == "codex" ]]; then
         HOOK_HOST="${GITHUB_MCP_HOST}"
+    elif [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
+        HOOK_HOST="claude"
     else
         HOOK_HOST="codex"
     fi
@@ -56,11 +55,10 @@ resolve_hook_context() {
 }
 
 #######################################
-# Find a project config in the host config directories, in the order
-# github_mcp_config_dirs gives for the active host, then in the project root.
-# First match wins.
+# Find the project config through the shared config resolver.
 # Globals:
-#   PROJECT_DIR, HOOK_HOST (read); CONFIG_FILE (set, empty when none found)
+#   PROJECT_DIR, HOOK_HOST, MCP_GH_TOOLING_CONFIG (read); CONFIG_FILE (set,
+#   empty when no config is found or the override file is missing)
 # Arguments:
 #   $1 config prefix, e.g. gh-tooling for .mcp-gh-tooling.json.
 #######################################
@@ -68,19 +66,21 @@ find_mcp_config() {
     local config_prefix="$1"
     CONFIG_FILE=""
 
-    [[ -z "${PROJECT_DIR:-}" ]] && return 0
+    local status=0
+    local config_path=""
+    config_path=$(github_mcp_resolve_config "${PROJECT_DIR:-}" "${HOOK_HOST:-}" ".mcp-${config_prefix}.json") || status=$?
 
-    local dir
-    while IFS= read -r dir; do
-        if [[ -f "${PROJECT_DIR}/${dir}/.mcp-${config_prefix}.json" ]]; then
-            CONFIG_FILE="${PROJECT_DIR}/${dir}/.mcp-${config_prefix}.json"
+    case "${status}" in
+        0)
+            CONFIG_FILE="${config_path}"
+            ;;
+        1|2)
             return 0
-        fi
-    done < <(github_mcp_config_dirs "${HOOK_HOST:-claude}")
-
-    if [[ -f "${PROJECT_DIR}/.mcp-${config_prefix}.json" ]]; then
-        CONFIG_FILE="${PROJECT_DIR}/.mcp-${config_prefix}.json"
-    fi
+            ;;
+        *)
+            return "${status}"
+            ;;
+    esac
 }
 
 #######################################
@@ -113,7 +113,7 @@ load_mcp_config() {
     local config_prefix="$1"
     ENFORCE_MCP_TOOLS="true"
 
-    find_mcp_config "$config_prefix"
+    find_mcp_config "$config_prefix" || return $?
 
     if [[ -n "$CONFIG_FILE" ]]; then
         # Check if MCP tool enforcement is disabled (default: true)

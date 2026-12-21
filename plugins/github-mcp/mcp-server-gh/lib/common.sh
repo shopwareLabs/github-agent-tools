@@ -2,67 +2,62 @@
 # Common utilities for gh-tooling MCP server
 # Provides input validation and repo resolution helpers
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../shared/config-dirs.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/config-resolve.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/config-file.sh"
 
 #######################################
-# Locate .mcp-gh-tooling.json. MCP_GH_TOOLING_CONFIG wins outright; otherwise
-# the last existing file of the list wins: project root, editor directories,
-# then the host directories of github_mcp_config_dirs in reverse, so the
-# active host's directory is checked last.
+# Locate .mcp-gh-tooling.json through the shared config resolver. The anchor is
+# the explicit PROJECT_ROOT override, else CLAUDE_PROJECT_DIR for hosts other
+# than pi and codex, else the process working directory.
 # Globals:
-#   MCP_GH_TOOLING_CONFIG, GITHUB_MCP_HOST (read); GH_TOOLING_CONFIG_FILE (set)
+#   MCP_GH_TOOLING_CONFIG, GITHUB_MCP_HOST, CLAUDE_PROJECT_DIR (read);
+#   GH_TOOLING_CONFIG_FILE (set)
 # Arguments:
-#   $1 project root, $2 log line when no config is found.
+#   $1 explicit PROJECT_ROOT override, may be empty;
+#   $2 log line when no config is found.
+# Returns:
+#   0 when a config is selected, none exists, or the override file is missing;
+#   the resolver's status otherwise.
 #######################################
 _load_gh_config() {
-    local project_root="$1"
+    local project_root_override="$1"
     local no_config_message="$2"
     local config_name=".mcp-gh-tooling.json"
 
-    if [[ -n "${MCP_GH_TOOLING_CONFIG:-}" ]]; then
-        if [[ -f "${MCP_GH_TOOLING_CONFIG}" ]]; then
-            GH_TOOLING_CONFIG_FILE="${MCP_GH_TOOLING_CONFIG}"
-            log "INFO" "Config from MCP_GH_TOOLING_CONFIG: ${GH_TOOLING_CONFIG_FILE}"
+    local anchor="${project_root_override}"
+    if [[ -z "${anchor}" ]]; then
+        if [[ "${GITHUB_MCP_HOST:-}" == "pi" || "${GITHUB_MCP_HOST:-}" == "codex" ]]; then
+            anchor="$(pwd)"
+        elif [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
+            anchor="${CLAUDE_PROJECT_DIR}"
         else
+            anchor="$(pwd)"
+        fi
+    fi
+
+    local status=0
+    local config_path=""
+    config_path=$(github_mcp_resolve_config "${anchor}" "${GITHUB_MCP_HOST:-}" "${config_name}") || status=$?
+
+    case "${status}" in
+        0)
+            export GH_TOOLING_CONFIG_FILE="${config_path}"
+            if [[ -n "${MCP_GH_TOOLING_CONFIG:-}" ]]; then
+                log "INFO" "Config from MCP_GH_TOOLING_CONFIG: ${GH_TOOLING_CONFIG_FILE}"
+            else
+                log "INFO" "Found config: ${GH_TOOLING_CONFIG_FILE}"
+            fi
+            ;;
+        1)
+            log "INFO" "${no_config_message}"
+            ;;
+        2)
             log "WARN" "MCP_GH_TOOLING_CONFIG set but file not found: ${MCP_GH_TOOLING_CONFIG}"
-        fi
-        return 0
-    fi
-
-    local -a locations=(
-        "${project_root}/${config_name}"
-        "${project_root}/.aiassistant/${config_name}"
-        "${project_root}/.amazonq/${config_name}"
-        "${project_root}/.cline/${config_name}"
-        "${project_root}/.cursor/${config_name}"
-        "${project_root}/.kiro/${config_name}"
-        "${project_root}/.windsurf/${config_name}"
-        "${project_root}/.zed/${config_name}"
-    )
-
-    local -a host_dirs=()
-    local dir
-    while IFS= read -r dir; do
-        host_dirs+=("${dir}")
-    done < <(github_mcp_config_dirs "${GITHUB_MCP_HOST:-}")
-
-    local i
-    for (( i = ${#host_dirs[@]} - 1; i >= 0; i-- )); do
-        locations+=("${project_root}/${host_dirs[i]}/${config_name}")
-    done
-
-    local loc
-    for loc in "${locations[@]}"; do
-        if [[ -f "${loc}" ]]; then
-            GH_TOOLING_CONFIG_FILE="${loc}"
-            log "INFO" "Found config: ${loc}"
-        fi
-    done
-
-    if [[ -z "${GH_TOOLING_CONFIG_FILE}" ]]; then
-        log "INFO" "${no_config_message}"
-    fi
+            ;;
+        *)
+            return "${status}"
+            ;;
+    esac
 }
 
 #######################################

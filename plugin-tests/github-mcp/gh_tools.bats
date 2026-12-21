@@ -253,29 +253,31 @@ Use tools.mcp__gh_tooling__pr_view(...) with number, repo (or repository/owner+r
 
     assert_success
 }
-
-# A GITHUB_MCP_HOST exported in the shell does not override Claude Code: the
-# payload cwd disables enforcement, CLAUDE_PROJECT_DIR opts into API blocking.
+# GITHUB_MCP_HOST=pi or codex ignores a stale CLAUDE_PROJECT_DIR: the stale
+# Claude project disables enforcement, while the payload project opts into API
+# blocking. The hook must load the payload project's host config.
 # Args: $1=GITHUB_MCP_HOST
-claude_project_dir_wins_over_host() {
-    local claude_project="${BATS_TEST_TMPDIR}/claude-project"
+host_wins_over_stale_claude_project_dir() {
+    local stale_project="${BATS_TEST_TMPDIR}/stale-claude-project"
     local payload_project="${BATS_TEST_TMPDIR}/payload-project"
-    write_project_config "$claude_project" ".claude" '{"enforce_mcp_tools": true, "block_api_commands": true}'
-    write_project_config "$payload_project" ".${1}" '{"enforce_mcp_tools": false}'
-    set_hook_env "$1" "$payload_project" "$claude_project"
+    write_project_config "$stale_project" ".claude" '{"enforce_mcp_tools": false}'
+    write_project_config "$payload_project" ".${1}" '{"enforce_mcp_tools": true, "block_api_commands": true}'
+    set_hook_env "$1" "$payload_project" "$stale_project"
 
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/files"
 
     assert_failure 2
-    assert_output --partial "mcp__plugin_github-mcp_gh-tooling__pr_files"
+    assert_output --partial "pr_files"
 }
 
+# Fails when pi honors a stale CLAUDE_PROJECT_DIR and loads the stale Claude config instead of the payload cwd config.
 bats_test_function \
-    --description "CLAUDE_PROJECT_DIR resolves as Claude Code even with GITHUB_MCP_HOST=pi" \
-    -- claude_project_dir_wins_over_host "pi"
+    --description "GITHUB_MCP_HOST=pi beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" \
+    -- host_wins_over_stale_claude_project_dir "pi"
+# Fails when codex honors a stale CLAUDE_PROJECT_DIR and loads the stale Claude config instead of the payload cwd config.
 bats_test_function \
-    --description "CLAUDE_PROJECT_DIR resolves as Claude Code even with GITHUB_MCP_HOST=codex" \
-    -- claude_project_dir_wins_over_host "codex"
+    --description "GITHUB_MCP_HOST=codex beats a stale CLAUDE_PROJECT_DIR and uses the payload cwd config" \
+    -- host_wins_over_stale_claude_project_dir "codex"
 
 @test "Claude prefers a .pi config over the project-root config" {
     local project="${BATS_TEST_TMPDIR}/claude-project"

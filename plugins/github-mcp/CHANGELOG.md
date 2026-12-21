@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Both MCP servers and the enforcement hooks now resolve the configuration file through
+  `shared/config-resolve.sh`. In a linked git worktree with no local configuration, the search
+  repeats at the main worktree root, so a gitignored `.mcp-gh-tooling.json` in the main checkout
+  reaches worktree servers and hooks. Relative and absolute `gitdir:` pointers are accepted and
+  worktree metadata is never modified. A linked worktree's own configuration wins over every
+  main-checkout location, including a malformed or write-disabled file, which is still selected and
+  fails closed. No fallback runs for a submodule, a worktree of a bare repository, a forged `.git`
+  file, a metadata-less worktree, or a worktree of a submodule or separate-git-dir checkout; a git
+  refusal or missing git searches the anchor as-is.
+- Hooks now honor `MCP_GH_TOOLING_CONFIG` and editor configuration directories and resolve the same
+  locations in the same priority order as the servers.
+- The Codex plugin manifest forwards `MCP_GH_TOOLING_CONFIG` to both MCP servers through `env_vars`.
+
+### Changed
+
+- Discovery starts at the git worktree root for an anchor inside a git checkout. **Breaking for**
+  checkouts that keep a config outside the searched host, editor, and root locations: a file such as
+  `packages/foo/.mcp-gh-tooling.json`, read by a server launched in `packages/foo`, is no longer
+  found unless `MCP_GH_TOOLING_CONFIG` selects it. Outside git, discovery searches the anchor as-is.
+- A relative `MCP_GH_TOOLING_CONFIG` value in the servers resolves against the server's project
+  anchor rather than the process working directory. The anchor is an explicit `PROJECT_ROOT`, then
+  a non-empty `CLAUDE_PROJECT_DIR` unless `GITHUB_MCP_HOST` is `pi` or `codex`, then the startup working
+  directory. `PROJECT_ROOT` remains the base for relative `log_file` paths, which can differ from
+  the config search root.
+- In hooks, `GITHUB_MCP_HOST` of `pi` or `codex` now takes precedence over a stale
+  `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the
+  fallback.
+
 ## [7.0.0] - 2026-12-21
 
 ### Added

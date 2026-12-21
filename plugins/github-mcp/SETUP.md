@@ -26,7 +26,8 @@
 
 ### .mcp-gh-tooling.json
 - **Required**: No (the MCP server works without it when gh is authenticated. Configuration is only needed to set a default repository or customize hook behavior.)
-- **Location**: Project root (higher-priority host overrides: `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, `.pi/.mcp-gh-tooling.json`; the active host's directory has the highest priority, then the others in `.claude/`, `.codex/`, `.pi/` order)
+- **Location**: The project root is the recommended location. Higher-priority host overrides are `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, and `.pi/.mcp-gh-tooling.json`; the active host's directory has the highest priority, then the others in `.claude/`, `.codex/`, `.pi/` order. Editor directories and `MCP_GH_TOOLING_CONFIG` also participate in the lookup order documented in the github-mcp README.
+- Linked git worktrees: Keep the configuration in the main checkout's project root. A `.mcp-gh-tooling.json` at a searched location inside a linked worktree shadows every configuration inherited from the main checkout when the host anchors inside the worktree, even if the main file is in a higher-priority host directory.
 - **Schema reference**: `mcp-server-gh/mcp-gh-tooling.schema.json` in the github-mcp plugin
 
 #### Setup Questions

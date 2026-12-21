@@ -23,7 +23,7 @@
     },
     "log_file": {
       "type": "string",
-      "description": "Additional log file path. Relative paths resolve against the project root. The default server.log continues to be written; this file is strictly additive.",
+      "description": "Additional log file path. Relative paths resolve against PROJECT_ROOT: an explicit PROJECT_ROOT, otherwise the server's startup working directory. CLAUDE_PROJECT_DIR does not change this base, which can differ from the config file's search root. The default server.log continues to be written; this file is strictly additive.",
       "examples": [".claude/mcp-gh-tooling.log", "/tmp/mcp-debug.log"]
     },
     "enable_write_server": {
