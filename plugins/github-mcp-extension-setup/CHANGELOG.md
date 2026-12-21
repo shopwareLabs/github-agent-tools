@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The setup reference recommends the project root for a new config and notes that a linked
+  worktree uses the main checkout's file when it has none, while a worktree-local file shadows
+  every inherited setting.
+- The setup skill checks config locations with explicit filesystem tests, stops config creation
+  when a non-empty `MCP_GH_TOOLING_CONFIG` is missing, treats an existing or inherited config as
+  satisfying setup, and defaults a new config in a linked worktree to the main checkout root
+  unless the user confirms the worktree-local root. It no longer offers to edit an inherited
+  config or create a worktree-local copy.
+
 ## [2.1.1] - 2026-12-21
 
 ### Changed

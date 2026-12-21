@@ -37,6 +37,7 @@ plugins/github-mcp/
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
 │   ├── config-dirs.sh                 # github_mcp_config_dirs(): host config directory order for hooks and servers
 │   ├── config-file.sh                 # github_mcp_config_value(): config value reads that report a malformed config instead of falling back
+│   ├── config-resolve.sh              # github_mcp_resolve_config(): shared config lookup across host and editor directories and linked worktrees
 │   ├── api-tool-rules.sh              # github_mcp_api_tool_blocking(), github_mcp_api_tool_rule(), github_mcp_api_effective_method(), github_mcp_api_has_body(), github_mcp_api_graphql_query(): api_read/api endpoint and GraphQL mutation rules for check-api-tools.sh and the servers
 │   └── block-message.sh               # github_mcp_block_message(), rewrite_for_codemode(): block message for hooks and servers
 │
@@ -99,18 +100,11 @@ This plugin provides:
 
 ### Config Loading
 
-The gh-tooling servers load their config with `_load_gh_config()` in `mcp-server-gh/lib/common.sh`:
-- Config is **optional** (works without any config file if `gh` is authenticated)
-- Provides a default repo so `repo` doesn't need to be passed to every tool call
-- Config discovery checks standard locations, including the project root, `.claude/`, `.codex/`,
-  and `.pi/`
-- The host directory order comes from `github_mcp_config_dirs()` in `shared/config-dirs.sh`, which
-  the hooks' `find_mcp_config()` also uses: the active host's directory first, then the others in the
-  fixed order `.claude/`, `.codex/`, `.pi/`. The servers take the host from `GITHUB_MCP_HOST`; any
-  value other than `pi` or `codex` uses the Claude Code order
-- The hooks' `resolve_hook_context()` selects Claude Code whenever `CLAUDE_PROJECT_DIR` is set, then
-  `GITHUB_MCP_HOST` (`pi` or `codex`), and falls back to Codex
-- Write server checks `enable_write_server` flag and returns empty tools list when disabled
+Both MCP servers and the enforcement hooks resolve their configuration through `github_mcp_resolve_config <anchor_dir> <active_host> <config_file_name>` in `shared/config-resolve.sh`:
+- It returns 0 when a config file is found, 1 when no file exists, or 2 when `MCP_GH_TOOLING_CONFIG` is set to a missing file. It writes nothing to stderr; callers keep the existing log lines and globals: `GH_TOOLING_CONFIG_FILE` on the servers and `CONFIG_FILE` in hooks. The servers call it from `_load_gh_config()` in `mcp-server-gh/lib/common.sh`; hooks call it from `find_mcp_config()` in `hooks/scripts/lib/common.sh`.
+- Anchors, host selection, lookup order, and documented limitations are specified in `README.md` §Configuration Priority. Host directory order comes from `github_mcp_config_dirs()` in `shared/config-dirs.sh`.
+- `PROJECT_ROOT` remains exported and is the base for relative `log_file` paths, which can differ from the config search root.
+- The write server checks `enable_write_server` at startup and returns the empty tools list when disabled. Servers resolve their config file at startup; hooks resolve it on every call.
 
 ### Protocol Flow
 
@@ -154,6 +148,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 | Add blocked API endpoint | `shared/api-tool-rules.sh` | - | `github_mcp_api_tool_rule()`, used by `check-api-tools.sh` and both servers |
 | Modify shared hook logic | `hooks/scripts/lib/common.sh` | - | `parse_hook_input()`, `load_mcp_config()`, `block_tool()` |
 | Change the host config directory order | `shared/config-dirs.sh` | - | `github_mcp_config_dirs()`, used by hooks and servers |
+| Change project config lookup | `shared/config-resolve.sh` | `mcp-server-gh/lib/common.sh`, `hooks/scripts/lib/common.sh` | `github_mcp_resolve_config()`, project anchors, linked-worktree fallback |
 | Modify Claude Code registration | `.mcp.json` | `.claude-plugin/plugin.json` | `${CLAUDE_PLUGIN_ROOT}` |
 | Modify Codex registration | `.codex-plugin/plugin.json` | - | Inline `mcpServers`, inherited project cwd |
 | Disable hook enforcement | `.mcp-gh-tooling.json` | - | `enforce_mcp_tools: false` |
@@ -233,9 +228,11 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `api_read_restriction.bats` | `api_read`'s GET-only method allow-list versus `api`'s full method access |
 | `api_tool_server_enforcement.bats` | `block_api_tool_read`/`block_api_tool_write` enforced by the servers on a `tools/call`, with no host hook, including GraphQL mutations |
 | `check_api_tools.bats` | Dedicated API-tool enforcement for the Claude Code tool namespace and the sanitized one Codex and pi share, for REST endpoints and GraphQL mutations |
+| `config_entry_points.bats` | Shared config resolution wiring through both MCP servers and the SessionStart and PreToolUse hooks: per-host anchor selection including the real Codex `PLUGIN_ROOT` hook environment with a stale `CLAUDE_PROJECT_DIR`, server anchor precedence, override pass-through including missing overrides, relative `log_file` base, one linked-worktree inherited config with write tools and the enabled SessionStart section, write-disabled config, and malformed-config fail-closed behavior |
+| `config_resolver.bats` | `github_mcp_resolve_config` on throwaway git fixtures: standard and relative-pointer linked worktrees including paths with spaces, worktree subdirectory anchors, main-checkout bounds, host/editor/root priority, symlinked, trailing-slash, and case-differing anchors, bare-first-record rejection and stop-at-first-record, non-standard worktree layouts with decoys, override handling, git failure, and inherited git environment variables |
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
 | `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
-| `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution |
+| `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution, including `GITHUB_MCP_HOST` taking precedence over a stale `CLAUDE_PROJECT_DIR` in hooks |
 | `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view`/`field-list` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |
 | `read_tools_escape_sequences.bats` | ANSI escape-sequence stripping and byte-for-byte downloads across `job_logs`, `api`, `repo_file` |

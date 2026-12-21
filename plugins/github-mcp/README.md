@@ -155,23 +155,36 @@ With enforcement disabled:
 | `block_api_tool_read`  | boolean | `false` | When `true`, the read server's `api_read` tool blocks requests to endpoints that have a dedicated read MCP tool, suggesting the dedicated tool instead.                                                                                                                                                                                                  |
 | `block_api_tool_write` | boolean | `false` | When `true`, the write server's `api` tool blocks requests to endpoints that have a dedicated write MCP tool and GraphQL mutations whose root field has one, suggesting the dedicated tool instead.                                                                                                                                                        |
 | `labels`               | object  | --      | Label name to description mapping. Injected into the SessionStart prompt so the model understands label semantics when adding, removing, or suggesting labels.                                                                                                                                                                                           |
-| `log_file`             | string  | --      | Additional log file path. Relative paths resolve against the project root.                                                                                                                                                                                                                                                                               |
+| `log_file`             | string  | --      | Additional log file path. Relative paths resolve against `PROJECT_ROOT`: an explicit `PROJECT_ROOT`, otherwise the server's startup working directory. `CLAUDE_PROJECT_DIR` does not change this base, which can differ from the config search root.                                                                                                                                                                                                                                                                                                       |
 
 ### Configuration Priority
 
-Configuration is loaded in the following priority order:
+Both MCP servers and the enforcement hooks resolve one configuration file with the same priority order. The server project anchor is an explicit `PROJECT_ROOT` when present in the server environment (the Codex manifest forwards only `CODEX_HOME` and `MCP_GH_TOOLING_CONFIG`), else a non-empty `CLAUDE_PROJECT_DIR` unless `GITHUB_MCP_HOST` is `pi` or `codex`, else the startup working directory. Hooks select their host in this order: `GITHUB_MCP_HOST` of `pi` or `codex` names it, otherwise a non-empty `PLUGIN_ROOT` in the Codex hook environment selects Codex, otherwise a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, otherwise Codex is the fallback. Claude Code hooks anchor on `CLAUDE_PROJECT_DIR`; Codex and pi hooks anchor on the payload `cwd`. Hooks never read `PROJECT_ROOT`.
 
-1. **Environment variable**: `MCP_GH_TOOLING_CONFIG`
-2. **Config file discovery** (checked in order, last found wins):
-   - `.mcp-gh-tooling.json` (project root, base config)
-   - `.aiassistant/.mcp-gh-tooling.json` (JetBrains AI Assistant)
-   - `.amazonq/.mcp-gh-tooling.json` (Amazon Q Developer)
-   - `.cline/.mcp-gh-tooling.json` (Cline)
-   - `.cursor/.mcp-gh-tooling.json` (Cursor AI)
-   - `.kiro/.mcp-gh-tooling.json` (Kiro)
-   - `.windsurf/.mcp-gh-tooling.json` (Windsurf/Codeium)
-   - `.zed/.mcp-gh-tooling.json` (Zed editor)
-   - Host override directories: `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, and `.pi/.mcp-gh-tooling.json`. The active host's directory has the highest priority, followed by the others in the fixed order `.claude/`, `.codex/`, `.pi/`. The servers take the host from `GITHUB_MCP_HOST` (`pi` or `codex`; any other value or none means Claude Code). The enforcement hooks use the same order, then the project root, and take the first match.
+Resolution resolves the anchor to its git worktree root with `git -C <anchor> rev-parse --show-toplevel`; when git fails or is unavailable, it searches the anchor as-is with no fallback. Both servers and hooks apply these rules in order, and the first existing file wins:
+
+1. Environment variable: non-empty `MCP_GH_TOOLING_CONFIG` wins outright. An absolute path is used as written; a relative path resolves against the project anchor. A missing file means no configuration and no discovery fallback: servers log a warning and hooks write it to stderr and use defaults. The pi extension surfaces hook stderr only in a block reason, so session-start and allowed calls do not show the warning. An empty value counts as unset.
+2. Config file discovery (first existing file wins):
+   - Active host directory, then the remaining host directories in the fixed order `.claude/`, `.codex/`, `.pi/`: `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, and `.pi/.mcp-gh-tooling.json`. Servers take the active host from `GITHUB_MCP_HOST` (`pi` or `codex`; any other value or none uses the Claude Code order).
+   - Editor directories in priority order: `.zed/.mcp-gh-tooling.json` (Zed), `.windsurf/.mcp-gh-tooling.json` (Windsurf/Codeium), `.kiro/.mcp-gh-tooling.json` (Kiro), `.cursor/.mcp-gh-tooling.json` (Cursor AI), `.cline/.mcp-gh-tooling.json` (Cline), `.amazonq/.mcp-gh-tooling.json` (Amazon Q Developer), and `.aiassistant/.mcp-gh-tooling.json` (JetBrains AI Assistant).
+   - Project root: `.mcp-gh-tooling.json`.
+3. Linked worktree fallback: when the resolved root has a regular `.git` file and no file was found there, read only the first record from `git -C <root> worktree list --porcelain`. Use that record's `worktree` path as the main checkout root only when the record is not `bare` and that path has a `.git` entry, then repeat the same search there. Later records are never read.
+
+A file wins before JSON parsing, so a malformed local file is selected and fails closed with an error naming the file. A valid config with `enable_write_server: false` is selected and leaves the write server's tool list empty instead of failing. Discovery starts at the git worktree root, so a server launched in `packages/foo` will not read `packages/foo/.mcp-gh-tooling.json` unless `MCP_GH_TOOLING_CONFIG` selects it. One file wins, and worktree and main-checkout results never merge.
+
+Any searched location in a worktree with a local file wins over every main-checkout location, including a lower-priority editor or root location in the worktree beating a higher-priority host location in the main checkout. This precedence follows the selected anchor: a Claude Code session started in the main checkout keeps `CLAUDE_PROJECT_DIR` as its anchor after `EnterWorktree`, so it keeps resolving against the main checkout.
+
+Documented limitations:
+
+- Paths containing newlines are unsupported.
+- Hand-edited, copied, or forged `.git` files and worktree metadata are trusted as Git reports them; the resolver does not validate them separately.
+- Linked worktrees whose first porcelain record is `bare` or names a git directory without a `.git` entry get no inheritance. This covers bare repositories, modern submodules, and `--separate-git-dir` checkouts except one whose git directory is itself named `.git`, which Git reports like a main checkout and does inherit. Local config still works; use `MCP_GH_TOOLING_CONFIG` to select the main checkout's file explicitly.
+- A searched directory that cannot be traversed is treated as absent; discovery continues to the next location or the main checkout.
+- `core.worktree` redirection is not modeled. The fallback uses the path Git reports as the first worktree entry; use `MCP_GH_TOOLING_CONFIG` when the redirected working tree must be selected.
+- When git fails (for example due to `safe.directory`) or is unavailable, discovery searches the anchor as-is.
+- Discovery from a main checkout does not search ancestors or other worktrees. A directory inside an enclosing Git repository that is not its own repository is searched at the enclosing repository's root.
+
+Servers select their config file at startup, then read `repo`, `log_file`, and `enable_write_server` from it. Restart Claude Code, start a new Codex task, or start a new pi session or run `/reload` after changing which config file is selected or changing any startup-read value (`repo`, `log_file`, `enable_write_server`). Hooks resolve config on every call.
 
 **Prerequisites:**
 - `gh` CLI installed: `brew install gh` (macOS) or see [GitHub CLI installation](https://cli.github.com/)
@@ -224,7 +237,7 @@ The write server is **disabled by default**. To enable it, set `enable_write_ser
 
 When disabled, the write server starts but returns an empty tools list, so the agent cannot discover or invoke write tools. This provides a safe default where read operations work out of the box while write operations require explicit opt-in.
 
-After enabling, restart Claude Code or start a new Codex task. `/mcp` should show tools for `gh-tooling-write` alongside `gh-tooling`.
+After enabling, restart Claude Code, start a new Codex task, or start a new pi session or run `/reload`; the servers select their configuration at startup. `/mcp` should show tools for `gh-tooling-write` alongside `gh-tooling`.
 
 Issue-targeted write tools refuse a pull request number instead of changing the pull request; see [REFERENCE.md](./REFERENCE.md) §Issue Number Checks for the affected tools and their behavior.
 
@@ -265,7 +278,7 @@ Blocks bash commands that match known `gh` subcommands and redirects to the corr
 
 Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools, or GraphQL mutations whose root field has a dedicated write tool. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `shared/api-tool-rules.sh`, which `hooks/scripts/check-api-tools.sh` and both servers call.
 
-The servers apply the same endpoint rules themselves, before the tool runs, so an MCP client that runs none of these hooks gets the same block message as an error result. The servers read the flags and `enforce_mcp_tools` on every call, from the config file they found at startup (see [Configuration Priority](#configuration-priority) for the lookup order); the hook looks the file up on every call.
+The servers apply the same endpoint rules themselves, before the tool runs, so an MCP client that runs none of these hooks gets the same block message as an error result. The servers read the flags and `enforce_mcp_tools` on every call, from the config file selected at startup (see [Configuration Priority](#configuration-priority) for the lookup order); the hooks resolve it on every call with the same priority.
 
 On pi, the extension's `tool_call` handler runs `check-gh-tools.sh` and `check-api-tools.sh` and
 blocks the call when a script exits `2`. This covers calls a `codemode` script makes too: a blocked
@@ -412,7 +425,7 @@ documentation asks, because pi loads the extension against its own copy and does
   `.pi/mcp.json`) overrides the extension's registration — this is how to change the exposure pi
   gives the server. The entry needs its own `command`, since it does not inherit the extension's,
   and must set `env: {"GITHUB_MCP_HOST": "pi"}`; without it the server uses the Claude Code config
-  order while the hooks use pi's. An override that sets another exposure (`deferred` or `direct`) is
+  order and anchor while the hooks use pi's. An override that sets another exposure (`deferred` or `direct`) is
   unsupported, because `hooks/prompts/host-pi.md` and the block message direct the model to
   `codemode` calls.
 - The servers need bash 5.1+ and jq 1.7+ on the `PATH` pi runs with.
@@ -441,15 +454,22 @@ Seven read tools need `fields` before a filter has JSON to run on, and `issue_vi
 
 ### Write Server Not Showing Tools
 
-1. Verify `enable_write_server` is set to `true` in `.mcp-gh-tooling.json`
-2. Restart Claude Code or start a new Codex task after changing the config
+1. Verify `enable_write_server` is set to `true` in the selected `.mcp-gh-tooling.json`
+2. Restart the host after selecting a different config file or changing a startup-read value (see [Configuration Priority](#configuration-priority))
 3. Check `/mcp` -- `gh-tooling-write` should be listed with tools
+
+### Config File Not Discovered
+
+1. Confirm the project anchor and selected file as described in [Configuration Priority](#configuration-priority). A config outside the searched locations, such as `packages/foo/.mcp-gh-tooling.json` in a checkout, is not read unless `MCP_GH_TOOLING_CONFIG` selects it.
+2. Check `MCP_GH_TOOLING_CONFIG`: an empty value counts as unset, and a missing non-empty path yields no config with no discovery fallback (servers log a warning, hooks write it to stderr and use defaults, and pi does not show the warning on session-start or allowed calls). A relative path resolves against the project anchor. A malformed selected config fails with an error naming the file.
+3. Restart the host after changing the selected file or a startup-read value, as described under [Configuration Priority](#configuration-priority); hooks resolve the config on every call.
 
 ## Dependencies
 
 - **bash** (5.1+) — the MCP servers refuse to start below this and say so on stderr. macOS ships 3.2 as `/bin/bash` and no install replaces it, so a Mac needs a newer bash on the `PATH` the host launches the server with.
 - **jq** (1.7+) — below this, tool argument validation is skipped, so the servers refuse to start rather than validate less than they claim.
 - **gh** CLI (GitHub CLI, authenticated) — `project_status_set` needs 2.97.0+, the first release whose `gh project item-edit` takes `--url`, `--field`, and `--value`.
+- git (optional): config discovery uses `git rev-parse` and `git worktree list` to find the worktree root and main checkout. Without git, discovery searches the anchor as-is.
 
 ## License
 

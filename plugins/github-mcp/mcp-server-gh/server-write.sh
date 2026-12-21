@@ -13,6 +13,7 @@ MCP_CONFIG_FILE="${SCRIPT_DIR}/config-write.json"
 MCP_TOOLS_LIST_FILE="${SCRIPT_DIR}/tools-write.json"
 MCP_LOG_FILE="${SCRIPT_DIR}/server-write.log"
 
+PROJECT_ROOT_OVERRIDE="${PROJECT_ROOT:-}"
 PROJECT_ROOT="${PROJECT_ROOT:-$(pwd)}"
 
 export SCRIPT_DIR SHARED_DIR MCP_CONFIG_FILE MCP_TOOLS_LIST_FILE MCP_LOG_FILE PROJECT_ROOT
@@ -68,7 +69,7 @@ source "${SCRIPT_DIR}/lib/project.sh"
 
 trap 'log "ERROR" "Unexpected error on line ${LINENO}"' ERR
 
-_load_gh_config "${PROJECT_ROOT}" "No .mcp-gh-tooling.json found - write server disabled (no config)"
+_load_gh_config "${PROJECT_ROOT_OVERRIDE}" "No .mcp-gh-tooling.json found - write server disabled (no config)"
 _read_gh_config
 _check_write_enabled
 _gh_require_tools_list

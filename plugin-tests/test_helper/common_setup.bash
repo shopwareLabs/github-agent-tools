@@ -12,15 +12,25 @@ _get_repo_root() {
 
 REPO_ROOT="$(_get_repo_root)"
 
-# The hooks select their host from GITHUB_MCP_HOST; a value from the developer's
-# shell would change their behavior. Tests that need a host set it explicitly.
+# The hooks and servers select their host and project anchor from
+# GITHUB_MCP_HOST, PLUGIN_ROOT, CLAUDE_PROJECT_DIR, MCP_GH_TOOLING_CONFIG, and
+# PROJECT_ROOT. Values from the developer's shell would redirect config lookup.
+# Tests that need any of them set it explicitly.
 unset GITHUB_MCP_HOST
-
-# The servers honor MCP_GH_TOOLING_CONFIG and PROJECT_ROOT ahead of project
-# config locations; values from the developer's shell would redirect config
-# lookup. Tests that need either set them explicitly.
+unset PLUGIN_ROOT
+unset CLAUDE_PROJECT_DIR
 unset MCP_GH_TOOLING_CONFIG
 unset PROJECT_ROOT
+
+# Keep git from discovering repositories above the per-run temp root, which
+# would leak a developer checkout above the test directory into git discovery.
+if [[ -n "${BATS_RUN_TMPDIR:-}" ]] && [[ -d "${BATS_RUN_TMPDIR}" ]]; then
+    _git_ceiling_dir=$(cd "${BATS_RUN_TMPDIR}" && pwd -P)
+    export GIT_CEILING_DIRECTORIES="${_git_ceiling_dir}"
+    unset _git_ceiling_dir
+else
+    unset GIT_CEILING_DIRECTORIES
+fi
 
 # Load BATS helper libraries
 load "${REPO_ROOT}/.bats/bats-support/load"

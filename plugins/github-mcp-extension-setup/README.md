@@ -38,7 +38,7 @@ The root `@shopwarelabs/github-agent-tools` package ships this skill. From the p
 |------------------------------------|---------------------------|---------------|
 | `setting-up-github-mcp-extension`  | "set up github-mcp"       | `github-mcp`  |
 
-The skill checks prerequisites (`gh`, `jq`), creates or updates `.mcp-gh-tooling.json`, pre-approves the MCP tool permissions in `.claude/settings.local.json` on Claude Code, validates the result, and reports the remaining host-specific manual steps.
+The skill checks prerequisites (`gh`, `jq`), creates a missing `.mcp-gh-tooling.json`, recognizes an existing or inherited config, pre-approves the MCP tool permissions in `.claude/settings.local.json` on Claude Code, validates the result, and reports the remaining host-specific manual steps.
 
 ## 🔗 How it stays in sync
 

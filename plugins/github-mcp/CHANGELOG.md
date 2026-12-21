@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Both MCP servers and the enforcement hooks now resolve the configuration file through
+  `shared/config-resolve.sh`. A linked worktree with no local file inherits a gitignored
+  `.mcp-gh-tooling.json` from the main checkout reported by the first
+  `git worktree list --porcelain` record when that record is not `bare` and its path has a
+  `.git` entry. Relative and absolute `gitdir:` pointers are accepted. Any local config
+  takes precedence, including a lower-priority editor or root location in the worktree over
+  a higher-priority host location in the main checkout, and results never merge. Bare
+  repositories, modern submodules, and `--separate-git-dir` checkouts whose git directory is
+  not named `.git` do not inherit; one literally named `.git` is reported like a main checkout
+  and does inherit. Local config still works, and `MCP_GH_TOOLING_CONFIG` selects a file
+  explicitly. `core.worktree`
+  redirection is not modeled, and a failed git call searches the anchor as-is with no
+  fallback.
+- Hooks now honor `MCP_GH_TOOLING_CONFIG` and editor configuration directories and resolve the same
+  locations in the same priority order as the servers.
+- The Codex plugin manifest forwards `MCP_GH_TOOLING_CONFIG` to both MCP servers through `env_vars`.
+
+### Changed
+
+- Discovery starts at the git worktree root for an anchor inside a git checkout. **Breaking for**
+  checkouts that keep a config outside the searched host, editor, and root locations: a file such as
+  `packages/foo/.mcp-gh-tooling.json`, read by a server launched in `packages/foo`, is no longer
+  found unless `MCP_GH_TOOLING_CONFIG` selects it. When git fails or is unavailable, discovery
+  searches the anchor as-is.
+- A relative `MCP_GH_TOOLING_CONFIG` value in the servers resolves against the server's project
+  anchor rather than the process working directory. The anchor is an explicit `PROJECT_ROOT`, then
+  a non-empty `CLAUDE_PROJECT_DIR` unless `GITHUB_MCP_HOST` is `pi` or `codex`, then the startup working
+  directory. `PROJECT_ROOT` remains the base for relative `log_file` paths, which can differ from
+  the config search root.
+- Without `PROJECT_ROOT`, config discovery in the servers now uses a non-empty `CLAUDE_PROJECT_DIR`
+  as its anchor unless `GITHUB_MCP_HOST` is `pi` or `codex`, instead of the startup working directory.
+  Outside git, discovery searches that anchor as-is.
+- In hooks, `GITHUB_MCP_HOST` of `pi` or `codex` now takes precedence over a stale
+  `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `PLUGIN_ROOT` in the Codex hook environment selects Codex,
+  then a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the fallback.
+- A missing `MCP_GH_TOOLING_CONFIG` file yields no configuration and no discovery fallback: servers
+  log a warning and hooks write it to stderr before using defaults. The pi extension surfaces hook
+  stderr only in a block reason, so session-start and allowed calls do not show it. An empty value
+  counts as unset.
+
 ## [7.0.0] - 2026-12-21
 
 ### Added
