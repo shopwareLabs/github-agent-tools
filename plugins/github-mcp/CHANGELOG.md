@@ -45,7 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `PLUGIN_ROOT` in the Codex hook environment selects Codex,
   then a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the fallback.
 - A missing `MCP_GH_TOOLING_CONFIG` file yields no configuration and no discovery fallback: servers
-  log a warning and hooks warn on stderr before using defaults. An empty value counts as unset.
+  log a warning and hooks write it to stderr before using defaults. The pi extension surfaces hook
+  stderr only in a block reason, so session-start and allowed calls do not show it. An empty value
+  counts as unset.
 
 ## [7.0.0] - 2026-12-21
 

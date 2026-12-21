@@ -27,8 +27,8 @@ _github_mcp_git_capture() {
 }
 
 #######################################
-# Print a candidate file path when it is an existing file. An unreadable
-# parent directory makes -f false, so that location counts as absent.
+# Print a candidate file path when it is an existing file. A parent directory
+# that cannot be traversed makes -f false, so that location counts as absent.
 # Arguments:
 #   $1 candidate path.
 # Outputs:

@@ -163,7 +163,7 @@ Both MCP servers and the enforcement hooks resolve one configuration file with t
 
 Resolution resolves the anchor to its git worktree root with `git -C <anchor> rev-parse --show-toplevel`; when git fails or is unavailable, it searches the anchor as-is with no fallback. Both servers and hooks apply these rules in order, and the first existing file wins:
 
-1. Environment variable: non-empty `MCP_GH_TOOLING_CONFIG` wins outright. An absolute path is used as written; a relative path resolves against the project anchor. A missing file means no configuration and no discovery fallback: servers log a warning and hooks warn on stderr and use defaults. An empty value counts as unset.
+1. Environment variable: non-empty `MCP_GH_TOOLING_CONFIG` wins outright. An absolute path is used as written; a relative path resolves against the project anchor. A missing file means no configuration and no discovery fallback: servers log a warning and hooks write it to stderr and use defaults. The pi extension surfaces hook stderr only in a block reason, so session-start and allowed calls do not show the warning. An empty value counts as unset.
 2. Config file discovery (first existing file wins):
    - Active host directory, then the remaining host directories in the fixed order `.claude/`, `.codex/`, `.pi/`: `.claude/.mcp-gh-tooling.json`, `.codex/.mcp-gh-tooling.json`, and `.pi/.mcp-gh-tooling.json`. Servers take the active host from `GITHUB_MCP_HOST` (`pi` or `codex`; any other value or none uses the Claude Code order).
    - Editor directories in priority order: `.zed/.mcp-gh-tooling.json` (Zed), `.windsurf/.mcp-gh-tooling.json` (Windsurf/Codeium), `.kiro/.mcp-gh-tooling.json` (Kiro), `.cursor/.mcp-gh-tooling.json` (Cursor AI), `.cline/.mcp-gh-tooling.json` (Cline), `.amazonq/.mcp-gh-tooling.json` (Amazon Q Developer), and `.aiassistant/.mcp-gh-tooling.json` (JetBrains AI Assistant).
@@ -179,7 +179,7 @@ Documented limitations:
 - Paths containing newlines are unsupported.
 - Hand-edited, copied, or forged `.git` files and worktree metadata are trusted as Git reports them; the resolver does not validate them separately.
 - Linked worktrees whose first porcelain record is `bare` or names a git directory without a `.git` entry get no inheritance. This covers bare repositories, modern submodules, and `--separate-git-dir` checkouts except one whose git directory is itself named `.git`, which Git reports like a main checkout and does inherit. Local config still works; use `MCP_GH_TOOLING_CONFIG` to select the main checkout's file explicitly.
-- A searched directory that cannot be read is treated as absent; discovery continues to the next location or the main checkout.
+- A searched directory that cannot be traversed is treated as absent; discovery continues to the next location or the main checkout.
 - `core.worktree` redirection is not modeled. The fallback uses the path Git reports as the first worktree entry; use `MCP_GH_TOOLING_CONFIG` when the redirected working tree must be selected.
 - When git fails (for example due to `safe.directory`) or is unavailable, discovery searches the anchor as-is.
 - Discovery from a main checkout does not search ancestors or other worktrees. A directory inside an enclosing Git repository that is not its own repository is searched at the enclosing repository's root.
@@ -461,7 +461,7 @@ Seven read tools need `fields` before a filter has JSON to run on, and `issue_vi
 ### Config File Not Discovered
 
 1. Confirm the project anchor and selected file as described in [Configuration Priority](#configuration-priority). A config outside the searched locations, such as `packages/foo/.mcp-gh-tooling.json` in a checkout, is not read unless `MCP_GH_TOOLING_CONFIG` selects it.
-2. Check `MCP_GH_TOOLING_CONFIG`: an empty value counts as unset, and a missing non-empty path yields no config with no discovery fallback (servers log a warning; hooks warn on stderr and use defaults). A relative path resolves against the project anchor. A malformed selected config fails with an error naming the file.
+2. Check `MCP_GH_TOOLING_CONFIG`: an empty value counts as unset, and a missing non-empty path yields no config with no discovery fallback (servers log a warning, hooks write it to stderr and use defaults, and pi does not show the warning on session-start or allowed calls). A relative path resolves against the project anchor. A malformed selected config fails with an error naming the file.
 3. Restart the host after changing the selected file or a startup-read value, as described under [Configuration Priority](#configuration-priority); hooks resolve the config on every call.
 
 ## Dependencies

@@ -132,6 +132,23 @@ make_stale_project_fixture() {
     assert_entry_points_no_config "decoy" "${anchor}" "MCP_GH_TOOLING_CONFIG=${missing}"
 }
 
+@test "a missing override warns on stderr in a hook and falls back to defaults" {
+    # Fails when a missing MCP_GH_TOOLING_CONFIG is silent on stderr or fails the hook instead of using defaults.
+    local anchor="${FX_ROOT}/project"
+    local missing="${FX_ROOT}/missing-override.json"
+    local payload context
+
+    mkdir -p "${anchor}" || fail "cannot create ${anchor}"
+    payload=$(jq -nc --arg cwd "${anchor}" '{cwd: $cwd}') || fail "cannot build session payload"
+
+    run_script_in "${SESSION_SCRIPT}" "${anchor}" "${payload}" "MCP_GH_TOOLING_CONFIG=${missing}"
+    [[ "${status}" -eq 0 ]] || fail "session-start failed for a missing override (status ${status}): ${stderr}"
+    [[ "${stderr}" == *"MCP_GH_TOOLING_CONFIG set but file not found: ${missing}"* ]] \
+        || fail "session-start did not warn on stderr for a missing override: ${stderr}"
+    context=$(printf '%s\n' "${output}" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null) || fail "session-start output not parseable for a missing override: ${output}"
+    [[ -n "${context}" ]] || fail "session-start did not fall back to defaults for a missing override: ${output}"
+}
+
 @test "an absolute override is selected by servers and hooks" {
     # Fails when an MCP_GH_TOOLING_CONFIG override is ignored by hooks or servers.
     local anchor="${FX_ROOT}/project"
