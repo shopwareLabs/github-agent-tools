@@ -274,6 +274,8 @@ Injects a directive at the start of every conversation listing all available MCP
 
 Blocks bash commands that match known `gh` subcommands and redirects to the corresponding MCP tool. Acts as a safety net when the SessionStart directive is not followed. Covers both read and write commands.
 
+The hook parses the command line instead of matching its text. It finds `gh` after any separator and inside command substitutions, backticks, process substitutions, subshells, brace groups, function bodies, and loop, `if` and `case` bodies. `gh` in quoted text, comments, redirection targets and heredoc bodies is not a command, except inside a substitution that bash runs there. `gh` started by another command, such as `env`, `xargs` or `bash -c`, is not inspected.
+
 ### Layer 3: MCP API Tool Blocking (PreToolUse)
 
 Optionally blocks the `api_read` and `api` tools when they target endpoints that have dedicated MCP tools, or GraphQL mutations whose root field has a dedicated write tool. Configured separately via `block_api_tool_read` and `block_api_tool_write`. Implemented in `shared/api-tool-rules.sh`, which `hooks/scripts/check-api-tools.sh` and both servers call.

@@ -49,6 +49,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stderr only in a block reason, so session-start and allowed calls do not show it. An empty value
   counts as unset.
 
+### Fixed
+
+- The `gh` command hook parses the bash command line instead of matching its raw text. It now
+  blocks `gh` inside command substitutions, backticks, process substitutions, subshells, brace
+  groups, function bodies, loop, `if` and `case` bodies and substitutions in unquoted heredoc
+  bodies, after `&` and `|&`, after leading redirections and `NAME=value` assignments, and with
+  quoted command words. It no longer blocks literal `gh` text in quotes, comments or heredoc bodies. With
+  `block_api_commands: true`, the method, body flags and endpoint are read from each `gh api`
+  command alone, so a `-f` or `-X` of another command in the line no longer changes its result.
+
 ## [7.0.0] - 2026-12-21
 
 ### Added
