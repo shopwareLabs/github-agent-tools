@@ -129,7 +129,7 @@ make_stale_project_fixture() {
     mkdir -p "${anchor}" || fail "cannot create ${anchor}"
     write_marker_config "${anchor}/.claude/${FX_CONFIG_NAME}" "decoy"
 
-    assert_entry_points_no_config "decoy" "${anchor}" pi "MCP_GH_TOOLING_CONFIG=${missing}"
+    assert_entry_points_no_config "decoy" "${anchor}" "MCP_GH_TOOLING_CONFIG=${missing}"
 }
 
 @test "an absolute override is selected by servers and hooks" {

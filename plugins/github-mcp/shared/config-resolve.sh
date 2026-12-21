@@ -27,7 +27,8 @@ _github_mcp_git_capture() {
 }
 
 #######################################
-# Print a candidate file path when it is an existing file.
+# Print a candidate file path when it is an existing file. An unreadable
+# parent directory makes -f false, so that location counts as absent.
 # Arguments:
 #   $1 candidate path.
 # Outputs:
@@ -119,6 +120,8 @@ _github_mcp_worktree_main_root() {
     if [[ -z "${record_root}" || "${is_bare}" == "true" ]]; then
         return 1
     fi
+    # A separate git directory literally named .git passes this check and inherits;
+    # README §Configuration Priority documents the limitation.
     if [[ ! -e "${record_root%/}/.git" ]]; then
         return 1
     fi
@@ -129,20 +132,8 @@ _github_mcp_worktree_main_root() {
 
 #######################################
 # Resolve the config file for an anchor directory, following linked worktrees.
-#
-# MCP_GH_TOOLING_CONFIG wins before any git call. Otherwise the anchor is
-# resolved to its git worktree root and locations are searched in order: host
-# directories from github_mcp_config_dirs, editor directories, then the root
-# file. When the root has a regular .git file and no config, the first
-# `git worktree list --porcelain` record supplies the main checkout root, which
-# is searched the same way only when the record is not bare and its path has a
-# .git entry. Results never merge.
-#
-# Limitations: newline paths, hand-edited or copied .git metadata, and
-# core.worktree redirection are unsupported. Bare, modern-submodule, and
-# separate-git-dir worktrees get no inheritance; use MCP_GH_TOOLING_CONFIG to
-# select a file explicitly. When git fails or is unavailable, the anchor is
-# searched as-is with no fallback.
+# Override, anchor, lookup order, and documented limitations are specified in
+# plugins/github-mcp/README.md §Configuration Priority.
 # Globals:
 #   MCP_GH_TOOLING_CONFIG (read)
 # Arguments:
@@ -167,6 +158,7 @@ github_mcp_resolve_config() {
         if [[ "${override}" == /* ]]; then
             override_path="${override}"
         else
+            # A relative override needs an anchor; an empty one cannot resolve against cwd.
             if [[ -z "${anchor}" ]]; then
                 return 2
             fi

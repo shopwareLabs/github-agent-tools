@@ -144,7 +144,7 @@ _fx_seed_repo() {
 _fx_add_worktree() {
     local repo="$1"
     local wt="$2"
-    local pointer="${3:-abs}"
+    local pointer="$3"
     local admin rel
 
     mkdir -p "$(dirname "${wt}")" || fail "_fx_add_worktree: cannot create parent of ${wt}"
@@ -160,21 +160,21 @@ _fx_add_worktree() {
 #######################################
 # Add a detached linked worktree to a repository.
 # Arguments:
-#   $1 repository directory, $2 worktree directory, $3 abs or rel (default abs)
+#   $1 repository directory, $2 worktree directory, $3 abs or rel
 #######################################
 add_linked_worktree() {
-    _fx_add_worktree "$1" "$2" "${3:-abs}"
+    _fx_add_worktree "$1" "$2" "$3"
 }
 
 #######################################
 # Create a bare repository with a linked worktree.
 # Arguments:
-#   $1 bare repository directory, $2 worktree directory, $3 abs or rel (default abs)
+#   $1 bare repository directory, $2 worktree directory, $3 abs or rel
 #######################################
 make_bare_with_worktree() {
     local bare="$1"
     local wt="$2"
-    local pointer="${3:-abs}"
+    local pointer="$3"
     local seed="${bare}.seed"
 
     make_repo "${seed}"
@@ -235,7 +235,7 @@ write_config() {
 #######################################
 write_marker_config() {
     local path="$1"
-    local marker="${2:-marker}"
+    local marker="$2"
     local content
 
     content=$(printf '{\n  "enforce_mcp_tools": true,\n  "block_api_commands": true,\n  "block_api_tool_read": true,\n  "enable_write_server": true,\n  "labels": {"marker-%s": "fixture marker"}\n}' "${marker}") || fail "write_marker_config: cannot build config content"
@@ -245,12 +245,12 @@ write_marker_config() {
 #######################################
 # Run the resolver in a fresh strict bash from an unrelated working directory.
 # Arguments:
-#   $1 anchor directory, $2 active host, $3 config file name (default: FX_CONFIG_NAME)
+#   $1 anchor directory, $2 active host
 # Globals:
 #   RESOLVER_FILE, FX_CWD (read); status, output, stderr (set by run)
 #######################################
 run_resolver() {
-    run_resolver_env "$1" "${2:-}" "${3:-${FX_CONFIG_NAME}}"
+    run_resolver_env "$1" "$2" "${FX_CONFIG_NAME}"
 }
 
 #######################################
@@ -328,7 +328,7 @@ STUB
 #######################################
 # Send initialize and one method to a copied MCP server, with a stub gh on PATH.
 # Arguments:
-#   $1 read or write, $2 method, $3 params JSON ("" for none), $4 process cwd
+#   $1 read or write, $2 method, $3 params JSON, $4 process cwd
 #   remaining: VAR=value assignments
 # Globals:
 #   FX_PLUGIN_COPY, FX_GH_BIN, FX_GH_LOG (read); status, output, stderr (set by run)
@@ -350,11 +350,7 @@ server_exchange() {
     _fx_ensure_server_copy
     requests=$(jsonrpc_request "initialize" 1) || fail "server_exchange: cannot build initialize request"
     requests+=$'\n'
-    if [[ -n "${params}" ]]; then
-        requests+=$(jsonrpc_request "${method}" 2 "${params}") || fail "server_exchange: cannot build ${method} request"
-    else
-        requests+=$(jsonrpc_request "${method}" 2) || fail "server_exchange: cannot build ${method} request"
-    fi
+    requests+=$(jsonrpc_request "${method}" 2 "${params}") || fail "server_exchange: cannot build ${method} request"
     : > "${FX_GH_LOG}" || fail "server_exchange: cannot clear gh log"
 
     run --separate-stderr env -u GITHUB_MCP_HOST -u CLAUDE_PROJECT_DIR -u MCP_GH_TOOLING_CONFIG -u PROJECT_ROOT -u MCP_EXTRA_LOG_FILE \
@@ -385,7 +381,7 @@ run_script_in() {
         shift
     done
 
-    run --separate-stderr env -u GITHUB_MCP_HOST -u CLAUDE_PROJECT_DIR -u MCP_GH_TOOLING_CONFIG -u PROJECT_ROOT -u CODEX_PROJECT_DIR -u HOOK_CWD \
+    run --separate-stderr env -u GITHUB_MCP_HOST -u CLAUDE_PROJECT_DIR -u MCP_GH_TOOLING_CONFIG -u PROJECT_ROOT \
         "${env_args[@]}" bash -c '
             cd "$1" || exit 9
             printf "%s" "$2" | bash "$3"
@@ -487,17 +483,13 @@ assert_entry_points_select() {
 #######################################
 # Assert every entry point behaves as having no config, so a present decoy
 # marker config was not selected.
-# Args: $1 marker word, $2 workdir, $3 host (claude/pi/codex), remaining VAR=value
+# Args: $1 marker word, $2 workdir, remaining VAR=value
 #######################################
 assert_entry_points_no_config() {
     local marker="$1"
     local workdir="$2"
-    local host="$3"
-    shift 3
-    local -a env_args=()
-    if [[ "${host}" == "pi" || "${host}" == "codex" ]]; then
-        env_args+=("GITHUB_MCP_HOST=${host}")
-    fi
+    shift 2
+    local -a env_args=("GITHUB_MCP_HOST=pi")
     while (( $# )); do
         env_args+=("$1")
         shift

@@ -193,7 +193,7 @@ setup() {
 }
 
 @test "host directories outrank editor directories, which outrank the project root" {
-    # Fails when the project root or an editor directory is searched before a host directory, or editors before the root.
+    # Fails when the project root or an editor directory is searched before a host directory, or the project root before an editor directory.
     local repo="${FX_ROOT}/repo"
     local wt="${FX_ROOT}/wt"
     local host_config="${repo}/.claude/${FX_CONFIG_NAME}"
@@ -284,7 +284,7 @@ setup() {
 }
 
 @test "a working tree of a modern submodule, a separate-git-dir checkout, or a bare repository gets no inheritance while a standard worktree does" {
-    # Fails when fallback accepts a first record without a .git entry or a bare record, or reads a decoy from a sibling worktree or workspace parent.
+    # Fails when fallback accepts a first record without a .git entry, or reads a decoy from a sibling worktree, workspace parent, host directory, or git directory.
     local base="${FX_ROOT}/nonstd"
     local std_repo="${base}/std/repo"
     local std_wt="${base}/std/wt"
@@ -310,6 +310,7 @@ setup() {
     write_config "${super_dir}/${FX_CONFIG_NAME}" '{}'
     write_config "${super_dir}/.claude/${FX_CONFIG_NAME}" '{}'
     write_config "${sub_sibling}/.claude/${FX_CONFIG_NAME}" '{}'
+    write_config "${super_dir}/.git/modules/submod/${FX_CONFIG_NAME}" '{}'
     run_resolver "${sub_wt}" claude
     assert_resolved_nothing
     run_resolver "${sub_wt}/sub/dir" claude
@@ -319,6 +320,7 @@ setup() {
     add_linked_worktree "${sep_repo}" "${sep_wt}" abs
     write_config "${sep_ws}/.claude/${FX_CONFIG_NAME}" '{}'
     write_config "${base}/sep/${FX_CONFIG_NAME}" '{}'
+    write_config "${sep_ws}/repo.git/${FX_CONFIG_NAME}" '{}'
     run_resolver "${sep_wt}" claude
     assert_resolved_nothing
 
@@ -349,6 +351,8 @@ setup() {
     local anchor="${wt}/sub/dir"
     local anchor_config="${anchor}/${FX_CONFIG_NAME}"
     local git_status
+    local repo2="${FX_ROOT}/repo-nofallback"
+    local wt2="${FX_ROOT}/wt-nofallback"
 
     make_repo "${repo}"
     add_linked_worktree "${repo}" "${wt}" abs
@@ -364,9 +368,12 @@ setup() {
         assert_resolved_nothing
     done
 
+    make_repo "${repo2}"
+    add_linked_worktree "${repo2}" "${wt2}" abs
+    write_config "${repo2}/.claude/${FX_CONFIG_NAME}" '{}'
     make_rev_parse_failing_git
-    run_resolver_env "${wt}/sub" claude "${FX_CONFIG_NAME}" \
-        PATH="${FX_GIT_BIN}:${PATH}" FX_FAKE_WORKTREE_PATH="${repo}"
+    run_resolver_env "${wt2}" claude "${FX_CONFIG_NAME}" \
+        PATH="${FX_GIT_BIN}:${PATH}" FX_FAKE_WORKTREE_PATH="${repo2}"
     assert_resolved_nothing
 }
 
@@ -393,7 +400,7 @@ setup() {
 }
 
 @test "an existing override config wins over project locations" {
-    # Fails when MCP_GH_TOOLING_CONFIG is ignored or discovery runs despite the override.
+    # Fails when MCP_GH_TOOLING_CONFIG is ignored.
     local repo="${FX_ROOT}/repo"
     local wt="${FX_ROOT}/wt"
     local override="${FX_ROOT}/override/${FX_CONFIG_NAME}"

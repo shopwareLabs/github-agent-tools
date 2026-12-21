@@ -16,8 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.git` entry. Relative and absolute `gitdir:` pointers are accepted. Any local config
   takes precedence, including a lower-priority editor or root location in the worktree over
   a higher-priority host location in the main checkout, and results never merge. Bare
-  repositories, modern submodules, and `--separate-git-dir` checkouts do not inherit; local
-  config still works, and `MCP_GH_TOOLING_CONFIG` selects a file explicitly. `core.worktree`
+  repositories, modern submodules, and `--separate-git-dir` checkouts whose git directory is
+  not named `.git` do not inherit; one literally named `.git` is reported like a main checkout
+  and does inherit. Local config still works, and `MCP_GH_TOOLING_CONFIG` selects a file
+  explicitly. `core.worktree`
   redirection is not modeled, and a failed git call searches the anchor as-is with no
   fallback.
 - Hooks now honor `MCP_GH_TOOLING_CONFIG` and editor configuration directories and resolve the same
@@ -43,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CLAUDE_PROJECT_DIR`. Otherwise a non-empty `PLUGIN_ROOT` in the Codex hook environment selects Codex,
   then a non-empty `CLAUDE_PROJECT_DIR` selects Claude Code, and Codex is the fallback.
 - A missing `MCP_GH_TOOLING_CONFIG` file yields no configuration and no discovery fallback: servers
-  log a warning and hooks silently use defaults. An empty value counts as unset.
+  log a warning and hooks warn on stderr before using defaults. An empty value counts as unset.
 
 ## [7.0.0] - 2026-12-21
 

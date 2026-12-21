@@ -61,6 +61,8 @@ resolve_hook_context() {
 # Globals:
 #   PROJECT_DIR, HOOK_HOST, MCP_GH_TOOLING_CONFIG (read); CONFIG_FILE (set,
 #   empty when no config is found or the override file is missing)
+# Outputs:
+#   A missing override file prints a warning on stderr.
 # Arguments:
 #   $1 config prefix, e.g. gh-tooling for .mcp-gh-tooling.json.
 #######################################
@@ -76,7 +78,11 @@ find_mcp_config() {
         0)
             CONFIG_FILE="${config_path}"
             ;;
-        1|2)
+        1)
+            return 0
+            ;;
+        2)
+            printf 'MCP_GH_TOOLING_CONFIG set but file not found: %s\n' "${MCP_GH_TOOLING_CONFIG}" >&2
             return 0
             ;;
         *)
