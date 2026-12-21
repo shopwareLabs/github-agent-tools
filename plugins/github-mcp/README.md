@@ -169,7 +169,23 @@ Resolution runs from the anchor normalized to its git worktree root when the anc
    - Editor directories in priority order: `.zed/.mcp-gh-tooling.json` (Zed), `.windsurf/.mcp-gh-tooling.json` (Windsurf/Codeium), `.kiro/.mcp-gh-tooling.json` (Kiro), `.cursor/.mcp-gh-tooling.json` (Cursor AI), `.cline/.mcp-gh-tooling.json` (Cline), `.amazonq/.mcp-gh-tooling.json` (Amazon Q Developer), and `.aiassistant/.mcp-gh-tooling.json` (JetBrains AI Assistant).
    - Project root: `.mcp-gh-tooling.json`.
 
-A file existing at a location wins before its JSON is parsed, so a malformed or write-disabled local file is still selected and fails closed. Discovery starts at the git worktree root, so a config outside the searched host, editor, and root locations is not found even when anchored in a subdirectory: `packages/foo/.mcp-gh-tooling.json` is not read by a server launched in `packages/foo` unless `MCP_GH_TOOLING_CONFIG` selects it. If a linked git worktree has no file under its search root, the same search repeats at the main worktree root; a worktree file always beats any main-worktree location, including a lower-priority worktree location over a higher-priority main location. A main checkout never reads an ancestor directory or another worktree, and no fallback occurs for a submodule, a bare-repository worktree, a forged `.git` file, a metadata-less worktree, or a worktree of a submodule or separate-git-dir checkout. If git refuses the checkout (for example due to `safe.directory`) or git is unavailable, discovery searches the anchor as-is.
+A file wins before JSON parsing, so a malformed or write-disabled local file is still selected and fails closed.
+Discovery starts at the git worktree root. A server launched in `packages/foo` will not read
+`packages/foo/.mcp-gh-tooling.json` outside the searched locations unless `MCP_GH_TOOLING_CONFIG` selects it.
+
+If no file is found in a linked worktree, discovery can repeat at the main checkout.
+The resolver checks that the worktree's git metadata points back to its `.git` file.
+It uses the physical parent of the common `.git` directory only if Git confirms that the
+parent is the root of a non-bare checkout sharing that directory and has no superproject.
+The two trees' settings never merge. Any file in a searched worktree location wins over
+an inherited file, even one in a higher-priority host directory.
+
+Standard and old-form submodules and their worktrees, bare-repository worktrees,
+forged `.git` files, and worktrees without metadata do not inherit config.
+Separate git directories not named `.git` are excluded. Git metadata cannot distinguish
+a separate git directory named `.git` (for example, `store/.git`) from a standard checkout.
+Discovery from a main checkout does not search ancestors or other worktrees.
+If git fails (for example due to `safe.directory`) or is unavailable, discovery searches the anchor as-is.
 
 Servers select their config file at startup, then read `repo`, `log_file`, and `enable_write_server` from it. Restart Claude Code, start a new Codex task, or start a new pi session or run `/reload` after changing which config file is selected or changing any startup-read value (`repo`, `log_file`, `enable_write_server`). Hooks resolve config on every call.
 
@@ -451,7 +467,7 @@ Seven read tools need `fields` before a filter has JSON to run on, and `issue_vi
 2. If the config is at a searched location inside a linked worktree, it shadows every main-checkout location when the anchor lies inside the worktree. Keep shared settings in the main checkout, or select a file explicitly with `MCP_GH_TOOLING_CONFIG`.
 3. Check `MCP_GH_TOOLING_CONFIG`: an empty value counts as unset, and a non-empty missing path yields no config with no discovery fallback. A relative path resolves against the project anchor.
 4. Restart Claude Code, start a new Codex task, or start a new pi session or run `/reload` after changing which config file is selected or changing any startup-read value (`repo`, `log_file`, `enable_write_server`). Hooks resolve the config on every call.
-5. A git refusal such as `safe.directory` or missing git makes discovery search the anchor as-is. A worktree of a submodule or separate-git-dir checkout has no main-checkout fallback, and a main checkout never reads an ancestor or another worktree.
+5. If you expected a linked worktree to inherit config, check that its layout qualifies under [Configuration Priority](#configuration-priority). When git fails (for example due to `safe.directory`) or is unavailable, discovery searches the anchor as-is. Use `MCP_GH_TOOLING_CONFIG` to select a file explicitly.
 
 ## Dependencies
 

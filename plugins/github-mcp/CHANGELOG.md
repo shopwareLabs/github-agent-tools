@@ -10,14 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Both MCP servers and the enforcement hooks now resolve the configuration file through
-  `shared/config-resolve.sh`. In a linked git worktree with no local configuration, the search
-  repeats at the main worktree root, so a gitignored `.mcp-gh-tooling.json` in the main checkout
-  reaches worktree servers and hooks. Relative and absolute `gitdir:` pointers are accepted and
-  worktree metadata is never modified. A linked worktree's own configuration wins over every
-  main-checkout location, including a malformed or write-disabled file, which is still selected and
-  fails closed. No fallback runs for a submodule, a worktree of a bare repository, a forged `.git`
-  file, a metadata-less worktree, or a worktree of a submodule or separate-git-dir checkout; a git
-  refusal or missing git searches the anchor as-is.
+  `shared/config-resolve.sh`. A linked worktree with no local file can inherit a
+  gitignored `.mcp-gh-tooling.json` from the physical parent of its common `.git`
+  directory. The worktree admin directory must point back to the worktree's `.git`.
+  Git must confirm that the parent is the root of a non-bare worktree, shares the common
+  directory, and has no superproject. Relative and absolute `gitdir:` pointers are
+  accepted, and worktree metadata is never modified. Any local config takes precedence,
+  even if it is malformed or disables the write server.
+  Standard and old-form submodules and their worktrees, bare-repository worktrees,
+  forged `.git` files, and metadata-less worktrees do not inherit config.
+  Separate git directories not named `.git` are excluded. Git metadata cannot distinguish
+  a separate git directory named `.git` from a standard checkout. If git fails or is
+  unavailable, discovery searches the anchor as-is.
 - Hooks now honor `MCP_GH_TOOLING_CONFIG` and editor configuration directories and resolve the same
   locations in the same priority order as the servers.
 - The Codex plugin manifest forwards `MCP_GH_TOOLING_CONFIG` to both MCP servers through `env_vars`.

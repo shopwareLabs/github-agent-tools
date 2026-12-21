@@ -141,8 +141,8 @@ _fx_seed_repo() {
 }
 
 #######################################
-# Add a detached linked worktree and optionally rewrite its .git file to a
-# relative gitdir pointer.
+# Add a detached linked worktree and optionally rewrite its .git file and its
+# admin directory's gitdir backlink to relative pointers.
 # Arguments:
 #   $1 repository directory, $2 worktree directory, $3 abs or rel
 #######################################
@@ -159,6 +159,8 @@ _fx_add_worktree() {
         admin=$(git -C "${wt}" rev-parse --absolute-git-dir) || fail "_fx_add_worktree: cannot read git dir of ${wt}"
         rel=$(_fx_relpath "${wt}" "${admin}") || fail "_fx_add_worktree: cannot compute relative gitdir for ${wt}"
         printf 'gitdir: %s\n' "${rel}" > "${wt}/.git" || fail "_fx_add_worktree: cannot rewrite ${wt}/.git"
+        rel=$(_fx_relpath "${admin}" "${wt}") || fail "_fx_add_worktree: cannot compute relative backlink for ${wt}"
+        printf '%s/.git\n' "${rel}" > "${admin}/gitdir" || fail "_fx_add_worktree: cannot rewrite ${admin}/gitdir"
     fi
 }
 
@@ -204,6 +206,24 @@ make_submodule() {
     git -C "${super_dir}" -c protocol.file.allow=always submodule add -q "${source_repo}" "${sub_path}" || fail "make_submodule: git submodule add failed in ${super_dir}"
     git -C "${super_dir}" commit -q -m "add submodule" || fail "make_submodule: commit failed in ${super_dir}"
     mkdir -p "${super_dir}/${sub_path}/sub/dir" || fail "make_submodule: cannot create submodule sub/dir"
+}
+
+#######################################
+# Create a superproject with an old-form submodule whose checkout holds an
+# embedded .git directory instead of a gitfile.
+# Arguments:
+#   $1 superproject directory, $2 submodule relative path
+#######################################
+make_old_form_submodule() {
+    local super_dir="$1"
+    local sub_path="$2"
+    local sub_dir="${super_dir}/${sub_path}"
+    local module_git_dir="${super_dir}/.git/modules/${sub_path}"
+
+    make_submodule "${super_dir}" "${sub_path}"
+    rm -f "${sub_dir}/.git" || fail "make_old_form_submodule: cannot remove ${sub_dir}/.git"
+    mv "${module_git_dir}" "${sub_dir}/.git" || fail "make_old_form_submodule: cannot move ${module_git_dir}"
+    git config --file "${sub_dir}/.git/config" --unset core.worktree || fail "make_old_form_submodule: cannot clear core.worktree in ${sub_dir}/.git/config"
 }
 
 #######################################

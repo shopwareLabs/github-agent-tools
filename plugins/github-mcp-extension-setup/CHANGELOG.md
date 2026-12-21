@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The setup reference now recommends placing `.mcp-gh-tooling.json` at the project root and warns
-  that a configuration file at a searched location inside a linked git worktree shadows settings
-  inherited from the main checkout when the host anchors inside the worktree.
+- The setup reference recommends the project root for a new config and tells users to edit
+  an inherited file where it was found in the main checkout.
 
-- The setup skill checks inherited main-checkout configuration in a linked worktree and asks before
-  creating a worktree-local file that shadows it.
+- The setup skill reports the inherited config path and treats that config as satisfying setup.
+  If the user asks for different settings, the skill offers to edit the inherited file or,
+  after warning that a local file shadows all inherited settings, to create a worktree-local file.
 
 ## [2.1.1] - 2026-12-21
 

@@ -461,8 +461,8 @@ make_stale_project_fixture() {
     [[ ! -e "${claude_project}/extra.log" ]] || fail "read server resolved relative log_file against CLAUDE_PROJECT_DIR"
 }
 
-@test "each entry point performs one worktree registry lookup for a worktree fallback" {
-    # Fails when an entry point resolves configuration more than once or skips git worktree list on fallback.
+@test "each entry point performs no worktree registry lookup for a worktree fallback" {
+    # Fails when an entry point resolves configuration more than once or reintroduces a git worktree list call on fallback.
     local repo="${FX_ROOT}/repo"
     local wt="${FX_ROOT}/wt"
     local params payload tool_count read_text
@@ -479,7 +479,7 @@ make_stale_project_fixture() {
     read_text=$(printf '%s\n' "${output}" | jq -r '.result.content[0].text // empty' 2>/dev/null) || fail "read server response not parseable"
     [[ "${read_text}" == *pr_comments* ]] || fail "read server did not load marker config"
     assert_git_ran
-    [[ "$(registry_lookups)" -eq 1 ]] || fail "read server performed $(registry_lookups) registry lookups"
+    [[ "$(registry_lookups)" -eq 0 ]] || fail "read server performed $(registry_lookups) registry lookups"
 
     reset_git_log
     server_exchange write tools/list '{}' "${wt}" "GITHUB_MCP_HOST=pi"
@@ -487,7 +487,7 @@ make_stale_project_fixture() {
     tool_count=$(printf '%s\n' "${output}" | jq -r '.result.tools | length' 2>/dev/null) || fail "write server response not parseable"
     [[ "${tool_count}" -gt 0 ]] || fail "write server did not load marker config"
     assert_git_ran
-    [[ "$(registry_lookups)" -eq 1 ]] || fail "write server performed $(registry_lookups) registry lookups"
+    [[ "$(registry_lookups)" -eq 0 ]] || fail "write server performed $(registry_lookups) registry lookups"
 
     reset_git_log
     payload=$(jq -nc --arg cwd "${wt}" '{cwd: $cwd}') || fail "cannot build session payload"
@@ -495,21 +495,21 @@ make_stale_project_fixture() {
     [[ "${status}" -eq 0 ]] || fail "session-start failed (status ${status}): ${stderr}"
     [[ "${output}" == *"marker-one-lookup"* ]] || fail "session-start did not load marker config"
     assert_git_ran
-    [[ "$(registry_lookups)" -eq 1 ]] || fail "session-start performed $(registry_lookups) registry lookups"
+    [[ "$(registry_lookups)" -eq 0 ]] || fail "session-start performed $(registry_lookups) registry lookups"
 
     reset_git_log
     payload=$(jq -nc --arg cwd "${wt}" --arg cmd "gh api repos/owner/repo/pulls/1/comments" '{cwd: $cwd, tool_input: {command: $cmd}}') || fail "cannot build check-gh payload"
     run_script_in "${SCRIPTS_DIR}/check-gh-tools.sh" "${wt}" "${payload}" "GITHUB_MCP_HOST=pi"
     [[ "${status}" -eq 2 ]] || fail "check-gh-tools failed (status ${status}): ${stderr}"
     assert_git_ran
-    [[ "$(registry_lookups)" -eq 1 ]] || fail "check-gh-tools performed $(registry_lookups) registry lookups"
+    [[ "$(registry_lookups)" -eq 0 ]] || fail "check-gh-tools performed $(registry_lookups) registry lookups"
 
     reset_git_log
     payload=$(jq -nc --arg cwd "${wt}" '{cwd: $cwd, tool_name: "mcp__gh_tooling__api_read", tool_input: {endpoint: "repos/owner/repo/pulls/1/comments"}}') || fail "cannot build check-api payload"
     run_script_in "${SCRIPTS_DIR}/check-api-tools.sh" "${wt}" "${payload}" "GITHUB_MCP_HOST=pi"
     [[ "${status}" -eq 2 ]] || fail "check-api-tools failed (status ${status}): ${stderr}"
     assert_git_ran
-    [[ "$(registry_lookups)" -eq 1 ]] || fail "check-api-tools performed $(registry_lookups) registry lookups"
+    [[ "$(registry_lookups)" -eq 0 ]] || fail "check-api-tools performed $(registry_lookups) registry lookups"
 }
 
 @test "resolution leaves worktree metadata untouched through every entry point" {
