@@ -28,12 +28,8 @@ _gh_pr_anchor_fetch() {
         printf -v "${__gh_paf_var}" '%s' "failed to fetch pull request ${__gh_paf_number}: ${__gh_paf_head}"
         return "${__gh_paf_exit}"
     fi
-    if [[ -z "${__gh_paf_head}" || ! "${__gh_paf_head}" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
-        printf -v "${__gh_paf_var}" '%s' "pull request ${__gh_paf_number} response has no valid head SHA"
-        return 1
-    fi
 
-    local __gh_paf_pages="[]" __gh_paf_page=1 __gh_paf_total=0
+    local __gh_paf_pages="[]" __gh_paf_page=1
     while [[ ${__gh_paf_page} -le 30 ]]; do
         local __gh_paf_page_out __gh_paf_page_err __gh_paf_page_exit=0
         _gh_command_output __gh_paf_page_out __gh_paf_page_err \
@@ -53,22 +49,18 @@ _gh_pr_anchor_fetch() {
         fi
         local __gh_paf_count
         __gh_paf_count=$(jq 'length' <<< "${__gh_paf_page_out}")
-        __gh_paf_total=$((__gh_paf_total + __gh_paf_count))
         if [[ ${__gh_paf_count} -lt 100 ]]; then
             break
         fi
-        if [[ ${__gh_paf_page} -ge 30 || ${__gh_paf_total} -ge 3000 ]]; then
+        if [[ ${__gh_paf_page} -ge 30 ]]; then
             break
         fi
         __gh_paf_page=$((__gh_paf_page + 1))
     done
 
     local __gh_paf_result
-    if ! __gh_paf_result=$(jq -nc --arg head_sha "${__gh_paf_head}" --argjson files_pages "${__gh_paf_pages}" \
-        '{head_sha: $head_sha, files_pages: $files_pages}' 2>/dev/null); then
-        printf -v "${__gh_paf_var}" '%s' "could not build anchor validation input for pull request ${__gh_paf_number}"
-        return 1
-    fi
+    __gh_paf_result=$(jq -nc --arg head_sha "${__gh_paf_head}" --argjson files_pages "${__gh_paf_pages}" \
+        '{head_sha: $head_sha, files_pages: $files_pages}')
     printf -v "${__gh_paf_var}" '%s' "${__gh_paf_result}"
 }
 
@@ -213,31 +205,18 @@ _gh_pr_anchor_validate() {
         return 1
     fi
 
-    local __gh_pav_page_count __gh_pav_last_count __gh_pav_complete=false
-    __gh_pav_page_count=$(jq 'length' <<< "${__gh_pav_pages}") || {
-        printf -v "${__gh_pav_var}" '%s' "could not read files pages"
-        return 1
-    }
-    __gh_pav_last_count=$(jq 'if length == 0 then 0 else (.[-1] | length) end' <<< "${__gh_pav_pages}") || {
-        printf -v "${__gh_pav_var}" '%s' "could not read files pages"
-        return 1
-    }
-    if [[ ${__gh_pav_page_count} -gt 0 && ${__gh_pav_last_count} -lt 100 ]]; then
+    local __gh_pav_last_count __gh_pav_complete=false
+    __gh_pav_last_count=$(jq 'if length == 0 then 100 else (.[-1] | length) end' <<< "${__gh_pav_pages}")
+    if [[ ${__gh_pav_last_count} -lt 100 ]]; then
         __gh_pav_complete=true
     fi
 
     local __gh_pav_count __gh_pav_results="" __gh_pav_sep=""
-    __gh_pav_count=$(jq 'length' <<< "${__gh_pav_comments}") || {
-        printf -v "${__gh_pav_var}" '%s' "could not read comments"
-        return 1
-    }
+    __gh_pav_count=$(jq 'length' <<< "${__gh_pav_comments}")
     local __gh_pav_i=0
     while [[ ${__gh_pav_i} -lt ${__gh_pav_count} ]]; do
         local __gh_pav_comment
-        __gh_pav_comment=$(jq -c ".[${__gh_pav_i}]" <<< "${__gh_pav_comments}") || {
-            printf -v "${__gh_pav_var}" '%s' "could not read comment ${__gh_pav_i}"
-            return 1
-        }
+        __gh_pav_comment=$(jq -c ".[${__gh_pav_i}]" <<< "${__gh_pav_comments}")
         local __gh_pav_path __gh_pav_line __gh_pav_side __gh_pav_start_line
         local __gh_pav_start_side __gh_pav_commit
         local __gh_pav_line_json __gh_pav_start_line_json __gh_pav_start_side_json
@@ -258,11 +237,8 @@ _gh_pr_anchor_validate() {
         fi
         if [[ -z "${__gh_pav_status}" ]]; then
             local __gh_pav_file
-            if ! __gh_pav_file=$(jq -c --arg path "${__gh_pav_path}" \
-                '[.[][] | select(.filename == $path)][0] // null' <<< "${__gh_pav_pages}"); then
-                printf -v "${__gh_pav_var}" '%s' "could not read files pages"
-                return 1
-            fi
+            __gh_pav_file=$(jq -c --arg path "${__gh_pav_path}" \
+                '[.[][] | select(.filename == $path)][0] // null' <<< "${__gh_pav_pages}")
             if [[ "${__gh_pav_file}" == "null" ]]; then
                 if [[ "${__gh_pav_complete}" == "true" ]]; then
                     __gh_pav_status=invalid
@@ -324,7 +300,7 @@ _gh_pr_anchor_validate() {
         fi
 
         local __gh_pav_result
-        if ! __gh_pav_result=$(jq -nc \
+        __gh_pav_result=$(jq -nc \
             --argjson index "${__gh_pav_i}" \
             --arg path "${__gh_pav_path}" \
             --argjson line "${__gh_pav_line_json}" \
@@ -335,23 +311,17 @@ _gh_pr_anchor_validate() {
             --arg reason "${__gh_pav_reason}" \
             '{index: $index, path: $path, line: $line, side: $side,
               start_line: $start_line, start_side: $start_side,
-              status: $status, reason: (if $reason == "" then null else $reason end)}' 2>/dev/null); then
-            printf -v "${__gh_pav_var}" '%s' "could not build result for comment ${__gh_pav_i}"
-            return 1
-        fi
+              status: $status, reason: (if $reason == "" then null else $reason end)}')
         __gh_pav_results+="${__gh_pav_sep}${__gh_pav_result}"
         __gh_pav_sep=","
         __gh_pav_i=$((__gh_pav_i + 1))
     done
 
     local __gh_pav_report
-    if ! __gh_pav_report=$(jq -nc \
+    __gh_pav_report=$(jq -nc \
         --arg head_sha "${__gh_pav_head}" \
         --argjson files_complete "${__gh_pav_complete}" \
         --argjson results "[${__gh_pav_results}]" \
-        '{head_sha: $head_sha, files_complete: $files_complete, results: $results}' 2>/dev/null); then
-        printf -v "${__gh_pav_var}" '%s' "could not build validation report"
-        return 1
-    fi
+        '{head_sha: $head_sha, files_complete: $files_complete, results: $results}')
     printf -v "${__gh_pav_var}" '%s' "${__gh_pav_report}"
 }

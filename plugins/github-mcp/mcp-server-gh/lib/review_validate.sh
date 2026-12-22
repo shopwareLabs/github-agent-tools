@@ -66,18 +66,8 @@ tool_pr_review_validate() {
     fi
 
     local head_sha files_pages report
-    if ! head_sha=$(echo "${fetch_out}" | jq -r '.head_sha // empty' 2>/dev/null); then
-        echo "Error: pr_review_validate: malformed pull request validation input"
-        return 1
-    fi
-    if ! files_pages=$(echo "${fetch_out}" | jq -c '.files_pages // empty' 2>/dev/null); then
-        echo "Error: pr_review_validate: malformed pull request validation input"
-        return 1
-    fi
-    if [[ -z "${head_sha}" || -z "${files_pages}" ]]; then
-        echo "Error: pr_review_validate: malformed pull request validation input"
-        return 1
-    fi
+    head_sha=$(echo "${fetch_out}" | jq -r '.head_sha // empty')
+    files_pages=$(echo "${fetch_out}" | jq -c '.files_pages // empty')
 
     if ! _gh_pr_anchor_validate report "${head_sha}" "${files_pages}" "${comments_json}"; then
         echo "Error: pr_review_validate: ${report}"

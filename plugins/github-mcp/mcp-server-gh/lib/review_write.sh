@@ -170,12 +170,8 @@ tool_pr_review_submit() {
         return 1
     fi
     local head_sha files_pages
-    if ! head_sha=$(printf '%s' "${fetch_out}" | jq -er '.head_sha // empty' 2>/dev/null) \
-        || ! files_pages=$(printf '%s' "${fetch_out}" | jq -ce '.files_pages // empty' 2>/dev/null) \
-        || [[ -z "${head_sha}" || -z "${files_pages}" ]]; then
-        echo "Error: pr_review_submit: malformed pull request validation input"
-        return 1
-    fi
+    head_sha=$(printf '%s' "${fetch_out}" | jq -r '.head_sha // empty')
+    files_pages=$(printf '%s' "${fetch_out}" | jq -c '.files_pages // empty')
 
     # Auto-fetch head SHA if commit_id not provided.
     if [[ -z "${commit_id}" ]]; then

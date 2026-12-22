@@ -308,12 +308,8 @@ _gh_review_draft_validate_new() {
     fi
 
     local __gh_rdv_head __gh_rdv_pages
-    if ! __gh_rdv_head=$(printf '%s' "${__gh_rdv_fetch}" | jq -er '.head_sha // empty' 2>/dev/null) \
-        || ! __gh_rdv_pages=$(printf '%s' "${__gh_rdv_fetch}" | jq -ce '.files_pages // empty' 2>/dev/null) \
-        || [[ -z "${__gh_rdv_head}" || -z "${__gh_rdv_pages}" ]]; then
-        printf -v "${__gh_rdv_var}" '%s' "malformed pull request validation input"
-        return 1
-    fi
+    __gh_rdv_head=$(printf '%s' "${__gh_rdv_fetch}" | jq -r '.head_sha // empty')
+    __gh_rdv_pages=$(printf '%s' "${__gh_rdv_fetch}" | jq -c '.files_pages // empty')
 
     local __gh_rdv_report
     if ! _gh_pr_anchor_validate __gh_rdv_report "${__gh_rdv_head}" "${__gh_rdv_pages}" "${__gh_rdv_comments}"; then

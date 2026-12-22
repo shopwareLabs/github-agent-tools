@@ -295,17 +295,10 @@ patch_modified() {
     run grep -qF '/files' "${GH_ARGS_FILE}"
     assert_failure
 
-    : > "${GH_ARGS_FILE}"
-    GH_STUB_HEAD_OUTPUT="not-a-sha"
-    GH_STUB_HEAD_EXIT=0
-    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}]}'
-    assert_failure
-    assert_output --partial "no valid head SHA"
-    run grep -qF '/files' "${GH_ARGS_FILE}"
-    assert_failure
 
     : > "${GH_ARGS_FILE}"
     GH_STUB_HEAD_OUTPUT=""
+    GH_STUB_HEAD_EXIT=0
     GH_STUB_FILES_OUTPUT="not json"
     run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}]}'
     assert_failure
