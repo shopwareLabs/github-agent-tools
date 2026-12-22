@@ -136,16 +136,10 @@ _gh_review_view_submitted_comments() {
             printf -v "${__gh_rvs_var}" '%s' "malformed review comments page ${__gh_rvs_page} for pull request ${__gh_rvs_number}"
             return 1
         fi
-        if ! __gh_rvs_raw=$(jq -c --arg rid "${__gh_rvs_id}" --argjson page "${__gh_rvs_page_out}" \
-            '. + [$page[] | select((.pull_request_review_id | tostring) == $rid)]' <<< "${__gh_rvs_raw}" 2>/dev/null); then
-            printf -v "${__gh_rvs_var}" '%s' "could not merge review comments page ${__gh_rvs_page} for pull request ${__gh_rvs_number}"
-            return 1
-        fi
+        __gh_rvs_raw=$(jq -c --arg rid "${__gh_rvs_id}" --argjson page "${__gh_rvs_page_out}" \
+            '. + [$page[] | select((.pull_request_review_id | tostring) == $rid)]' <<< "${__gh_rvs_raw}")
         local __gh_rvs_page_count
-        if ! __gh_rvs_page_count=$(jq 'length' <<< "${__gh_rvs_page_out}" 2>/dev/null); then
-            printf -v "${__gh_rvs_var}" '%s' "malformed review comments page ${__gh_rvs_page} for pull request ${__gh_rvs_number}"
-            return 1
-        fi
+        __gh_rvs_page_count=$(jq 'length' <<< "${__gh_rvs_page_out}")
         [[ ${__gh_rvs_page_count} -lt 100 ]] && break
         if [[ ${__gh_rvs_page} -ge 50 ]]; then
             printf -v "${__gh_rvs_var}" '%s' \

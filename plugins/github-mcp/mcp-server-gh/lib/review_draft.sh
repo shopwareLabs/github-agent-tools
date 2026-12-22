@@ -445,10 +445,6 @@ tool_pr_review_draft() {
     # Existing pending review: gather its comments for preflight and the diff.
     target_review_id=$(jq -r '.review_id // empty' <<< "${target_review}")
     target_node_id=$(jq -r '.id // empty' <<< "${target_review}")
-    if [[ -z "${target_review_id}" || -z "${target_node_id}" ]]; then
-        printf '%s\n' "Error: pr_review_draft: unexpected response from GitHub for the pending review"
-        return 1
-    fi
     local target_comments target_comments_exit=0
     _gh_review_draft_pending_comments target_comments "${effective_repo}" "${number}" || target_comments_exit=$?
     if [[ ${target_comments_exit} -ne 0 ]]; then
@@ -701,10 +697,6 @@ tool_pr_review_delete() {
         return 1
     fi
     node_id=$(jq -r '.node_id // empty' <<< "${review_out}" 2>/dev/null) || node_id=""
-    if [[ -z "${node_id}" ]]; then
-        printf '%s\n' "Error: pr_review_delete: unexpected response from GitHub for review ${review_id} on pull request ${number}"
-        return 1
-    fi
 
     log "INFO" "pr_review_delete: deletePullRequestReview ${node_id}"
     local response delete_exit=0

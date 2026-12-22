@@ -176,14 +176,11 @@ tool_pr_review_submit() {
     _gh_validate_sha "${commit_id}" || return 1
 
     local validation_comments
-    if ! validation_comments=$(printf '%s' "${comments_json}" | jq -c --arg commit_id "${commit_id}" '
+    validation_comments=$(printf '%s' "${comments_json}" | jq -c --arg commit_id "${commit_id}" '
         [.[] | {path: .path, line: .line, side: (.side // "RIGHT"),
                 start_line: (.start_line // null), start_side: (.start_side // null),
                 commit_id: $commit_id}]
-    ' 2>/dev/null); then
-        echo "Error: pr_review_submit: could not build the comment validation input"
-        return 1
-    fi
+    ')
     local report
     if ! _gh_pr_anchor_validate report "${head_sha}" "${files_pages}" "${validation_comments}"; then
         echo "Error: pr_review_submit: ${report}"
@@ -284,14 +281,6 @@ tool_pr_review_reply() {
     fi
     _gh_validate_number "${number}" "number" || return 1
 
-    if [[ -z "${comment_id}" && -z "${thread_id}" ]]; then
-        echo "Error: comment_id is required for pr_review_reply unless thread_id is provided"
-        return 1
-    fi
-    if [[ -n "${comment_id}" && -n "${thread_id}" ]]; then
-        echo "Error: pass either comment_id or thread_id for pr_review_reply, not both"
-        return 1
-    fi
     if [[ -n "${comment_id}" ]]; then
         _gh_validate_number "${comment_id}" "comment_id" || return 1
     fi

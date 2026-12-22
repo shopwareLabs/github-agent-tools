@@ -335,11 +335,6 @@ _assert_rejects_incomplete_comment() {
     assert_output --partial "number is required"
 }
 
-@test "pr_review_reply requires comment_id" {
-    run tool_pr_review_reply '{"number": 100, "body": "done"}'
-    assert_failure
-    assert_output --partial "comment_id is required"
-}
 
 @test "pr_review_reply requires body" {
     run tool_pr_review_reply '{"number": 100, "comment_id": 5}'

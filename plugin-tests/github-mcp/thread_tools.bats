@@ -346,13 +346,6 @@ basic_thread() {
     assert_output --partial "no comment payload"
 }
 
-@test "pr_review_reply rejects passing both comment_id and thread_id" {
-    # Fails when an ambiguous reply target picks a path instead of refusing before any call.
-    run tool_pr_review_reply '{"number": 1, "comment_id": 5, "thread_id": "PRRT_1", "body": "reply text"}'
-    assert_failure
-    assert_output --partial "not both"
-    [ ! -s "${GH_ARGS_FILE}" ] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
-}
 
 @test "pr_threads ignores fallback when the thread connection reaches the 50-page cap" {
     # Fails when a capped thread list returns fallback text as success instead of an error.

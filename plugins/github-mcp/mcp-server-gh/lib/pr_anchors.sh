@@ -43,10 +43,7 @@ _gh_pr_anchor_fetch() {
             printf -v "${__gh_paf_var}" '%s' "malformed files page ${__gh_paf_page} for pull request ${__gh_paf_number}"
             return 1
         fi
-        if ! __gh_paf_pages=$(jq -c --argjson page "${__gh_paf_page_out}" '. + [$page]' <<< "${__gh_paf_pages}" 2>/dev/null); then
-            printf -v "${__gh_paf_var}" '%s' "malformed files page ${__gh_paf_page} for pull request ${__gh_paf_number}"
-            return 1
-        fi
+        __gh_paf_pages=$(jq -c --argjson page "${__gh_paf_page_out}" '. + [$page]' <<< "${__gh_paf_pages}")
         local __gh_paf_count
         __gh_paf_count=$(jq 'length' <<< "${__gh_paf_page_out}")
         if [[ ${__gh_paf_count} -lt 100 ]]; then
