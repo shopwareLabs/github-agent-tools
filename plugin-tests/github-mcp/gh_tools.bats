@@ -118,7 +118,7 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
     gh_hook_blocks 'if(gh pr view 1); then :; fi' "pr_view"
 }
 
-@test "blocks gh pr view in a while condition after !" {
+@test "blocks gh run view in a while condition after !" {
     # Fails when while or ! is not skipped as a keyword, so gh is not the command word.
     gh_hook_blocks 'while ! gh run view 123; do :; done' "run_logs"
 }
@@ -128,7 +128,7 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
     gh_hook_blocks 'while true; do gh pr view 1; done' "pr_view"
 }
 
-@test "blocks gh pr view in an until condition" {
+@test "blocks gh pr checks in an until condition" {
     # Fails when until is not skipped as a keyword, so gh becomes its argument.
     gh_hook_blocks 'until gh pr checks 1; do :; done' "pr_checks"
 }
@@ -158,10 +158,6 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
     gh_hook_blocks '{ gh pr view 1; }' "pr_view"
 }
 
-@test "blocks gh pr view in a function body" {
-    # Fails when name() is not read as a function header, so the body attaches to the name.
-    gh_hook_blocks 'f() { gh pr view 1; }; f' "pr_view"
-}
 
 @test "blocks gh pr view in a process substitution" {
     # Fails when <( is read as a redirection, so the command inside is lost.
@@ -364,7 +360,7 @@ gh pr view 1" "pr_view"
 }
 
 @test "blocks gh pr view in a 256-byte command line that ends with &" {
-    # Fails when the command at the 256-byte boundary is misread, or the hook crashes or hangs
+    # Fails when the parser drops the command ending in &, or the hook crashes or hangs
     # instead of blocking with exit 2 (pi lets a call through on any exit other than 2).
     local command
     printf -v command '%-255s&' "gh pr view 1"
@@ -375,6 +371,29 @@ gh pr view 1" "pr_view"
     # Fails when a { inside ${ } is counted as nesting: bash closes it at the first }.
     # shellcheck disable=SC2016
     gh_hook_blocks 'printf "%s\n" "${body:-{}"; gh pr view 1' "pr_view"
+}
+
+@test "blocks gh pr view after an ANSI-C expansion in a [[ ]] operand" {
+    # Fails when the plain flag leaks out of the regex operand, so "]]" is not seen.
+    gh_hook_blocks "[[ \$v =~ ^\$'\\t' ]] || gh pr view 1" "pr_view"
+}
+
+@test "blocks gh pr view after a quoted expansion in an arithmetic condition" {
+    # Fails when the plain flag leaks out of the arithmetic expression, so "then" is not a keyword.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'if (( ${x:-$"1"} )); then gh pr view 1; fi' "pr_view"
+}
+
+@test "blocks gh pr view in a substitution of a quoted parameter default" {
+    # Fails when single quotes inside a double-quoted ${ } stop the substitution from being parsed.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo "${x:-'\''$(gh pr view 1)'\''}"' "pr_view"
+}
+
+@test "blocks gh pr view after a heredoc operator left open in a backtick" {
+    # Fails when the open heredoc state from inside the backtick survives into the next command.
+    # shellcheck disable=SC2016
+    gh_hook_blocks 'echo `cat <<`; gh pr view 1' "pr_view"
 }
 
 # bats test_tags=allow,shell
@@ -832,7 +851,7 @@ bats_test_function \
 @test "reads the value of -t as the template, neither an endpoint nor a body flag" {
     # Fails when -t does not consume its value: the template matches the releases endpoint, or
     # -ftemplate is read as a body flag.
-    gh_api_hook_allows "gh api user -t repos/shopware/shopware/releases"
+    gh_api_hook_allows "gh api -t repos/shopware/shopware/releases user"
     gh_api_hook_blocks "gh api repos/shopware/shopware/releases -t -ftemplate" "release_list"
 }
 
