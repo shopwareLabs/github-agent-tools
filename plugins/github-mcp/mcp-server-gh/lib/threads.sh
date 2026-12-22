@@ -88,23 +88,15 @@ _gh_threads_complete_comments() {
             return 1
         fi
 
-        if ! __gh_tc_comments=$(jq -c --argjson more \
+        __gh_tc_comments=$(jq -c --argjson more \
             "$(printf '%s' "${__gh_tc_page_json}" | jq -c '.nodes')" \
-            '. + $more' <<< "${__gh_tc_comments}" 2>/dev/null); then
-            printf -v "${__gh_tc_var}" '%s' \
-                "could not merge comment page ${__gh_tc_page} of thread ${__gh_tc_thread_id}"
-            return 1
-        fi
+            '. + $more' <<< "${__gh_tc_comments}")
         __gh_tc_has_next=$(printf '%s' "${__gh_tc_page_json}" | jq -r '.has_next')
         __gh_tc_cursor=$(printf '%s' "${__gh_tc_page_json}" | jq -r '.end_cursor')
     done
 
-    if ! __gh_tc_thread=$(jq -c --argjson comments "${__gh_tc_comments}" \
-        '.comments.nodes = $comments' <<< "${__gh_tc_thread}" 2>/dev/null); then
-        printf -v "${__gh_tc_var}" '%s' \
-            "could not attach comments to review thread ${__gh_tc_thread_id}"
-        return 1
-    fi
+    __gh_tc_thread=$(jq -c --argjson comments "${__gh_tc_comments}" \
+        '.comments.nodes = $comments' <<< "${__gh_tc_thread}")
     printf -v "${__gh_tc_var}" '%s' "${__gh_tc_thread}"
 }
 
@@ -183,12 +175,8 @@ _gh_threads_fetch_raw() {
                 printf -v "${__gh_tf_var}" '%s' "${__gh_tf_merged}"
                 return "${__gh_tf_complete_exit}"
             fi
-            if ! __gh_tf_threads=$(jq -c --argjson thread "${__gh_tf_merged}" \
-                '. + [$thread]' <<< "${__gh_tf_threads}" 2>/dev/null); then
-                printf -v "${__gh_tf_var}" '%s' \
-                    "could not assemble review threads page ${__gh_tf_page}"
-                return 1
-            fi
+            __gh_tf_threads=$(jq -c --argjson thread "${__gh_tf_merged}" \
+                '. + [$thread]' <<< "${__gh_tf_threads}")
             __gh_tf_i=$((__gh_tf_i + 1))
         done
 
@@ -255,25 +243,16 @@ tool_pr_threads() {
     fi
 
     local normalized='[]' count i=0
-    count=$(printf '%s' "${raw_threads}" | jq 'length' 2>/dev/null) || {
-        printf '%s\n' "Error: pr_threads: could not read review threads"
-        return 1
-    }
+    count=$(printf '%s' "${raw_threads}" | jq 'length')
     while [[ ${i} -lt ${count} ]]; do
         local raw_thread normalized_thread
-        raw_thread=$(printf '%s' "${raw_threads}" | jq -c ".[${i}]" 2>/dev/null) || {
-            printf '%s\n' "Error: pr_threads: could not read review thread ${i}"
-            return 1
-        }
+        raw_thread=$(printf '%s' "${raw_threads}" | jq -c ".[${i}]")
         if ! normalized_thread=$(printf '%s' "${raw_thread}" | _gh_normalize_graphql_review_thread); then
             printf '%s\n' "Error: pr_threads: unexpected response from GitHub for review thread ${i}"
             return 1
         fi
         normalized=$(jq -c --argjson thread "${normalized_thread}" \
-            '. + [$thread]' <<< "${normalized}" 2>/dev/null) || {
-            printf '%s\n' "Error: pr_threads: could not normalize review thread ${i}"
-            return 1
-        }
+            '. + [$thread]' <<< "${normalized}")
         i=$((i + 1))
     done
 

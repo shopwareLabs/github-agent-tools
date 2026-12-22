@@ -43,20 +43,14 @@ _gh_review_view_pending_review() {
         printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
         return 1
     fi
-    if ! __gh_rvp_count=$(printf '%s' "${__gh_rvp_nodes}" | jq 'length' 2>/dev/null); then
-        printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
-        return 1
-    fi
+    __gh_rvp_count=$(printf '%s' "${__gh_rvp_nodes}" | jq 'length')
     if [[ ${__gh_rvp_count} -eq 0 ]]; then
         printf -v "${__gh_rvp_var}" '%s' "no pending review found for pull request ${__gh_rvp_number}"
         return 1
     fi
 
     local __gh_rvp_review
-    if ! __gh_rvp_review=$(printf '%s' "${__gh_rvp_nodes}" | jq -c '.[0]' 2>/dev/null); then
-        printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
-        return 1
-    fi
+    __gh_rvp_review=$(printf '%s' "${__gh_rvp_nodes}" | jq -c '.[0]')
     if ! __gh_rvp_review=$(printf '%s' "${__gh_rvp_review}" | _gh_normalize_graphql_review 2>/dev/null); then
         printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
         return 1
@@ -92,25 +86,16 @@ _gh_review_view_pending_comments() {
     fi
 
     local __gh_rvc_result='[]' __gh_rvc_count __gh_rvc_i=0
-    if ! __gh_rvc_count=$(printf '%s' "${__gh_rvc_raw}" | jq 'length' 2>/dev/null); then
-        printf -v "${__gh_rvc_var}" '%s' "unexpected response from GitHub for the pending review threads"
-        return 1
-    fi
+    __gh_rvc_count=$(printf '%s' "${__gh_rvc_raw}" | jq 'length')
     while [[ ${__gh_rvc_i} -lt ${__gh_rvc_count} ]]; do
         local __gh_rvc_thread __gh_rvc_normalized
-        __gh_rvc_thread=$(printf '%s' "${__gh_rvc_raw}" | jq -c ".[${__gh_rvc_i}]" 2>/dev/null) || {
-            printf -v "${__gh_rvc_var}" '%s' "unexpected response from GitHub for the pending review threads"
-            return 1
-        }
+        __gh_rvc_thread=$(printf '%s' "${__gh_rvc_raw}" | jq -c ".[${__gh_rvc_i}]")
         if ! __gh_rvc_normalized=$(printf '%s' "${__gh_rvc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
             printf -v "${__gh_rvc_var}" '%s' "unexpected response from GitHub for the pending review threads"
             return 1
         fi
-        if ! __gh_rvc_result=$(jq -c --argjson thread "${__gh_rvc_normalized}" \
-            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rvc_result}" 2>/dev/null); then
-            printf -v "${__gh_rvc_var}" '%s' "could not collect pending review comments"
-            return 1
-        fi
+        __gh_rvc_result=$(jq -c --argjson thread "${__gh_rvc_normalized}" \
+            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rvc_result}")
         __gh_rvc_i=$((__gh_rvc_i + 1))
     done
     printf -v "${__gh_rvc_var}" '%s' "${__gh_rvc_result}"
@@ -171,26 +156,17 @@ _gh_review_view_submitted_comments() {
     done
 
     local __gh_rvs_result='[]' __gh_rvs_total __gh_rvs_i=0
-    if ! __gh_rvs_total=$(jq 'length' <<< "${__gh_rvs_raw}" 2>/dev/null); then
-        printf -v "${__gh_rvs_var}" '%s' "could not read review comments for pull request ${__gh_rvs_number}"
-        return 1
-    fi
+    __gh_rvs_total=$(jq 'length' <<< "${__gh_rvs_raw}")
     while [[ ${__gh_rvs_i} -lt ${__gh_rvs_total} ]]; do
         local __gh_rvs_comment __gh_rvs_normalized
-        __gh_rvs_comment=$(jq -c ".[${__gh_rvs_i}]" <<< "${__gh_rvs_raw}" 2>/dev/null) || {
-            printf -v "${__gh_rvs_var}" '%s' "could not read review comment ${__gh_rvs_i} for pull request ${__gh_rvs_number}"
-            return 1
-        }
+        __gh_rvs_comment=$(jq -c ".[${__gh_rvs_i}]" <<< "${__gh_rvs_raw}")
         if ! __gh_rvs_normalized=$(printf '%s' "${__gh_rvs_comment}" | _gh_normalize_rest_review_comment 2>/dev/null); then
             printf -v "${__gh_rvs_var}" '%s' \
                 "unexpected response from GitHub for review comment ${__gh_rvs_i} on pull request ${__gh_rvs_number}"
             return 1
         fi
-        if ! __gh_rvs_result=$(jq -c --argjson comment "${__gh_rvs_normalized}" \
-            '. + [$comment]' <<< "${__gh_rvs_result}" 2>/dev/null); then
-            printf -v "${__gh_rvs_var}" '%s' "could not normalize review comment ${__gh_rvs_i} on pull request ${__gh_rvs_number}"
-            return 1
-        fi
+        __gh_rvs_result=$(jq -c --argjson comment "${__gh_rvs_normalized}" \
+            '. + [$comment]' <<< "${__gh_rvs_result}")
         __gh_rvs_i=$((__gh_rvs_i + 1))
     done
     printf -v "${__gh_rvs_var}" '%s' "${__gh_rvs_result}"
@@ -253,10 +229,7 @@ tool_pr_review_view() {
             printf '%s\n' "Error: pr_review_view: unexpected response from GitHub for review ${review_id} on pull request ${number}"
             return 1
         fi
-        if ! state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null); then
-            printf '%s\n' "Error: pr_review_view: unexpected response from GitHub for review ${review_id} on pull request ${number}"
-            return 1
-        fi
+        state=$(jq -r '.state // ""' <<< "${review_out}")
         if ! review_json=$(printf '%s' "${review_out}" | _gh_normalize_rest_review 2>/dev/null); then
             printf '%s\n' "Error: pr_review_view: unexpected response from GitHub for review ${review_id} on pull request ${number}"
             return 1
@@ -304,9 +277,6 @@ tool_pr_review_view() {
     fi
 
     local result
-    if ! result=$(jq -c --argjson comments "${comments}" '. + {comments: $comments}' <<< "${review_json}" 2>/dev/null); then
-        printf '%s\n' "Error: pr_review_view: could not assemble the review object"
-        return 1
-    fi
+    result=$(jq -c --argjson comments "${comments}" '. + {comments: $comments}' <<< "${review_json}")
     _gh_post_process "${result}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
