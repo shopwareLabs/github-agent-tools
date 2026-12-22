@@ -276,7 +276,7 @@ Blocks bash commands that match known `gh` subcommands and redirects to the corr
 
 The hook parses the command line instead of matching its text. It finds `gh` after shell separators and inside command substitutions, backticks, process substitutions, subshells, brace groups, function bodies, and loop, `if` and `case` bodies. It recognizes quoted command words such as `"gh" 'pr' view 1`.
 Literal `gh` text in arguments, comments, redirection targets and heredoc bodies isn't a command. The hook still checks commands inside substitutions that Bash runs there.
-`gh` started by another command, such as `env`, `xargs` or `bash -c`, is not inspected.
+`gh` started by another command, such as `env`, `xargs` or `bash -c`, is not inspected. A command line that exceeds the parser's depth or step budget is blocked instead of parsed.
 
 ### Layer 3: MCP API Tool Blocking (PreToolUse)
 
