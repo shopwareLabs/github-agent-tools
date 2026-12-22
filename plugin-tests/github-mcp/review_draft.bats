@@ -907,3 +907,45 @@ assert_stdin_jq() {
     assert_failure
     assert_output --partial "id: missing"
 }
+
+@test "pr_review_draft ignores fallback when a draft mutation returns GraphQL errors" {
+    # Fails when a GraphQL errors payload returns fallback text as success.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
+    GH_STUB_UPDATE_REVIEW_OUTPUT='{"errors":[{"message":"Could not update the review"}]}'
+
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "body update failed for draft 6462632635"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_review_draft returns fallback text when the draft creation command fails" {
+    # Fails when a failed gh command for creation reports an error instead of the caller's fallback text.
+    GH_STUB_CREATE_EXIT=1
+    GH_STUB_CREATE_STDERR="gh: boom (HTTP 500)"
+
+    run tool_pr_review_draft '{"number": 1, "body": "draft body", "fallback": "could not create draft"}'
+    assert_success
+    assert_output "could not create draft"
+}
+
+@test "pr_review_delete ignores fallback when the delete mutation returns GraphQL errors" {
+    # Fails when a GraphQL errors payload returns fallback text as success.
+    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft"}'
+    GH_STUB_DELETE_REVIEW_OUTPUT='{"errors":[{"message":"Could not delete the review"}]}'
+
+    run tool_pr_review_delete '{"number": 1, "review_id": "6462632635", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "deleting review 6462632635 on pull request 1 failed"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_review_draft ignores fallback when the pending review lookup returns GraphQL errors" {
+    # Fails when a GraphQL NOT_FOUND payload on the pending review lookup returns fallback text as success.
+    GH_STUB_PENDING_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "pending review lookup failed"
+    refute_output --partial "fb-text"
+}

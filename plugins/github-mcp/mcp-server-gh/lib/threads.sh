@@ -18,7 +18,8 @@
 #   Nothing on stdout; sets $1 to the completed thread object on success or a
 #   problem description on failure.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a page fetch failed.
+#   0 on success; 2 when a page fetch command failed; 1 on a malformed page or
+#   the 50-page cap.
 #######################################
 _gh_threads_complete_comments() {
     local __gh_tc_var="$1" __gh_tc_thread="$2" __gh_tc_query="$3"
@@ -123,7 +124,8 @@ _gh_threads_complete_comments() {
 #   Nothing on stdout; sets $1 to a JSON array of raw PullRequestReviewThread
 #   objects (with all comment pages merged) on success.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a page fetch failed.
+#   0 on success; 2 when a page fetch command failed; 1 on a malformed page or
+#   the 50-page cap.
 #######################################
 _gh_threads_fetch_raw() {
     local __gh_tf_var="$1" __gh_tf_repo="$2" __gh_tf_number="$3"
@@ -173,12 +175,13 @@ _gh_threads_fetch_raw() {
         __gh_tf_nodes=$(printf '%s' "${__gh_tf_page_json}" | jq -c '.nodes')
         __gh_tf_count=$(printf '%s' "${__gh_tf_nodes}" | jq 'length')
         while [[ ${__gh_tf_i} -lt ${__gh_tf_count} ]]; do
-            local __gh_tf_thread __gh_tf_merged
+            local __gh_tf_thread __gh_tf_merged __gh_tf_complete_exit=0
             __gh_tf_thread=$(printf '%s' "${__gh_tf_nodes}" | jq -c ".[${__gh_tf_i}]")
-            if ! _gh_threads_complete_comments __gh_tf_merged \
-                "${__gh_tf_thread}" "${__gh_tf_comments_query}"; then
+            _gh_threads_complete_comments __gh_tf_merged \
+                "${__gh_tf_thread}" "${__gh_tf_comments_query}" || __gh_tf_complete_exit=$?
+            if [[ ${__gh_tf_complete_exit} -ne 0 ]]; then
                 printf -v "${__gh_tf_var}" '%s' "${__gh_tf_merged}"
-                return 1
+                return "${__gh_tf_complete_exit}"
             fi
             if ! __gh_tf_threads=$(jq -c --argjson thread "${__gh_tf_merged}" \
                 '. + [$thread]' <<< "${__gh_tf_threads}" 2>/dev/null); then
@@ -216,7 +219,7 @@ _gh_threads_fetch_raw() {
 #   The normalized thread array JSON (after optional jq_filter/max_lines) on
 #   stdout.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a fetch failed.
+#   0 on success; otherwise 1, or 2 when a fetch command failed.
 #######################################
 tool_pr_threads() {
     local args="$1"
@@ -242,8 +245,12 @@ tool_pr_threads() {
     local raw_threads fetch_exit=0
     _gh_threads_fetch_raw raw_threads "${effective_repo}" "${number}" || fetch_exit=$?
     if [[ ${fetch_exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_threads: ${raw_threads}"
+        if [[ ${fetch_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_threads: ${raw_threads}"
+            return "${fetch_exit}"
+        fi
+        printf '%s\n' "Error: pr_threads: ${raw_threads}"
         return "${fetch_exit}"
     fi
 

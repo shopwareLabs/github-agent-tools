@@ -703,7 +703,7 @@ assert_error_output() {
     GH_STUB_PAGE_CUR1_EXIT=7
     GH_STUB_PAGE_CUR1_STDERR="gh: Bad Gateway (HTTP 502)"
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 7
+    assert_failure 2
     assert_error_output
     assert_output --partial "returned 404"
     assert_output --partial "Bad Gateway (HTTP 502)"
@@ -791,12 +791,12 @@ assert_error_output() {
     assert_gh_call_count 2
 }
 
-@test "comment_edit names the failed call and keeps gh's exit status when the lookup fails with no output" {
+@test "comment_edit names the failed call and reports a failed gh command when the lookup fails with no output" {
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_EXIT=5
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 5
+    assert_failure 2
     assert_error_output
     assert_output --partial "pending-review lookup on PR 100: gh failed with exit 5 and no output"
 }
@@ -860,13 +860,13 @@ assert_error_output() {
     done
 }
 
-@test "comment_edit names the failed call and keeps gh's exit status when the mutation fails with no output" {
+@test "comment_edit names the failed call and reports a failed gh command when the mutation fails with no output" {
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_OUTPUT="${PENDING_MATCH}"
     GH_STUB_MUTATION_EXIT=4
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 4
+    assert_failure 2
     assert_error_output
     assert_output --partial "pending-review comment edit failed: gh failed with exit 4 and no output"
     assert_output --partial "GET repos/shopware/shopware/pulls/comments/5551 returned 404 (not found, or no access to the repository); pending-review comment edit failed"

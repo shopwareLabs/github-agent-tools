@@ -16,8 +16,8 @@
 #   Nothing on stdout; sets $1 to a normalized review object without comments
 #   on success.
 # Returns:
-#   0 on success; 2 when the GraphQL query failed, 1 when no pending review
-#   exists or the response is malformed.
+#   0 on success; 2 when the GraphQL command failed; 1 when the response carried
+#   GraphQL errors, no pending review exists, or the response is malformed.
 #######################################
 _gh_review_view_pending_review() {
     local __gh_rvp_var="$1" __gh_rvp_repo="$2" __gh_rvp_number="$3"
@@ -32,7 +32,7 @@ _gh_review_view_pending_review() {
         -F "number=${__gh_rvp_number}" || __gh_rvp_exit=$?
     if [[ ${__gh_rvp_exit} -ne 0 ]]; then
         printf -v "${__gh_rvp_var}" '%s' "pending review lookup failed: ${__gh_rvp_resp}"
-        return 2
+        return "${__gh_rvp_exit}"
     fi
 
     local __gh_rvp_nodes __gh_rvp_count
@@ -79,7 +79,7 @@ _gh_review_view_pending_review() {
 # Outputs:
 #   Nothing on stdout; sets $1 to an array of normalized comments on success.
 # Returns:
-#   0 on success; 1 on any failure.
+#   0 on success; 2 when a thread page fetch command failed; 1 otherwise.
 #######################################
 _gh_review_view_pending_comments() {
     local __gh_rvc_var="$1" __gh_rvc_repo="$2" __gh_rvc_number="$3"
@@ -88,7 +88,7 @@ _gh_review_view_pending_comments() {
     _gh_threads_fetch_raw __gh_rvc_raw "${__gh_rvc_repo}" "${__gh_rvc_number}" || __gh_rvc_exit=$?
     if [[ ${__gh_rvc_exit} -ne 0 ]]; then
         printf -v "${__gh_rvc_var}" '%s' "pending review comment lookup failed: ${__gh_rvc_raw}"
-        return 1
+        return "${__gh_rvc_exit}"
     fi
 
     local __gh_rvc_result='[]' __gh_rvc_count __gh_rvc_i=0
@@ -210,7 +210,7 @@ _gh_review_view_submitted_comments() {
 # Outputs:
 #   The normalized review object (after optional jq_filter/max_lines) on stdout.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a fetch failed.
+#   0 on success; otherwise 1, or 2 when a fetch command failed.
 #######################################
 tool_pr_review_view() {
     local args="$1"
@@ -278,7 +278,14 @@ tool_pr_review_view() {
 
     local comments
     if [[ "${state}" == "PENDING" ]]; then
-        if ! _gh_review_view_pending_comments comments "${effective_repo}" "${number}"; then
+        local comments_exit=0
+        _gh_review_view_pending_comments comments "${effective_repo}" "${number}" || comments_exit=$?
+        if [[ ${comments_exit} -ne 0 ]]; then
+            if [[ ${comments_exit} -eq 2 ]]; then
+                _gh_print_fallback "${args}" && return 0
+                [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_view: ${comments}"
+                return 1
+            fi
             printf '%s\n' "Error: pr_review_view: ${comments}"
             return 1
         fi

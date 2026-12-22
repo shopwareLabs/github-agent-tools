@@ -17,7 +17,8 @@
 #   Nothing on stdout; sets $1 to {pull_request_id, head_ref_oid, review} on
 #   success.
 # Returns:
-#   0 on success; 2 when the GraphQL query failed; 1 on a malformed response.
+#   0 on success; 2 when the GraphQL command failed; 1 when the response carried
+#   GraphQL errors or was malformed.
 #######################################
 _gh_review_draft_fetch_pending() {
     local __gh_rdf_var="$1" __gh_rdf_repo="$2" __gh_rdf_number="$3"
@@ -32,7 +33,7 @@ _gh_review_draft_fetch_pending() {
         -F "number=${__gh_rdf_number}" || __gh_rdf_exit=$?
     if [[ ${__gh_rdf_exit} -ne 0 ]]; then
         printf -v "${__gh_rdf_var}" '%s' "pending review lookup failed: ${__gh_rdf_resp}"
-        return 2
+        return "${__gh_rdf_exit}"
     fi
 
     local __gh_rdf_pr_id __gh_rdf_head __gh_rdf_nodes
@@ -343,8 +344,8 @@ _gh_review_draft_validate_new() {
 #   Nothing on stdout; sets $1 to an error message on failure.
 # Returns:
 #   0 on success; 3 when a gh command failure was answered by fallback;
-#   2 when a gh command failure was suppressed with no error text; 1 when the
-#   payload check failed.
+#   2 when the mutation failed without a fallback; 1 when the payload check
+#   failed.
 #######################################
 _gh_review_draft_mutate() {
     local __gh_rdm_var="$1" __gh_rdm_op="$2" __gh_rdm_draft="$3" __gh_rdm_payload="$4"
@@ -354,7 +355,9 @@ _gh_review_draft_mutate() {
 
     _gh_graphql_request __gh_rdm_resp "$@" || __gh_rdm_exit=$?
     if [[ ${__gh_rdm_exit} -ne 0 ]]; then
-        _gh_print_fallback "${__gh_rdm_args}" && return 3
+        if [[ ${__gh_rdm_exit} -eq 2 ]]; then
+            _gh_print_fallback "${__gh_rdm_args}" && return 3
+        fi
         if [[ "${__gh_rdm_suppress}" != "true" ]]; then
             printf -v "${__gh_rdm_var}" '%s' \
                 "Error: pr_review_draft: ${__gh_rdm_op} failed for draft ${__gh_rdm_draft}: ${__gh_rdm_resp}; stopped without rollback"
@@ -581,7 +584,9 @@ tool_pr_review_draft() {
             -f "commitOID=${head_oid}" \
             -f "body=${body}" || create_exit=$?
         if [[ ${create_exit} -ne 0 ]]; then
-            _gh_print_fallback "${args}" && return 0
+            if [[ ${create_exit} -eq 2 ]]; then
+                _gh_print_fallback "${args}" && return 0
+            fi
             [[ "${suppress_errors}" == "true" ]] || \
                 printf '%s\n' "Error: pr_review_draft: draft creation failed for pull request ${number}: ${create_resp}; stopped without rollback"
             return 1
@@ -908,7 +913,9 @@ tool_pr_review_delete() {
         -f 'query=mutation($id: ID!) { deletePullRequestReview(input: {pullRequestReviewId: $id}) { pullRequestReview { id state } } }' \
         -f "id=${node_id}" || delete_exit=$?
     if [[ ${delete_exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
+        if [[ ${delete_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_delete: deleting review ${review_id} on pull request ${number} failed: ${response}"
         return "${delete_exit}"
     fi

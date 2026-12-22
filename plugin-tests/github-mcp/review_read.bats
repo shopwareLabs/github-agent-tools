@@ -29,6 +29,7 @@ setup() {
     GH_STUB_PENDING_REVIEW_OUTPUT=""
     GH_STUB_PENDING_REVIEW_EXIT=0
     GH_STUB_THREADS_FIRST_OUTPUT=""
+    GH_STUB_THREADS_EXIT=0
 
     gh() {
         printf '%s\n' "$*" >> "${GH_ARGS_FILE}"
@@ -40,12 +41,12 @@ setup() {
 
         if [[ "$*" == *"reviewThreads(first: 100"* ]]; then
             [[ -n "${GH_STUB_THREADS_FIRST_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_THREADS_FIRST_OUTPUT}"
-            return 0
+            return "${GH_STUB_THREADS_EXIT}"
         fi
 
         # shellcheck disable=SC2016  # literal GraphQL text, not a shell variable
         if [[ "$*" == *'node(id: $threadId)'* ]]; then
-            return 0
+            return "${GH_STUB_THREADS_EXIT}"
         fi
 
         if [[ "$*" == *"api repos/shopware/shopware/pulls/"*"/comments?per_page=100&page="* ]]; then
@@ -356,4 +357,36 @@ pending_thread_json() {
     assert_failure
     assert_output --partial "repo is required"
     [[ ! -s "${GH_ARGS_FILE}" ]]
+}
+
+@test "pr_review_view returns fallback text when the pending review comment fetch command fails" {
+    # Fails when a failed gh command on the pending thread query reports an error instead of the caller's fallback text.
+    GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
+    GH_STUB_THREADS_EXIT=1
+
+    run tool_pr_review_view '{"number": 42, "fallback": "comments unavailable"}'
+    assert_success
+    assert_output "comments unavailable"
+}
+
+@test "pr_review_view ignores fallback when pending review comment pagination reaches the 50-page cap" {
+    # Fails when a capped pending thread list returns fallback text as success instead of an error.
+    GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
+    GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' true "T1")
+
+    run tool_pr_review_view '{"number": 42, "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "50-page limit"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_review_view ignores fallback when the pending review query returns GraphQL errors" {
+    # Fails when a GraphQL NOT_FOUND payload returns fallback text as success.
+    GH_STUB_PENDING_REVIEW_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+
+    run tool_pr_review_view '{"number": 42, "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    refute_output --partial "fb-text"
+    ! grep -qF "reviewThreads" "${GH_ARGS_FILE}" || fail "Expected no reviewThreads query"
 }

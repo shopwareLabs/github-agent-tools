@@ -13,7 +13,7 @@
 # Outputs:
 #   The GraphQL mutation response on stdout.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when the mutation failed.
+#   0 on success; otherwise 1, or 2 when the gh command failed.
 #######################################
 tool_pr_thread_set_resolved() {
     local args="$1"
@@ -46,8 +46,12 @@ tool_pr_thread_set_resolved() {
     _gh_graphql_request response gh api graphql \
         -f "query=${query}" -f "threadId=${thread_id}" || exit=$?
     if [[ ${exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_thread_set_resolved: ${response}"
+        if [[ ${exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_thread_set_resolved: ${response}"
+            return "${exit}"
+        fi
+        printf '%s\n' "Error: pr_thread_set_resolved: ${response}"
         return "${exit}"
     fi
 
@@ -85,7 +89,7 @@ tool_pr_thread_set_resolved() {
 # Outputs:
 #   The GraphQL mutation response on stdout, or an error message.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a call failed.
+#   0 on success; otherwise 1, or 2 when a gh command failed.
 #######################################
 _gh_review_reply_pending_thread() {
     local repo="$1" number="$2" thread_id="$3" body="$4" args="$5"
@@ -103,8 +107,12 @@ _gh_review_reply_pending_thread() {
         -F "number=${number}" \
         -f "threadId=${thread_id}" || exit=$?
     if [[ ${exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_reply: pending-thread preflight failed: ${preflight}"
+        if [[ ${exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_reply: pending-thread preflight failed: ${preflight}"
+            return "${exit}"
+        fi
+        printf '%s\n' "Error: pr_review_reply: pending-thread preflight failed: ${preflight}"
         return "${exit}"
     fi
 
@@ -137,8 +145,12 @@ _gh_review_reply_pending_thread() {
         -f "reviewId=${pending_review_id}" \
         -f "body=${body}" || mutation_exit=$?
     if [[ ${mutation_exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_reply: pending-thread reply failed: ${mutation}"
+        if [[ ${mutation_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_reply: pending-thread reply failed: ${mutation}"
+            return "${mutation_exit}"
+        fi
+        printf '%s\n' "Error: pr_review_reply: pending-thread reply failed: ${mutation}"
         return "${mutation_exit}"
     fi
 

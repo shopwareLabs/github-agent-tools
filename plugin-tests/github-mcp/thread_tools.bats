@@ -24,27 +24,28 @@ setup() {
     GH_STUB_REPLY_MUTATION_OUTPUT=""
     GH_STUB_RESOLVE_OUTPUT=""
     GH_STUB_UNRESOLVE_OUTPUT=""
+    GH_STUB_GRAPHQL_EXIT=0
 
     gh() {
         printf '%s\n' "$*" >> "${GH_ARGS_FILE}"
 
         if [[ "$*" == *"addPullRequestReviewThreadReply"* ]]; then
             [[ -n "${GH_STUB_REPLY_MUTATION_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_REPLY_MUTATION_OUTPUT}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
 
         if [[ "$*" == *"{ unresolveReviewThread("* ]]; then
             [[ -n "${GH_STUB_UNRESOLVE_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_UNRESOLVE_OUTPUT}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
         if [[ "$*" == *"{ resolveReviewThread("* ]]; then
             [[ -n "${GH_STUB_RESOLVE_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_RESOLVE_OUTPUT}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
 
         if [[ "$*" == *"reviews(states: [PENDING]"* ]]; then
             [[ -n "${GH_STUB_REPLY_PREFLIGHT_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_REPLY_PREFLIGHT_OUTPUT}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
 
         local arg cursor=""
@@ -55,7 +56,7 @@ setup() {
             local var="GH_STUB_THREADS_FIRST_OUTPUT"
             [[ -n "${cursor}" ]] && var="GH_STUB_THREADS_${cursor}_OUTPUT"
             [[ -n "${!var:-}" ]] && printf '%s\n' "${!var}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
 
         # shellcheck disable=SC2016  # literal GraphQL text, not a shell variable
@@ -65,7 +66,7 @@ setup() {
             done
             local page_var="GH_STUB_COMMENTS_${cursor}_OUTPUT"
             [[ -n "${!page_var:-}" ]] && printf '%s\n' "${!page_var}"
-            return 0
+            return "${GH_STUB_GRAPHQL_EXIT}"
         fi
 
         return 0
@@ -351,4 +352,74 @@ basic_thread() {
     assert_failure
     assert_output --partial "not both"
     [ ! -s "${GH_ARGS_FILE}" ] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "pr_threads ignores fallback when the thread connection reaches the 50-page cap" {
+    # Fails when a capped thread list returns fallback text as success instead of an error.
+    GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' true "T1")
+    GH_STUB_THREADS_T1_OUTPUT=$(threads_page '[]' true "T1")
+
+    run tool_pr_threads '{"number": 1, "fallback": "truncated"}'
+    assert_failure
+    assert_output --partial "50-page limit"
+    refute_output --partial "truncated"
+}
+
+@test "pr_threads returns fallback text when the thread query command fails" {
+    # Fails when a failed gh command reports an error instead of the caller's fallback text.
+    GH_STUB_GRAPHQL_EXIT=1
+
+    run tool_pr_threads '{"number": 1, "fallback": "threads unavailable"}'
+    assert_success
+    assert_output "threads unavailable"
+}
+
+@test "pr_thread_set_resolved ignores fallback when GitHub returns NOT_FOUND" {
+    # Fails when a GraphQL NOT_FOUND payload returns fallback text as success.
+    GH_STUB_RESOLVE_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node with the global id of '\''PRRT_missing'\''"}]}'
+
+    run tool_pr_thread_set_resolved '{"thread_id": "PRRT_missing", "resolved": true, "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_thread_set_resolved returns fallback text when the mutation command fails" {
+    # Fails when a failed gh command reports an error instead of the caller's fallback text.
+    GH_STUB_GRAPHQL_EXIT=1
+
+    run tool_pr_thread_set_resolved '{"thread_id": "PRRT_1", "resolved": true, "fallback": "fb-text"}'
+    assert_success
+    assert_output "fb-text"
+}
+
+@test "pr_review_reply with thread_id ignores fallback when the preflight returns GraphQL errors" {
+    # Fails when a GraphQL NOT_FOUND payload in the preflight returns fallback text as success.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_missing", "body": "reply text", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    refute_output --partial "fb-text"
+    ! grep -qF "addPullRequestReviewThreadReply" "${GH_ARGS_FILE}" || fail "Expected no reply mutation"
+}
+
+@test "pr_review_reply with thread_id returns fallback text when the preflight command fails" {
+    # Fails when a failed gh command in the preflight reports an error instead of the caller's fallback text.
+    GH_STUB_GRAPHQL_EXIT=1
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "fallback": "fb-text"}'
+    assert_success
+    assert_output "fb-text"
+}
+
+@test "pr_review_reply with thread_id ignores fallback when the reply mutation returns GraphQL errors" {
+    # Fails when a GraphQL errors payload from the reply mutation returns fallback text as success.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","reviews":{"nodes":[{"id":"PRR_pending"}]}}},"node":{"id":"PRRT_1","pullRequest":{"id":"PR_1"},"comments":{"nodes":[{"state":"PENDING","pullRequestReview":{"id":"PRR_pending"}}]}}}}'
+    GH_STUB_REPLY_MUTATION_OUTPUT='{"errors":[{"message":"Could not add reply"}]}'
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "pending-thread reply failed"
+    refute_output --partial "fb-text"
 }

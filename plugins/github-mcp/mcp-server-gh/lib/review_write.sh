@@ -353,9 +353,9 @@ tool_pr_review_reply() {
 # Outputs:
 #   Nothing on stdout; the result goes to the variable named by $1.
 # Returns:
-#   0 with the node ID in the variable. Otherwise gh's exit status, or 1 when
-#   the failure did not come from a gh exit, with the problem text in the
-#   variable.
+#   0 with the node ID in the variable. Otherwise 2 when the GraphQL gh
+#   command failed, 1 when the response was rejected, malformed, or no comment
+#   matched, with the problem text in the variable.
 #######################################
 _comment_edit_find_pending() {
     local __cfp_var="$1" __cfp_repo="$2" __cfp_number="$3" __cfp_id="$4"
@@ -434,7 +434,8 @@ _comment_edit_find_pending() {
 #   An "Error: ..." message on stdout when the node ID is missing, the query
 #   fails, or the answer is not exactly true.
 # Returns:
-#   0 when the caller wrote it; otherwise gh's exit status from the query, or 1.
+#   0 when the caller wrote it; otherwise 2 when the query's gh command failed,
+#   1 otherwise.
 #######################################
 _comment_edit_check_author() {
     local response="$1" endpoint="$2"
@@ -476,8 +477,8 @@ _comment_edit_check_author() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise gh's exit status, or 1 when the
-#   failure did not come from a gh exit.
+#   0 when the comment was edited; otherwise 2 when a gh command failed, 1
+#   otherwise.
 #######################################
 _comment_edit_pending_edit() {
     local repo="$1" number="$2" comment_id="$3" body="$4" not_found_note="$5"
@@ -526,8 +527,8 @@ _comment_edit_pending_edit() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise gh's exit status, or 1 when the
-#   failure did not come from a gh exit.
+#   0 when the comment was edited; otherwise the failed call's exit status, or 1
+#   when the failure did not come from a gh exit.
 #######################################
 tool_comment_edit() {
     local args="$1"
