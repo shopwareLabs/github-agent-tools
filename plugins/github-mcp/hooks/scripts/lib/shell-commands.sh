@@ -37,8 +37,8 @@ shell_commands_parse() {
     fi
 }
 
-# Parse budget. Bash segfaults at about 1000 nested substitutions, and a hook
-# stopped by its timeout allows the command, so a command line past these limits
+# Parse budget. A deeply nested command line can crash Bash's parser, and a
+# hook stopped by its timeout allows the command, so a line past these limits
 # is refused instead.
 _SC_MAX_STEPS=20000
 _SC_MAX_FRAMES=300
@@ -91,11 +91,11 @@ _sc_load() {
 _sc_parse_nested() {
     local text=$1
     shift
-    local s_len=$_SC_LEN s_pos=$_SC_POS s_heredocs=$_SC_HEREDOCS
+    local s_len=$_SC_LEN s_pos=$_SC_POS s_heredocs=$_SC_HEREDOCS s_delim=$_SC_IN_DELIM
     _sc_load "$text"
     _SC_HEREDOCS=""
     "$@"
-    _SC_LEN=$s_len _SC_POS=$s_pos _SC_HEREDOCS=$s_heredocs
+    _SC_LEN=$s_len _SC_POS=$s_pos _SC_HEREDOCS=$s_heredocs _SC_IN_DELIM=$s_delim
     return 0
 }
 
@@ -124,10 +124,11 @@ _sc_append_source() {
 #   $1 ")" or "}", the closing character.
 #######################################
 _sc_substitution() {
-    local outer=$_SC_HEREDOCS
+    local outer=$_SC_HEREDOCS outer_delim=$_SC_IN_DELIM
     _SC_HEREDOCS=""
     _sc_list "$1" 0
     _SC_HEREDOCS=$outer$_SC_HEREDOCS
+    _SC_IN_DELIM=$outer_delim
     return 0
 }
 
@@ -545,7 +546,7 @@ _sc_cmd_end() {
         done
     fi
     words=()
-    nwords=0 redir=0 dbl=0 after_time=0 rx=0 coproc=0
+    nwords=0 redir=0 dbl=0 after_time=0 rx=0 coproc=0 _SC_IN_DELIM=0
     if [[ $hdr == for || $hdr == function ]]; then
         hdr=""
     fi
@@ -559,7 +560,7 @@ _sc_cmd_end() {
 # a line with the delimiter.
 #######################################
 _sc_heredocs() {
-    local spec strip expand delim line raw body word=""
+    local spec strip expand delim line raw body word="" in_word=0 plain=0
     while [[ -n $_SC_HEREDOCS ]]; do
         spec=${_SC_HEREDOCS%%$'\n'*}
         _SC_HEREDOCS=${_SC_HEREDOCS#*$'\n'}
@@ -631,16 +632,16 @@ _sc_read_line() {
 # Append double-quoted text after the opening quote to the current word and
 # parse the substitutions in it.
 # Arguments:
-#   $1 '"' to stop at the closing quote, "" to read to the end (heredoc body).
+#   $1 the closing quote, '"' or "'", or "" to read to the end (heredoc body).
 #######################################
 _sc_dquote() {
     local end=$1 c n
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
         case $c in
-            '"')
+            '"' | "'")
                 _SC_POS=$((_SC_POS + 1))
-                if [[ -n $end ]]; then
+                if [[ -n $end && $c == "$end" ]]; then
                     return 0
                 fi
                 word+=$c
@@ -843,7 +844,7 @@ _sc_backtick() {
 #      operand of =~.
 #######################################
 _sc_arith() {
-    local sub=$1 from=$_SC_POS depth=0 c word=""
+    local sub=$1 from=$_SC_POS depth=0 c word="" in_word=0 plain=0
     while ((_SC_POS < _SC_LEN)); do
         _sc_budget || break
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
@@ -897,12 +898,13 @@ _sc_arith() {
 
 #######################################
 # Skip a parameter expansion after "${" up to its closing brace, parsing the
-# substitutions in it. Single quotes quote here even inside double quotes.
+# substitutions in it. Single quotes pair for finding the closing brace even
+# inside double quotes, and substitutions inside them still run.
 # Arguments:
-#   $1 1 inside double quotes, where $'...' and $"..." are not special.
+#   $1 1 inside double quotes.
 #######################################
 _sc_brace() {
-    local dq=$1 c word=""
+    local dq=$1 c word="" in_word=0 plain=0
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
         case $c in
@@ -912,7 +914,11 @@ _sc_brace() {
                 ;;
             "'")
                 _SC_POS=$((_SC_POS + 1))
-                _sc_squote
+                if [[ $dq == 1 ]]; then
+                    _sc_dquote "'"
+                else
+                    _sc_squote
+                fi
                 ;;
             '<' | '>')
                 _SC_POS=$((_SC_POS + 1))
