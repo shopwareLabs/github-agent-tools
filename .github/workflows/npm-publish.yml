@@ -24,7 +24,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
 
-      # Trusted publishing needs npm 11.5.1 or later.
+      # Staged publishing needs npm 11.15.0 or later.
       - name: Update npm
         run: npm install -g npm@11.21.0
 
@@ -74,7 +74,8 @@ jobs:
           fi
 
       # A version published by hand (the first one, which trusted publishing cannot create) is
-      # already on the registry when its tag runs this workflow.
+      # already on the registry when its tag runs this workflow. A staged version is not visible
+      # to `npm view`, so a repeat run for the same version fails in the staging step.
       - name: Check whether the version is already published
         id: registry
         run: |
@@ -89,12 +90,12 @@ jobs:
             exit 1
           fi
           if [[ "${PUBLISHED}" == "${VERSION}" ]]; then
-            echo "${NAME}@${VERSION} is already on the registry; skipping npm publish."
+            echo "${NAME}@${VERSION} is already on the registry; skipping npm stage publish."
             echo "published=true" >> "${GITHUB_OUTPUT}"
           else
             echo "published=false" >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Publish to npm
+      - name: Stage package on npm
         if: steps.registry.outputs.published != 'true'
-        run: npm publish
+        run: npm stage publish

@@ -240,18 +240,23 @@ then `/plugin install github-mcp@github-agent-tools`. Codex installs with
 
 pi installs the repository as the npm package `@shopwarelabs/github-agent-tools`, with
 `pi install npm:@shopwarelabs/github-agent-tools` or `pi install git:github.com/shopwareLabs/github-agent-tools`.
-`.github/workflows/npm-publish.yml` publishes on a pushed tag matching `v*`: it type-checks, lints, runs
-the Node unit tests and the full BATS suite, checks the tag against `package.json` and both
-`github-mcp` plugin manifests' versions, then runs `npm publish` using npm trusted publishing (no stored npm token).
-It skips `npm publish` when that version is already on the registry, as the hand-published first
-version is, and fails if the registry lookup itself fails.
+`.github/workflows/npm-publish.yml` stages a release on a pushed tag matching `v*`. It type-checks,
+lints, runs the Node unit tests and the full BATS suite, checks the tag against `package.json` and
+both `github-mcp` plugin manifests' versions, then runs `npm stage publish` using npm trusted
+publishing (no stored npm token). It skips staging when that version is already on the registry,
+as the hand-published first version is, and fails if the registry lookup itself fails. A staged
+version is not visible to `npm view`, so a repeat run for an already-staged version fails in the
+staging step.
 Releasing a version bumps `package.json`, both `github-mcp` plugin manifests, and
 `plugins/github-mcp/CHANGELOG.md` in one commit, then tags `v<version>` on that commit and pushes
-the tag. Bootstrap, once: a maintainer with publish rights in the `@shopwarelabs` npm organization
+the tag. The workflow stages the version, and a maintainer approves it with
+`npm stage approve <stage-id>` (2FA) or on npmjs.com under Staged Packages.
+Bootstrap, once: a maintainer with publish rights in the `@shopwarelabs` npm organization
 publishes the first version by hand from a clean checkout of its release tag with `npm publish`,
 then runs
-`npm trust github @shopwarelabs/github-agent-tools --file npm-publish.yml --repository shopwareLabs/github-agent-tools --allow-publish`
-(npm 11.15.0+). Every later version publishes from the workflow.
+`npm trust github @shopwarelabs/github-agent-tools --file npm-publish.yml --repository shopwareLabs/github-agent-tools --allow-stage-publish`
+(npm 11.15.0+). `npm publish` needs no trusted-publisher permission. Every later version is staged
+by the workflow and approved by a maintainer.
 
 ## Using Anthropic dev plugins
 
