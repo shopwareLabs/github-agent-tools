@@ -37,7 +37,7 @@ A `grep_pattern` that `grep -E` rejects, such as an unbalanced `(`, fails the ca
 
 `search_code` and `repo_file` accept every parameter in the table above. With `download_to` set, they return a confirmation and apply none of them. `search_discussions` and `api_read` accept `max_lines` and `tail_lines` but no grep parameters.
 
-`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `pr_threads`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
+`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `pr_review_view`, `pr_threads`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
 
 `job_logs`, `repo_file`, and `api_read` remove terminal escape sequences from the text they return, so `grep_pattern`, `max_lines`, and `tail_lines` work on the words rather than on the colour codes wrapped around them. `repo_file` with `download_to` is the exception: it writes the file's bytes unchanged.
 
@@ -132,6 +132,27 @@ Review objects carry no `position`. The `position` of an inline review comment, 
 Use gh-tooling pr_reviews with number 14642
 Use gh-tooling pr_reviews with number 14642 and jq_filter ".[] | select(.state == \"CHANGES_REQUESTED\") | {user: .user.login, body}"
 ```
+
+### `pr_review_view`
+
+Get one pull request review as a normalized object with its inline comments. Without `review_id` the tool reads the viewer's pending review and fails when none exists. With `review_id` it reads that review on the pull request.
+
+```
+Use gh-tooling pr_review_view with number 14642
+Use gh-tooling pr_review_view with number 14642 and review_id 6462632635
+Use gh-tooling pr_review_view with number 14642 and jq_filter ".comments[] | {path, line, body}"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of the review to read. Omit to read your pending review.
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the normalized review object.
+- `max_lines` (integer, optional): Return only the first N lines of output.
+
+The review object has `review_id` (database id as a string), `id` (GraphQL node id), `state`, `body`, `commit_id`, `url`, `author`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. A bodyless pending review reports `body: ""`.
+
+A pending review reads its comments through GraphQL `reviewThreads` filtered to comment state `PENDING`. A submitted review reads the review through the PR-scoped REST endpoint and its comments from paginated PR-wide `GET /pulls/N/comments` (100 per page, up to 50 pages; a full page at the cap is a tool error), filtered by `pull_request_review_id`. A `review_id` must belong to `number`; an unknown review or one from another pull request fails through the PR-scoped lookup. The review-scoped comments endpoint returns null anchors and is not used. Thread replies belong to `pr_threads`. A failed fetch or malformed response is a tool error.
 
 ### `pr_threads`
 

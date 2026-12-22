@@ -57,6 +57,7 @@ plugins/github-mcp/
         ├── review_json.sh             # _gh_normalize_rest_review(), _gh_normalize_graphql_review(), _gh_normalize_rest_review_comment(), _gh_normalize_graphql_review_thread()
         ├── pr_anchors.sh               # _gh_pr_anchor_fetch(), _gh_pr_anchor_validate(), _gh_pr_anchor_parse_patch()
         ├── review_validate.sh          # tool_pr_review_validate()
+        ├── review_read.sh              # tool_pr_review_view()
         ├── threads.sh                 # _gh_threads_fetch_raw(), _gh_threads_complete_comments(), tool_pr_threads()
         ├── threads_write.sh           # tool_pr_thread_set_resolved(), _gh_review_reply_pending_thread()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
@@ -265,6 +266,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
 | `review_common.bats` | REST and GraphQL review/thread JSON normalizers: anchors, ids as strings, single-line `startLine` quirk, outdated threads, false state, and the shared review shape |
 | `review_validate.bats` | Anchor validation helper and `pr_review_validate`: file patch parsing, range checks, missing/unparsable patches, files pagination and cap, and tool fetch errors |
+| `review_read.bats` | `pr_review_view` pending GraphQL read with `PENDING` comment filtering, submitted REST read with paginated PR-wide comments, PR-scoped lookup failures, and the comment pagination cap |
 | `thread_tools.bats` | `pr_threads` pagination/normalization/caps, `pr_thread_set_resolved` response checks, and `pr_review_reply` pending-thread preflight and GraphQL path |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |

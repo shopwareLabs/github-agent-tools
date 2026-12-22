@@ -8,7 +8,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 
 ### Read Server (gh-tooling)
 - **PR inspection** via `pr_view`, `pr_diff`, `pr_list`, `pr_checks`
-- **PR review data** via `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads`
+- **PR review data** via `pr_comments`, `pr_reviews`, `pr_review_view`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads`
 - **Issue operations** via `issue_view`, `issue_list`, `issue_schema`
 - **GitHub Actions CI** via `run_view`, `run_list`, `run_logs`, `workflow_jobs`
 - **Job-level CI debugging** via `job_view`, `job_logs`, `job_annotations`
@@ -150,7 +150,7 @@ With enforcement disabled:
 |------------------------|---------|---------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `repo`                 | string  | --      | Default repository in `owner/repo` format. Used when `repo` is not passed to a tool call, and for `search_code` and `search_commits` only when `owner` is not passed either.                                                                                                                                                                             |
 | `enforce_mcp_tools`    | boolean | `true`  | Blocks high-level `gh` subcommands (`gh pr view`, `gh issue view`, `gh run view`, `gh search`, `gh pr create`, `gh label list`, `gh project view`, etc.) and redirects to MCP tools. Set to `false` to disable all gh hook enforcement.                                                                                                                  |
-| `block_api_commands`   | boolean | `false` | When `true` (and `enforce_mcp_tools` is also `true`), additionally blocks `gh api` calls for endpoints that have a dedicated MCP tool: comment and review edits (`PATCH issues/comments/ID`, `PATCH pulls/comments/ID`, `PUT pulls/N/reviews/ID`), `pulls/N/comments`, `pulls/N/reviews`, `pulls/N/files`, `pulls/N/commits`, `actions/jobs/N/logs`, `actions/jobs/N`, `check-runs/N/annotations`, `commits/SHA`, `releases`. Other `gh api` calls remain unblocked. |
+| `block_api_commands`   | boolean | `false` | When `true` (and `enforce_mcp_tools` is also `true`), additionally blocks `gh api` calls for endpoints that have a dedicated MCP tool: comment and review edits (`PATCH issues/comments/ID`, `PATCH pulls/comments/ID`, `PUT pulls/N/reviews/ID`), `pulls/N/comments`, `pulls/N/reviews`, `pulls/N/reviews/ID`, `pulls/N/reviews/ID/comments`, `pulls/N/files`, `pulls/N/commits`, `actions/jobs/N/logs`, `actions/jobs/N`, `check-runs/N/annotations`, `commits/SHA`, `releases`. Other `gh api` calls remain unblocked. |
 | `enable_write_server`  | boolean | `false` | When `true`, the write MCP server exposes write tools (PR creation, issue editing, reviews, etc.). When `false` (default), the write server returns an empty tools list.                                                                                                                                                                                 |
 | `block_api_tool_read`  | boolean | `false` | When `true`, the read server's `api_read` tool blocks requests to endpoints that have a dedicated read MCP tool, suggesting the dedicated tool instead.                                                                                                                                                                                                  |
 | `block_api_tool_write` | boolean | `false` | When `true`, the write server's `api` tool blocks requests to endpoints that have a dedicated write MCP tool and GraphQL mutations whose root field has one, suggesting the dedicated tool instead.                                                                                                                                                        |
@@ -192,14 +192,14 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 
 ## Tools Reference
 
-33 read tools + 27 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
+34 read tools + 27 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
-### Read Server (gh-tooling) -- 33 tools
+### Read Server (gh-tooling) -- 34 tools
 
 | Category       | Tools                                                                           |
 |----------------|---------------------------------------------------------------------------------|
 | PR inspection  | `pr_view`, `pr_diff`, `pr_list`, `pr_checks`                                    |
-| PR review data | `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads` |
+| PR review data | `pr_comments`, `pr_reviews`, `pr_review_view`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads` |
 | Issues         | `issue_view`, `issue_list`, `issue_schema`                                      |
 | CI runs        | `run_view`, `run_list`, `run_logs`, `workflow_jobs`                             |
 | CI jobs        | `job_view`, `job_logs`, `job_annotations`                                       |
@@ -358,6 +358,7 @@ With `block_api_commands: true`, additionally blocks `gh api` bash commands that
 | `PATCH issues/comments/ID`, `PATCH pulls/comments/ID`, `PUT pulls/N/reviews/ID` | `comment_edit` |
 | `pulls/N/comments`         | `pr_comments`             |
 | `pulls/N/reviews`          | `pr_reviews`              |
+| `pulls/N/reviews/ID`, `pulls/N/reviews/ID/comments` | `pr_review_view` |
 | `pulls/N/files`            | `pr_files`                |
 | `pulls/N/commits`          | `pr_commits`              |
 | `actions/jobs/N/logs`      | `job_logs`                |
@@ -368,11 +369,11 @@ With `block_api_commands: true`, additionally blocks `gh api` bash commands that
 | `git/trees/...`            | `repo_tree`               |
 | `contents/...`             | `repo_tree` / `repo_file` |
 
-The read patterns match GET calls only; a single review, a review's own comments, and release assets have no dedicated tool and stay allowed.
+The read patterns match GET calls only; release assets have no dedicated tool and stay allowed.
 
 ### Optional: MCP API Tool Blocking
 
-With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match the endpoint path without its query string or fragment, and anchor each exact route at its end, so a single review (`pulls/N/reviews/ID`) and a review's own comments (`pulls/N/reviews/ID/comments`) stay allowed. The labels rule matches only `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match nested paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
+With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match the endpoint path without its query string or fragment, and anchor each exact route at its end. A single review (`pulls/N/reviews/ID`) and a review's own comments (`pulls/N/reviews/ID/comments`) route to `pr_review_view`. The labels rule matches only `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match nested paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
 
 ### Commands NOT Blocked
 

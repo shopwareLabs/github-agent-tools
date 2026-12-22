@@ -182,14 +182,21 @@ github_mcp_api_tool_rule() {
     # handled by the write rules below (e.g. POST pulls/N/reviews is
     # pr_review_submit, not pr_reviews).
     if [[ "${method}" == "GET" ]]; then
-        # PR data. A single review and a review's own comments have no dedicated
-        # tool, so only the reviews list endpoint matches.
+        # PR data. A single review and its comments have the normalized review read.
         if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/comments/?$'; then
             printf '%s\n' "mcp__gh-tooling__pr_comments" "Use pr_comments with number and optional jq_filter."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/?$'; then
             printf '%s\n' "mcp__gh-tooling__pr_reviews" "Use pr_reviews with number and optional jq_filter."
+            return 0
+        fi
+        if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/[0-9]+/comments/?$'; then
+            printf '%s\n' "mcp__gh-tooling__pr_review_view" "Use pr_review_view with number and review_id to read the review and its comments."
+            return 0
+        fi
+        if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/[0-9]+/?$'; then
+            printf '%s\n' "mcp__gh-tooling__pr_review_view" "Use pr_review_view with number and review_id."
             return 0
         fi
         if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/files/?$'; then

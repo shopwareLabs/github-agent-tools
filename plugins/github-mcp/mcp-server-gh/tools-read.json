@@ -363,6 +363,63 @@
       }
     },
     {
+      "name": "pr_review_view",
+      "description": "Get one review with its inline comments as a normalized object. Omit review_id to read your pending review, which fails when none exists. Pass review_id to read one review on the pull request. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "review_id": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Database ID of the review to read. Omit to read your pending review."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter/transform the normalized review object. Syntax is validated before execution."
+          },
+          "max_lines": {
+            "type": "integer",
+            "description": "Return only the first N lines of output (head -n N). Useful when the review has many items.",
+            "minimum": 1
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return if the gh command fails (non-zero exit). When provided, the tool always succeeds and the fallback text is returned instead of the error."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "pr_threads",
       "description": "Get the review threads of a pull request, including pending review threads, with their comments. Returns one normalized thread object per conversation with its anchor fields, resolution state, and comments. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {

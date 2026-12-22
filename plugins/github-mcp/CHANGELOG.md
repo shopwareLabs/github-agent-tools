@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread belongs to the viewer's pending review for that pull request, then adds the reply
   through GraphQL `addPullRequestReviewThreadReply` with the pending review ID; `comment_id`
   keeps the REST path for submitted threads.
+- `pr_review_view` read tool returning one normalized review with its inline comments.
+  Without `review_id` it reads the viewer's pending review and fails when none exists.
+  Pending reviews read comments through GraphQL `reviewThreads` filtered to state
+  `PENDING`; submitted reviews read the review through the PR-scoped REST endpoint and
+  its comments from paginated PR-wide `GET /pulls/N/comments` (100 per page, 50-page
+  cap) filtered by `pull_request_review_id`. A review-scoped REST comments read is not
+  used because it returns null anchors. The opt-in `block_api_commands` gh hook and the
+  `api_read`/`api` rules route `pulls/N/reviews/ID` and `pulls/N/reviews/ID/comments` to
+  `pr_review_view`.
 
 ## [7.1.0] - 2026-12-22
 

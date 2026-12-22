@@ -72,18 +72,22 @@ _test_pr_route_blocked() {
 bats_test_function --description "read api: blocks pulls/N/comments with a query string → suggests pr_comments" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/comments?per_page=100" "pr_comments"
 bats_test_function --description "read api: blocks pulls/N/files with a trailing slash → suggests pr_files" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/files/" "pr_files"
 
-@test "read api: allows pulls/N/reviews/ID/comments, which has no dedicated tool" {
-    # Fails if the reviews rule matches by prefix and blocks the comments of one review.
+@test "read api: blocks pulls/N/reviews/ID/comments → suggests pr_review_view" {
+    # Fails when the review-scoped comments route falls through unblocked or routes to pr_reviews.
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456/comments"
-    assert_success
+    assert_failure 2
+    assert_output --partial "pr_review_view"
+    refute_output --partial "pr_reviews"
 }
 
-@test "read api: allows pulls/N/reviews/ID, which has no dedicated single-review tool" {
-    # Fails if the reviews rule matches a single review prefix.
+@test "read api: blocks pulls/N/reviews/ID → suggests pr_review_view" {
+    # Fails when a single review route falls through unblocked or routes to pr_reviews.
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456"
-    assert_success
+    assert_failure 2
+    assert_output --partial "pr_review_view"
+    refute_output --partial "pr_reviews"
 }
 
 @test "read api: blocks actions/jobs/N/logs → suggests job_logs" {
