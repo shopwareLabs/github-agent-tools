@@ -31,7 +31,8 @@ plugins/github-mcp/
 │       ├── check-gh-tools.sh           # Blocks common gh CLI bash commands (read + write)
 │       ├── check-api-tools.sh          # Blocks MCP api_read/api tool bypass of dedicated tools
 │       └── lib/
-│           └── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), block_tool()
+│           ├── common.sh              # Shared: resolve_hook_context(), find_mcp_config(), parse_hook_input(), load_mcp_config(), block_tool()
+│           └── shell-commands.sh      # shell_commands_parse(): the simple commands a bash command line runs, for check-gh-tools.sh
 │
 ├── shared/                             # SHARED FRAMEWORK (language-agnostic)
 │   ├── mcpserver_core.sh              # JSON-RPC 2.0 protocol handler (vendored)
@@ -144,7 +145,8 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 | Add read tool | `mcp-server-gh/lib/<group>.sh` | `mcp-server-gh/tools-read.json` | `tool_*()`, array-based `gh` args |
 | Add write tool | `mcp-server-gh/lib/<group>_write.sh` | `mcp-server-gh/tools-write.json` | `tool_*()`, array-based `gh` args |
 | Edit SessionStart prompt | `hooks/prompts/mcp-tool-directives.md` | `hooks/scripts/session-start.sh` | Template + conditional sections |
-| Add blocked gh command | `hooks/scripts/check-gh-tools.sh` | - | `block_tool()`, grep pattern |
+| Add blocked gh command | `hooks/scripts/check-gh-tools.sh` | - | `block_tool()`, `gh_command()`, `gh_api_command()`, `gh_api_read()` |
+| Change which shell syntax the gh hook parses | `hooks/scripts/lib/shell-commands.sh` | `hooks/scripts/check-gh-tools.sh` | `shell_commands_parse()`, `SHELL_CMD_WORDS`/`SHELL_CMD_START`/`SHELL_CMD_COUNT` |
 | Add blocked API endpoint | `shared/api-tool-rules.sh` | - | `github_mcp_api_tool_rule()`, used by `check-api-tools.sh` and both servers |
 | Modify shared hook logic | `hooks/scripts/lib/common.sh` | - | `parse_hook_input()`, `load_mcp_config()`, `block_tool()` |
 | Change the host config directory order | `shared/config-dirs.sh` | - | `github_mcp_config_dirs()`, used by hooks and servers |
@@ -177,7 +179,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 4. If the write would act on a pull request that has the same number as the issue, call `_gh_require_issue()` after the arguments are validated and before the write, and list the tool in `REFERENCE.md` §Issue Number Checks; a tool whose `type` chooses between `pr` and `issue` calls it for `issue` only. End the call with `|| { [[ $? -eq 2 ]] && return 0; return 1; }`: status 2 means the lookup failed and `fallback` answered, so the tool returns 0 without writing
 5. Add tool definition to `mcp-server-gh/tools-write.json`
 6. If new file: source it in `mcp-server-gh/server-write.sh`
-7. Add bash command blocking in `hooks/scripts/check-gh-tools.sh`
+7. Add bash command blocking in `hooks/scripts/check-gh-tools.sh` with `gh_command`, `gh_api_command` or `gh_api_read` over the parsed commands
 8. Update README.md and REFERENCE.md
 
 **Modifying the pi extension:**
@@ -232,7 +234,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `config_resolver.bats` | `github_mcp_resolve_config` on throwaway git fixtures: standard and relative-pointer linked worktrees including paths with spaces, worktree subdirectory anchors, main-checkout bounds, host/editor/root priority, symlinked, trailing-slash, and case-differing anchors, bare-first-record rejection and stop-at-first-record, non-standard worktree layouts with decoys, override handling, git failure, and inherited git environment variables |
 | `download_cancel_cleanup.bats` | Partial-file cleanup when a `repo_file` or `search_code` download is cancelled mid-write |
 | `gh_stderr_results.bats` | How read and write tools build their result from gh's stdout and stderr on success and failure |
-| `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api) and host and config resolution, including `GITHUB_MCP_HOST` taking precedence over a stale `CLAUDE_PROJECT_DIR` in hooks |
+| `gh_tools.bats` | GitHub CLI read-command blocking (gh pr, gh issue, gh run, gh search, gh api), including quoted command words, substitutions, control structures, separators and redirections. Also covers literal `gh` text that isn't a command, plus host and config resolution, including `GITHUB_MCP_HOST` taking precedence over a stale `CLAUDE_PROJECT_DIR` in hooks |
 | `gh_tools_write.bats` | GitHub CLI blocking for the write-server commands (gh pr/issue create/edit/close/reopen/review/comment, gh project item-add/item-edit) and for `gh label list` and `gh project list`/`view`/`field-list` |
 | `mcp_tool_gh.bats` | MCP tool shared parameters (`_gh_validate_jq_filter`, `_gh_post_process`, `suppress_errors`, `fallback`) and core read tool behavior (`pr_view`/`diff`/`list`/`checks`/`comments`/`reviews`/`files`/`commits`, `issue_view`/`list`, `run_view`/`list`/`logs`, `workflow_jobs`, `commit_pulls`, `search`/`search_code`/`search_repos`/`search_commits`/`search_discussions`, `repo_tree`/`repo_file`, `job_view`/`logs`/`annotations`) |
 | `read_tools_escape_sequences.bats` | ANSI escape-sequence stripping and byte-for-byte downloads across `job_logs`, `api`, `repo_file` |

@@ -38,6 +38,12 @@ bats_test_function --description "blocks gh issue reopen → suggests issue_reop
 bats_test_function --description "blocks gh issue comment → suggests issue_comment" \
     -- gh_hook_blocks "gh issue comment 50 --body 'fixed'" "issue_comment"
 
+@test "blocks gh pr create in a command substitution → suggests pr_create" {
+    # Fails when the write rules check the raw command line instead of the parsed commands,
+    # which misses a command inside $( ).
+    gh_hook_blocks "url=\$(gh pr create --title 'test' --body 'text')" "pr_create"
+}
+
 # Label commands
 bats_test_function --description "blocks gh label list → suggests label_list" \
     -- gh_hook_blocks "gh label list --repo shopware/shopware" "label_list"
