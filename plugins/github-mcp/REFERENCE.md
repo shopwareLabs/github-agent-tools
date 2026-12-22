@@ -788,7 +788,7 @@ Any other URL fails before the request: no anchor, an unknown anchor, a non-nume
 
 **Parameters:**
 - `url` (string, required): URL of the comment to edit, with its anchor.
-- `body` (string, required): New comment text. Replaces the whole existing text.
+- `body` (string, required): New comment text. Replaces the whole existing text. An empty string clears a submitted review's summary body.
 - `allow_other_author` (boolean, optional, default `false`): Editing a comment written by someone else, for example for moderation, requires `true`.
 
 ### Issue Write Tools

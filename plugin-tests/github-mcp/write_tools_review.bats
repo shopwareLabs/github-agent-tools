@@ -835,6 +835,18 @@ assert_error_output() {
     assert_gh_call_equal 3 "api repos/shopware/shopware/pulls/100/reviews/777 -X PUT -f body=New summary --jq .html_url // empty"
 }
 
+@test "comment_edit clears a review summary when body is an empty string" {
+    # Fails when the body check treats "" like a missing body, or the write omits -f body= for an empty value.
+    GH_STUB_GET_OUTPUT='{"id":777,"node_id":"PRR_node777","user":{"login":"me"}}'
+    GH_STUB_WRITE_OUTPUT="https://example/c"
+    run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#pullrequestreview-777", "body": ""}'
+    assert_success
+    assert_output "https://example/c"
+    assert_gh_call_count 3
+    assert_gh_call_equal 1 "api repos/shopware/shopware/pulls/100/reviews/777"
+    assert_gh_call_equal 3 "api repos/shopware/shopware/pulls/100/reviews/777 -X PUT -f body= --jq .html_url // empty"
+}
+
 # ---- stderr warnings on successful calls -------------------------------------
 
 @test "comment_edit returns the clean URL when a successful read and PATCH each print a warning on stderr" {
@@ -1304,4 +1316,14 @@ TRICKY_BODY=$'-leading dash, two words a=b @file.txt "double" \'single\'\nsecond
     assert_no_rest_write
     read_gh_argv
     assert_one_argv_equal "body=${TRICKY_BODY}"
+}
+
+@test "comment_edit keeps the trailing newline of a body" {
+    # Fails when body extraction strips trailing newlines, as a plain "$(jq -r ...)" capture does.
+    stub_get_issue 7
+    GH_STUB_WRITE_OUTPUT="https://example/c"
+    run tool_comment_edit '{"url": "shopware/shopware/issues/7#issuecomment-3", "body": "line\n"}'
+    assert_success
+    read_gh_argv
+    assert_one_argv_equal $'body=line\n'
 }

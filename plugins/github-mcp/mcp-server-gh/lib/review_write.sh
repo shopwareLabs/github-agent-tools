@@ -467,7 +467,7 @@ _comment_edit_pending_edit() {
 # comment. When that lookup fails or finds nothing, the error states the 404
 # and the lookup's result. Every other failure ends the call without a write.
 # Arguments:
-#   $1 JSON arguments: url (required), body (required), allow_other_author
+#   $1 JSON arguments: url (required), body (required, may be ""), allow_other_author
 #      (optional boolean, default false).
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
@@ -480,7 +480,6 @@ tool_comment_edit() {
 
     local url body allow_other_author
     url=$(echo "${args}" | jq -r '.url // empty')
-    body=$(echo "${args}" | jq -r '.body // empty')
     allow_other_author=$(echo "${args}" | jq -r '.allow_other_author // false')
 
     if [[ -z "${url}" ]]; then
@@ -488,10 +487,12 @@ tool_comment_edit() {
         return 1
     fi
 
-    if [[ -z "${body}" ]]; then
+    # "" is a real value: it clears a review summary. The appended "x" keeps $(...) from stripping trailing newlines.
+    if ! body=$(echo "${args}" | jq -ej '.body | strings | . + "x"'); then
         echo "Error: body is required for comment_edit"
         return 1
     fi
+    body=${body%x}
 
     # The scheme and host match without regard to case; the path keeps its case.
     local rest="${url}" prefix

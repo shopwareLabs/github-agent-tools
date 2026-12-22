@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `comment_edit` accepts `body: ""` to clear a submitted review summary. It used to reject the empty
+  string as a missing `body`, so an `api` call that `block_api_tool_write` redirected to it could not
+  clear the summary.
+- `comment_edit` sends `body` with its trailing newlines. It used to strip them.
 - On pi, the SessionStart directive now tells the model to look up a tool's input schema with
   `describeTool(...)` in a `codemode` script before the first call. pi declares no signature for
   these tools up front, so the model could guess parameter names that fail validation.
