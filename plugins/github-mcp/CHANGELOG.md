@@ -15,6 +15,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Missing patches, unparsable hunks, absent paths at the 3000-file cap, and a `commit_id`
   other than the PR head report `unknown`, so paths beyond the cap are not called invalid.
   Multi-line ranges check endpoints only.
+- `pr_threads` read tool returning normalized review threads, including threads in the
+  viewer's pending review. Thread pages and each thread's comments page separately at
+  100 per page with a 50-page cap per connection; a connection that still reports more
+  at the cap fails instead of returning a truncated list. File-level threads are returned
+  read-only.
+- `pr_thread_set_resolved` write tool resolving or unresolving a thread by GraphQL node ID.
+  It requires a non-null thread payload and an `isResolved` value matching the request,
+  and surfaces GitHub's `NOT_FOUND` error for an unknown thread. Pending review threads
+  resolve and unresolve through the same tool.
+- `pr_review_reply` accepts `thread_id` for a pending review thread. It preflights that the
+  thread belongs to the viewer's pending review for that pull request, then adds the reply
+  through GraphQL `addPullRequestReviewThreadReply` with the pending review ID; `comment_id`
+  keeps the REST path for submitted threads.
 
 ## [7.1.0] - 2026-12-22
 

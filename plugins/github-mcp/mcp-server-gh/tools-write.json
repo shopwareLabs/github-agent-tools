@@ -736,10 +736,14 @@
     },
     {
       "name": "pr_review_reply",
-      "description": "Reply to an existing review comment thread on a pull request. Posts a threaded reply to a prior review comment (by its comment_id), continuing the same conversation thread.",
+      "description": "Reply to an existing review comment thread on a pull request. Pass the parent comment ID for a submitted thread, or the thread node ID for a pending review thread.",
       "inputSchema": {
         "type": "object",
-        "required": ["number", "comment_id", "body"],
+        "required": ["number", "body"],
+        "oneOf": [
+          {"required": ["comment_id"]},
+          {"required": ["thread_id"]}
+        ],
         "properties": {
           "number": {
             "type": ["integer", "string"],
@@ -747,7 +751,11 @@
           },
           "comment_id": {
             "type": ["integer", "string"],
-            "description": "ID of the parent review comment to reply to."
+            "description": "ID of the parent review comment on a submitted thread."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "GraphQL node ID of a review thread in your pending review."
           },
           "body": {
             "type": "string",
@@ -756,6 +764,34 @@
           "repo": {
             "type": "string",
             "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return if the gh command fails (non-zero exit)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_thread_set_resolved",
+      "description": "Set the resolved state of a review thread. Pass the thread node ID and whether it should be resolved.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["thread_id", "resolved"],
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "description": "GraphQL node ID of the review thread."
+          },
+          "resolved": {
+            "type": "boolean",
+            "description": "True to resolve the thread, false to unresolve it."
           },
           "suppress_errors": {
             "type": "boolean",

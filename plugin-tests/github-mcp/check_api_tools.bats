@@ -411,6 +411,28 @@ setup_write_blocking() {
     assert_success
 }
 
+@test "write api: blocks a GraphQL resolveReviewThread mutation → suggests pr_thread_set_resolved" {
+    # Fails when the resolveReviewThread mutation has no dedicated-tool rule.
+    setup_write_blocking
+    local query body
+    query="mutation(\$threadId: ID!) { resolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }"
+    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    assert_output --partial "pr_thread_set_resolved"
+}
+
+@test "write api: blocks a GraphQL unresolveReviewThread mutation → suggests pr_thread_set_resolved" {
+    # Fails when the unresolveReviewThread branch of the rule is missing.
+    setup_write_blocking
+    local query body
+    query="mutation(\$threadId: ID!) { unresolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }"
+    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    assert_output --partial "pr_thread_set_resolved"
+}
+
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/comments" "POST"

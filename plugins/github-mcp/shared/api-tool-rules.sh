@@ -139,7 +139,8 @@ closePullRequest:pr_close:Use pr_close with number.
 reopenPullRequest:pr_reopen:Use pr_reopen with number.
 addPullRequestReview|submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, event, body, and optional comments[] for inline review comments.
 addPullRequestReviewComment:pr_review_submit or pr_review_reply:Use pr_review_submit for new inline review comments or pr_review_reply for thread replies.
-addPullRequestReviewThreadReply:pr_review_reply:Use pr_review_reply with number, comment_id, and body.
+addPullRequestReviewThreadReply:pr_review_reply:Use pr_review_reply with number, comment_id or thread_id, and body.
+resolveReviewThread|unresolveReviewThread:pr_thread_set_resolved:Use pr_thread_set_resolved with thread_id and resolved.
 updateIssueComment|updatePullRequestReview|updatePullRequestReviewComment:comment_edit:Use comment_edit with the comment's url and the new body.
 addLabelsToLabelable:label_add:Use label_add with number, type, and labels.
 removeLabelsFromLabelable:label_remove:Use label_remove with number, type, and labels.

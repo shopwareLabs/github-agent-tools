@@ -363,6 +363,56 @@
       }
     },
     {
+      "name": "pr_threads",
+      "description": "Get the review threads of a pull request, including pending review threads, with their comments. Returns one normalized thread object per conversation with its anchor fields, resolution state, and comments. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter/transform the thread array. Syntax is validated before execution."
+          },
+          "max_lines": {
+            "type": "integer",
+            "description": "Return only the first N lines of output (head -n N). Useful when there are many threads.",
+            "minimum": 1
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return if the gh command fails (non-zero exit). When provided, the tool always succeeds and the fallback text is returned instead of the error."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "pr_files",
       "description": "Get the list of files changed in a pull request with patch content. Default output shows filename, status, additions, and deletions. Use 'jq_filter' to extract patch content for specific files (e.g. filter by filename to get the actual code diff). Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {

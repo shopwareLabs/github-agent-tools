@@ -166,13 +166,15 @@ tool_pr_comment() {
 }
 
 # Reply to an existing review comment thread.
-# Maps to: POST /repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies
+# comment_id keeps the REST path: POST /repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies
+# thread_id replies inside the viewer's pending review thread through GraphQL.
 tool_pr_review_reply() {
     local args="$1"
 
-    local number comment_id body repo suppress_errors
+    local number comment_id thread_id body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     comment_id=$(echo "${args}" | jq -r '.comment_id // empty')
+    thread_id=$(echo "${args}" | jq -r '.thread_id // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
@@ -183,11 +185,17 @@ tool_pr_review_reply() {
     fi
     _gh_validate_number "${number}" "number" || return 1
 
-    if [[ -z "${comment_id}" ]]; then
-        echo "Error: comment_id is required for pr_review_reply"
+    if [[ -z "${comment_id}" && -z "${thread_id}" ]]; then
+        echo "Error: comment_id is required for pr_review_reply unless thread_id is provided"
         return 1
     fi
-    _gh_validate_number "${comment_id}" "comment_id" || return 1
+    if [[ -n "${comment_id}" && -n "${thread_id}" ]]; then
+        echo "Error: pass either comment_id or thread_id for pr_review_reply, not both"
+        return 1
+    fi
+    if [[ -n "${comment_id}" ]]; then
+        _gh_validate_number "${comment_id}" "comment_id" || return 1
+    fi
 
     if [[ -z "${body}" ]]; then
         echo "Error: body is required for pr_review_reply"
@@ -198,6 +206,11 @@ tool_pr_review_reply() {
     effective_repo=$(_gh_resolve_repo "${repo}")
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1
+
+    if [[ -n "${thread_id}" ]]; then
+        _gh_review_reply_pending_thread "${effective_repo}" "${number}" "${thread_id}" "${body}" "${args}"
+        return $?
+    fi
 
     local endpoint="repos/${effective_repo}/pulls/${number}/comments/${comment_id}/replies"
     local -a cmd=("gh" "api" "${endpoint}" "-X" "POST" "-f" "body=${body}")

@@ -37,7 +37,7 @@ A `grep_pattern` that `grep -E` rejects, such as an unbalanced `(`, fails the ca
 
 `search_code` and `repo_file` accept every parameter in the table above. With `download_to` set, they return a confirmation and apply none of them. `search_discussions` and `api_read` accept `max_lines` and `tail_lines` but no grep parameters.
 
-`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
+`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `pr_threads`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
 
 `job_logs`, `repo_file`, and `api_read` remove terminal escape sequences from the text they return, so `grep_pattern`, `max_lines`, and `tail_lines` work on the words rather than on the colour codes wrapped around them. `repo_file` with `download_to` is the exception: it writes the file's bytes unchanged.
 
@@ -132,6 +132,27 @@ Review objects carry no `position`. The `position` of an inline review comment, 
 Use gh-tooling pr_reviews with number 14642
 Use gh-tooling pr_reviews with number 14642 and jq_filter ".[] | select(.state == \"CHANGES_REQUESTED\") | {user: .user.login, body}"
 ```
+
+### `pr_threads`
+
+Get the review threads of a pull request, including threads in the viewer's pending review. Returns a JSON array of normalized thread objects.
+
+```
+Use gh-tooling pr_threads with number 14642
+Use gh-tooling pr_threads with number 14642 and jq_filter ".[] | select(.is_resolved == false)"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the thread array.
+- `max_lines` (integer, optional): Return only the first N lines of output.
+
+Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. Thread sides apply to comments; a single-line thread (`startLine` equal to `line`) normalizes `start_line` and `start_side` to null.
+
+Thread pages and each thread's comments page separately at 100 items per page. Each connection stops after 50 pages; a connection that still reports more at the cap is a tool error, never a truncated result. GraphQL `reviewThreads` includes pending draft threads.
+
+Limitations: file-level threads are returned read-only and excluded from anchor validation; they carry null line anchors.
 
 ### `pr_files`
 
@@ -769,17 +790,36 @@ Use gh-tooling-write pr_comment with number 14642 and body "CI is green, ready t
 
 #### `pr_review_reply`
 
-Reply to an existing review comment thread. Posts a threaded reply to a prior review comment (by `comment_id`), continuing the same conversation thread. Use `pr_review_submit` to start a new review with inline comments; use this to respond to someone else's existing thread.
+Reply to an existing review comment thread.
+
+With `comment_id`, posts a threaded reply to a submitted review comment through `POST /repos/OWNER/REPO/pulls/N/comments/ID/replies`, continuing that thread. With `thread_id`, replies inside a thread of your pending review: the tool first checks that the thread belongs to your pending review on that pull request, then calls GraphQL `addPullRequestReviewThreadReply` with the pending review id. Pass exactly one of `comment_id` or `thread_id`.
 
 ```
 Use gh-tooling-write pr_review_reply with number 14642 and comment_id 1234567 and body "Fixed in b8f9a8c, thanks for catching this."
+Use gh-tooling-write pr_review_reply with number 14642 and thread_id "PRRT_kwDO..." and body "Pending review reply."
 ```
 
 **Parameters:**
 - `number` (integer, required): Pull request number.
-- `comment_id` (integer, required): ID of the parent review comment to reply to. Obtain from `pr_comments`.
+- `comment_id` (integer, required unless `thread_id` is given): ID of the parent review comment on a submitted thread. Obtain from `pr_comments`.
+- `thread_id` (string, required unless `comment_id` is given): GraphQL node ID of a review thread in your pending review. Obtain from `pr_threads`.
 - `body` (string, required): Reply body text.
 - `repo` (string, optional): Repository in `owner/repo` format.
+
+When no pending review exists, `thread_id` fails with `thread_id requires a pending review thread; use comment_id for submitted threads`. A thread from another pull request, a submitted thread, or a thread outside the pending review fails before any mutation. A pending-thread reply returns the GraphQL mutation response after requiring a non-null comment payload; a null payload is an error.
+
+#### `pr_thread_set_resolved`
+
+Resolve or unresolve a review thread by its GraphQL node ID. Works for submitted threads and for threads in the viewer's pending review. The response must carry a non-null `thread.id` and `isResolved` equal to the requested value; a mismatch or a null/missing payload is an error. An unknown thread ID surfaces GitHub's `NOT_FOUND` GraphQL error.
+
+```
+Use gh-tooling-write pr_thread_set_resolved with thread_id "PRRT_kwDO..." and resolved true
+Use gh-tooling-write pr_thread_set_resolved with thread_id "PRRT_kwDO..." and resolved false
+```
+
+**Parameters:**
+- `thread_id` (string, required): GraphQL node ID of the review thread. Obtain from `pr_threads`.
+- `resolved` (boolean, required): `true` to resolve the thread, `false` to unresolve it.
 
 #### `comment_edit`
 

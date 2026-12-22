@@ -8,7 +8,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 
 ### Read Server (gh-tooling)
 - **PR inspection** via `pr_view`, `pr_diff`, `pr_list`, `pr_checks`
-- **PR review data** via `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`
+- **PR review data** via `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads`
 - **Issue operations** via `issue_view`, `issue_list`, `issue_schema`
 - **GitHub Actions CI** via `run_view`, `run_list`, `run_logs`, `workflow_jobs`
 - **Job-level CI debugging** via `job_view`, `job_logs`, `job_annotations`
@@ -22,7 +22,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 
 ### Write Server (gh-tooling-write)
 - **PR lifecycle** via `pr_create`, `pr_edit`, `pr_ready`, `pr_merge`, `pr_close`, `pr_reopen`
-- **Reviews** via `pr_review_submit`, `pr_comment`, `pr_review_reply`, `comment_edit` (edits an issue or PR conversation comment, an inline review comment, or a review summary by its URL)
+- **Reviews** via `pr_review_submit`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` (edits an issue or PR conversation comment, an inline review comment, or a review summary by its URL)
 - **Issue lifecycle** via `issue_create`, `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment`
 - **Labels** via `label_add`, `label_remove`
 - **Assignees** via `assignee_add`, `assignee_remove`
@@ -192,14 +192,14 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 
 ## Tools Reference
 
-32 read tools + 26 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
+33 read tools + 27 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
-### Read Server (gh-tooling) -- 32 tools
+### Read Server (gh-tooling) -- 33 tools
 
 | Category       | Tools                                                                           |
 |----------------|---------------------------------------------------------------------------------|
 | PR inspection  | `pr_view`, `pr_diff`, `pr_list`, `pr_checks`                                    |
-| PR review data | `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`    |
+| PR review data | `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`, `pr_threads` |
 | Issues         | `issue_view`, `issue_list`, `issue_schema`                                      |
 | CI runs        | `run_view`, `run_list`, `run_logs`, `workflow_jobs`                             |
 | CI jobs        | `job_view`, `job_logs`, `job_annotations`                                       |
@@ -211,12 +211,12 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 | Projects       | `project_list`, `project_view`                                                  |
 | Raw API        | `api_read` (GET only)                                                           |
 
-### Write Server (gh-tooling-write) -- 26 tools
+### Write Server (gh-tooling-write) -- 27 tools
 
 | Category     | Tools                                                                        |
 |--------------|------------------------------------------------------------------------------|
 | PR lifecycle | `pr_create`, `pr_edit`, `pr_ready`, `pr_merge`, `pr_close`, `pr_reopen`      |
-| Reviews      | `pr_review_submit`, `pr_comment`, `pr_review_reply`, `comment_edit`          |
+| Reviews      | `pr_review_submit`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` |
 | Issues       | `issue_create`, `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment` |
 | Issue schema | `issue_type_set`, `issue_field_set`                                          |
 | Labels       | `label_add`, `label_remove`                                                  |
