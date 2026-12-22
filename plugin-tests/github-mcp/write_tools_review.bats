@@ -10,6 +10,7 @@ setup() {
     GH_TOOLING_CONFIG_FILE=""
     source "${GH_LIB_DIR}/common.sh"
     source "${GH_LIB_DIR}/graphql.sh"
+    source "${GH_LIB_DIR}/pr_anchors.sh"
     source "${GH_LIB_DIR}/review_write.sh"
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
@@ -17,6 +18,7 @@ setup() {
     : > "${GH_ARGS_FILE}"
     : > "${GH_STDIN_FILE}"
 
+    GH_STUB_FILES_OUTPUT='[{"filename":"x.php","patch":"@@ -0,0 +1 @@\n+x"},{"filename":"src/Foo.php","patch":"@@ -41,0 +42 @@\n+x"},{"filename":"src/Bar.php","patch":"@@ -9,0 +10 @@\n+x"}]'
     # gh stub: appends each invocation's args on a new line, captures stdin for
     # --input calls, and dispatches a canned head.sha for the commit_id fetch.
     gh() {
@@ -37,6 +39,10 @@ setup() {
         fi
         if [[ "$*" == *"head.sha"* ]]; then
             printf '%s\n' "${GH_STUB_HEAD_SHA:-0123456789abcdef0123456789abcdef01234567}"
+            return 0
+        fi
+        if [[ "$*" == *"/files?per_page=100&page="* ]]; then
+            printf '%s\n' "${GH_STUB_FILES_OUTPUT}"
             return 0
         fi
         # comment_edit's calls, told apart by what the argv names. Each kind has
@@ -198,16 +204,58 @@ assert_gh_stdin_contain() {
     assert_gh_stdin_contain '"commit_id": "feedfacefeedfacefeedfacefeedfacefeedface"'
 }
 
-@test "pr_review_submit with explicit commit_id skips auto-fetch" {
+@test "pr_review_submit with explicit head commit_id posts with it after validation" {
+    # Fails when the explicit commit_id is replaced by the fetched head or the head is not fetched for validation.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "commit_id": "0123456789abcdef0123456789abcdef01234567",
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_success
+    assert_gh_args_contain "api repos/shopware/shopware/pulls/100 --jq .head.sha"
+    assert_gh_stdin_contain '"commit_id": "0123456789abcdef0123456789abcdef01234567"'
+}
+
+@test "pr_review_submit with comments refuses a non-head commit_id and posts nothing" {
+    # Fails when anchor validation is skipped or a non-head commit_id is passed through.
     GH_STUB_OUTPUT='{"id": 99}'
     run tool_pr_review_submit '{
         "number": 100,
         "commit_id": "abc1234abc1234abc1234abc1234abc1234abcd",
         "comments": [{"path": "x.php", "line": 1, "body": "n"}]
     }'
-    assert_success
-    run grep -c "head.sha" "${GH_ARGS_FILE}"
-    assert_output "0"
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "commit_id does not match the PR head"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after refused anchors"
+}
+
+@test "pr_review_submit with comments refuses an invalid anchor and posts nothing" {
+    # Fails when a line absent from the patch reaches the POST.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 99, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "line not on the declared side"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after an invalid anchor"
+}
+
+@test "pr_review_submit with comments refuses an unknown anchor and posts nothing" {
+    # Fails when a missing patch is treated as valid and reaches the POST.
+    GH_STUB_OUTPUT='{"id": 99}'
+    GH_STUB_FILES_OUTPUT='[{"filename":"x.php"}]'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "missing patch"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after an unknown anchor"
 }
 
 @test "pr_review_submit uppercases event for REST API body" {

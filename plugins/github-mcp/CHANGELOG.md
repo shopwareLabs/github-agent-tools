@@ -37,6 +37,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used because it returns null anchors. The opt-in `block_api_commands` gh hook and the
   `api_read`/`api` rules route `pulls/N/reviews/ID` and `pulls/N/reviews/ID/comments` to
   `pr_review_view`.
+- `pr_review_draft` write tool creating or updating the viewer's pending review draft
+  on a pull request. Without a pending review it creates one with its body and all new
+  threads in a single GraphQL `addPullRequestReview` mutation; a new draft requires a
+  non-empty body. With an existing draft, mutations run in order: body update, existing
+  comment updates, new threads, and deletions of comments missing from the input when
+  `delete_missing` is true. Preflight checks the PR-scoped draft, pending state, comment
+  ids, input shape, and new anchors before the first mutation. A failed mutation stops
+  without rollback; the re-read after writes is returned, and a failed re-read reports
+  that writes were applied. A pending review created without a body cannot receive a
+  body later; a body update reaches GitHub and fails with `Could not edit a review with
+  a missing body.` Clearing a draft body makes later body updates fail until the draft
+  is deleted and recreated. Orphan pending drafts are not cleaned up automatically;
+  `pr_review_delete` removes one.
+- `pr_review_delete` write tool deleting a pending review through GraphQL
+  `deletePullRequestReview`. It requires a pending review on the pull request and a
+  non-null deleted review payload with the requested node id; GitHub's refusal of a
+  submitted review is surfaced.
+- `pr_review_submit` accepts `review_id` to submit an existing pending review through
+  `POST /pulls/N/reviews/ID/events`, with an optional body override. `request_changes`
+  requires a non-empty effective body from the argument or the draft; the response must
+  carry a review id and the event's expected state. `review_id` cannot be combined with
+  `comments`.
+- The `api` tool blocking rules route `POST pulls/N/reviews/ID/events` and GraphQL
+  `submitPullRequestReview` to `pr_review_submit`, `DELETE pulls/N/reviews/ID` and
+  `deletePullRequestReview` to `pr_review_delete`, and GraphQL `addPullRequestReview` and
+  `addPullRequestReviewThread` to `pr_review_draft`; `POST pulls/N/reviews` routes to
+  `pr_review_draft` or `pr_review_submit`.
+
+### Changed
+
+- `pr_review_submit` with `comments` validates every new anchor against the PR head
+  before posting, using the shared anchor validation helper. Invalid or unknown anchors
+  and a `commit_id` other than the PR head are refused with the validation report and no
+  POST; previously a non-head `commit_id` was passed through.
 
 ## [7.1.0] - 2026-12-22
 

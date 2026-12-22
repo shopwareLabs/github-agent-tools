@@ -137,7 +137,10 @@ markPullRequestReadyForReview:pr_ready:Use pr_ready with number.
 mergePullRequest:pr_merge:Use pr_merge with number and method (merge/squash/rebase).
 closePullRequest:pr_close:Use pr_close with number.
 reopenPullRequest:pr_reopen:Use pr_reopen with number.
-addPullRequestReview|submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, event, body, and optional comments[] for inline review comments.
+addPullRequestReview:pr_review_draft:Use pr_review_draft with number, body, and comments to create or update a pending review draft.
+addPullRequestReviewThread:pr_review_draft:Use pr_review_draft with number, review_id, and new comments to add threads to a pending review.
+submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, review_id, event, and body to submit a pending review.
+deletePullRequestReview:pr_review_delete:Use pr_review_delete with number and review_id to delete a pending review.
 addPullRequestReviewComment:pr_review_submit or pr_review_reply:Use pr_review_submit for new inline review comments or pr_review_reply for thread replies.
 addPullRequestReviewThreadReply:pr_review_reply:Use pr_review_reply with number, comment_id or thread_id, and body.
 resolveReviewThread|unresolveReviewThread:pr_thread_set_resolved:Use pr_thread_set_resolved with thread_id and resolved.
@@ -371,9 +374,17 @@ github_mcp_api_tool_rule() {
             return 0
         fi
 
-        # PR reviews (POST) — batched inline review comments live inside this endpoint
+        # PR reviews (POST) — creating a draft, submitting a review, and pending events
+        if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/[0-9]+/events/?$'; then
+            printf '%s\n' "mcp__gh-tooling-write__pr_review_submit" "Use pr_review_submit with number, review_id, event, and body to submit a pending review."
+            return 0
+        fi
+        if [[ "${method}" == "DELETE" ]] && _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/[0-9]+/?$'; then
+            printf '%s\n' "mcp__gh-tooling-write__pr_review_delete" "Use pr_review_delete with number and review_id to delete a pending review."
+            return 0
+        fi
         if [[ "${method}" == "POST" ]] && _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/reviews/?$'; then
-            printf '%s\n' "mcp__gh-tooling-write__pr_review_submit" "Use pr_review_submit with number, event, body, and optional comments[] for inline review comments."
+            printf '%s\n' "mcp__gh-tooling-write__pr_review_draft or mcp__gh-tooling-write__pr_review_submit" "Use pr_review_draft to create a pending review draft, or pr_review_submit to submit a review with an event."
             return 0
         fi
     fi

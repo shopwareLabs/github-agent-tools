@@ -778,22 +778,82 @@ Use gh-tooling-write pr_reopen with number 14642
 
 Submit a review on a pull request, optionally batching inline code comments in a single call. Mirrors the web UI flow: start a review, attach line comments, submit with an event.
 
-When `comments` is omitted, acts as a plain event-only review submission (uses `gh pr review`). When `comments` is provided, posts the full review via the REST reviews endpoint; `commit_id` is auto-fetched from the PR head if not given. Use ```suggestion blocks inside a comment body for one-click suggested changes.
+Three paths:
+- With `review_id`, submits that existing pending review through `POST /pulls/N/reviews/ID/events`. The tool reads the review on the pull request first and requires state `PENDING`; it sends the event and, when `body` is given, a body override. `request_changes` requires a non-empty effective body from `body` or the pending review's body. The response must carry a review id and the state expected for the event (`APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED`). `review_id` cannot be combined with `comments`.
+- Without `review_id` and without `comments`, acts as a plain event-only review submission (uses `gh pr review`).
+- With `comments`, validates every new anchor against the PR head before posting to the REST reviews endpoint. `commit_id` defaults to the PR head; a `commit_id` other than the PR head is `unknown` and is refused together with invalid or unknown anchors, with no POST. Use ```suggestion blocks inside a comment body for one-click suggested changes.
 
 Submit inline review comments through this tool with its `comments` parameter. Never hand review comments to the user to copy and paste.
 
 ```
 Use gh-tooling-write pr_review_submit with number 14642 and event "approve"
 Use gh-tooling-write pr_review_submit with number 14642 and event "request_changes" and body "A few blockers inline."
+Use gh-tooling-write pr_review_submit with number 14642 and review_id 6462632635 and event "comment" and body "LGTM"
 Use gh-tooling-write pr_review_submit with number 14642, event "comment", body "Overall LGTM, notes inline.", and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42, "body": "Use strict comparison here."}, {"path": "src/Core/Cart/Calculator.php", "line": 50, "body": "```suggestion\n    return $this->resolve($foo);\n```"}]
 ```
 
 **Parameters:**
 - `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of an existing pending review on the pull request to submit. Cannot be combined with `comments`.
 - `event` (string, optional): Review event type. Enum: `approve`, `request_changes`, `comment`. Default: `comment`.
-- `body` (string, optional): Overall review body text (the top-level summary). Required for `request_changes`.
+- `body` (string, optional): Overall review body text (the top-level summary). Required for `request_changes` unless the pending review read through `review_id` has a non-empty body, which is used when `body` is omitted. For other events with `review_id`, an omitted `body` sends no override.
 - `comments` (array, optional): Inline review comments. Each item: `path` (string), `line` (integer), `body` (string), `side` (`LEFT`|`RIGHT`, default `RIGHT`), `start_line` (integer, for multi-line ranges), `start_side` (`LEFT`|`RIGHT`). Set `start_line` and `start_side` together or omit both; any other key is rejected.
-- `commit_id` (string, optional): Commit SHA the review is anchored to. Only used when `comments` is non-empty. Defaults to the PR's current head SHA (auto-fetched).
+- `commit_id` (string, optional): Commit SHA the review is anchored to. Only used when `comments` is non-empty. Defaults to the PR's current head SHA; any other value is refused by anchor validation.
+- `repo` (string, optional): Repository in `owner/repo` format.
+
+#### `pr_review_draft`
+
+Create or update the viewer's pending review draft on a pull request.
+
+Without a pending review, a non-empty `body` creates the draft with all new comment threads in one GraphQL `addPullRequestReview` mutation; `delete_missing` deletes nothing on create. With an existing draft, mutations run in this order: body update, existing comment updates, new threads, deletions of draft comments not named by `comment_id` when `delete_missing` is `true`. A mutation failure stops at once; the error names the failed operation and draft id and states `stopped without rollback`. After mutations the normalized draft is re-read once and returned; a failed re-read names the draft id and states that writes were applied but verification failed. A no-op returns the current draft with no mutations.
+
+Draft identifiers: `review_id` is the review database id as a string; `comment_id` is the comment database id as a string; normalized `id` is the GraphQL node id; `thread_id` is the GraphQL thread node id.
+
+Preflight before the first mutation: a supplied `review_id` must belong to the pull request, be `PENDING`, and be the viewer's pending review; every update `comment_id` must appear once and be a comment of that draft; update items must not carry anchor fields; new items need `path`, `line`, non-empty `body`, `side` (`LEFT`|`RIGHT`, default `RIGHT`) and `start_line`/`start_side` together; new anchors are validated against the PR head with the validation report and refused when any result is invalid or unknown.
+
+| Target pending review | `body` | `comments` | `delete_missing` | Result |
+|---|---|---|---|---|
+| none | omitted or empty | empty | false | Error: no pending review and nothing to create |
+| none | omitted or empty | non-empty | any | Error: creating a draft requires a non-empty body |
+| none | non-empty | any | any | Create pending review with body and new threads in one mutation; `delete_missing` deletes nothing |
+| exists | omitted | none changed | false | No-op: no mutations, current draft returned |
+| exists | non-empty | any | any | Update body only if different; update changed comments; add threads; delete missing |
+| exists | empty string | any | any | Clears the body when the existing body is non-empty |
+| exists | omitted | any | any | Leave the body unchanged; apply comment changes |
+| exists | any | update item with anchor fields and `comment_id` | any | Input error before any write |
+| exists | body non-empty, existing body empty | any | any | Body update is the first mutation and GitHub fails loudly with `Could not edit a review with a missing body.` |
+
+Update items require `comment_id` and a non-empty `body`.
+
+```
+Use gh-tooling-write pr_review_draft with number 14642 and body "Draft summary" and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42, "body": "Use strict comparison here."}]
+Use gh-tooling-write pr_review_draft with number 14642 and comments [{"comment_id": "5019260782", "body": "Updated text"}]
+Use gh-tooling-write pr_review_draft with number 14642 and review_id 6462632635 and body "Updated summary"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of the pending review draft. Omit to use the existing draft or create one.
+- `body` (string, optional): Review body text. Omit to leave the existing body unchanged; pass an empty string to clear it.
+- `comments` (array, optional): Draft comments. Each item either adds a new thread with `path`, `line`, and `body` (optional `side`, `start_line`, `start_side`) or updates an existing draft comment with `comment_id` and `body`.
+- `delete_missing` (boolean, optional): When `true`, delete draft comments not named by `comment_id` in `comments`. Ignored when creating a new draft. Default: `false`.
+- `repo` (string, optional): Repository in `owner/repo` format.
+
+Limitations: A pending review created without a body cannot receive a body later; creating a draft requires a non-empty body. Clearing a draft body makes later body updates fail until the draft is deleted and recreated. Orphan pending drafts are not cleaned up automatically; a failed later call can leave one, and `pr_review_delete` removes it. Anchor validation covers the PR head only, and file-level threads are not created or validated here.
+
+#### `pr_review_delete`
+
+Delete the viewer's pending review draft on a pull request.
+
+Reads the review on the pull request first and requires state `PENDING`; a review on another pull request or a non-pending review fails before any mutation. Deletes through GraphQL `deletePullRequestReview` and requires a non-null deleted review payload whose node id matches the read. GitHub's refusal, including the 422 for a submitted review, is surfaced. Returns the GraphQL mutation response.
+
+```
+Use gh-tooling-write pr_review_delete with number 14642 and review_id 6462632635
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, required): Database id of the pending review to delete.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
 #### `pr_comment`

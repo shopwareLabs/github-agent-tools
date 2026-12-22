@@ -60,6 +60,14 @@ setup() {
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' '{"fields":[{"id":"PVTF_title","name":"Title","type":"ProjectV2Field"}],"totalCount":1}'
                 return 0 ;;
+            "api repos/shopware/shopware/pulls/1 --jq .head.sha")
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' "${COMMIT_ID}"
+                return 0 ;;
+            *"/pulls/1/files?per_page=100&page=1"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '[{"filename":"a.txt","patch":"@@ -0,0 +1 @@\n+x"}]'
+                return 0 ;;
         esac
         gh_stub_respond
     }

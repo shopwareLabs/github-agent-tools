@@ -22,7 +22,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 
 ### Write Server (gh-tooling-write)
 - **PR lifecycle** via `pr_create`, `pr_edit`, `pr_ready`, `pr_merge`, `pr_close`, `pr_reopen`
-- **Reviews** via `pr_review_submit`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` (edits an issue or PR conversation comment, an inline review comment, or a review summary by its URL)
+- **Reviews** via `pr_review_submit`, `pr_review_draft`, `pr_review_delete`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` (edits an issue or PR conversation comment, an inline review comment, or a review summary by its URL)
 - **Issue lifecycle** via `issue_create`, `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment`
 - **Labels** via `label_add`, `label_remove`
 - **Assignees** via `assignee_add`, `assignee_remove`
@@ -192,7 +192,7 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 
 ## Tools Reference
 
-34 read tools + 27 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
+34 read tools + 29 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
 ### Read Server (gh-tooling) -- 34 tools
 
@@ -211,12 +211,12 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 | Projects       | `project_list`, `project_view`                                                  |
 | Raw API        | `api_read` (GET only)                                                           |
 
-### Write Server (gh-tooling-write) -- 27 tools
+### Write Server (gh-tooling-write) -- 29 tools
 
 | Category     | Tools                                                                        |
 |--------------|------------------------------------------------------------------------------|
 | PR lifecycle | `pr_create`, `pr_edit`, `pr_ready`, `pr_merge`, `pr_close`, `pr_reopen`      |
-| Reviews      | `pr_review_submit`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` |
+| Reviews      | `pr_review_submit`, `pr_review_draft`, `pr_review_delete`, `pr_comment`, `pr_review_reply`, `pr_thread_set_resolved`, `comment_edit` |
 | Issues       | `issue_create`, `issue_edit`, `issue_close`, `issue_reopen`, `issue_comment` |
 | Issue schema | `issue_type_set`, `issue_field_set`                                          |
 | Labels       | `label_add`, `label_remove`                                                  |
@@ -373,7 +373,7 @@ The read patterns match GET calls only; release assets have no dedicated tool an
 
 ### Optional: MCP API Tool Blocking
 
-With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match the endpoint path without its query string or fragment, and anchor each exact route at its end. A single review (`pulls/N/reviews/ID`) and a review's own comments (`pulls/N/reviews/ID/comments`) route to `pr_review_view`. The labels rule matches only `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match nested paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
+With `block_api_tool_read: true` and/or `block_api_tool_write: true`, the `api_read` and `api` MCP tools themselves will reject requests to endpoints that have dedicated MCP tools. This prevents the model from bypassing purpose-built tools by using the raw API tool within MCP. REST rules match the endpoint path without its query string or fragment, and anchor each exact route at its end. A single review (`pulls/N/reviews/ID`) and a review's own comments (`pulls/N/reviews/ID/comments`) route to `pr_review_view`. Write routes for `POST pulls/N/reviews`, `POST pulls/N/reviews/ID/events`, and `DELETE pulls/N/reviews/ID` route to `pr_review_draft` or `pr_review_submit`, `pr_review_submit`, and `pr_review_delete`; GraphQL `addPullRequestReview` and `addPullRequestReviewThread` route to `pr_review_draft`, `submitPullRequestReview` to `pr_review_submit`, and `deletePullRequestReview` to `pr_review_delete`. The labels rule matches only `repos/O/R/labels`, so `search/labels` stays allowed; `git/trees/` and `contents/` still match nested paths. With `block_api_tool_write`, a call to endpoint `graphql` is also blocked when the body's `query` field contains a mutation operation whose root field has a dedicated write tool; GraphQL queries and mutations without a dedicated write tool are allowed.
 
 ### Commands NOT Blocked
 

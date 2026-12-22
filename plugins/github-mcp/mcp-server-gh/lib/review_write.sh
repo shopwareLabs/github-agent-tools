@@ -11,7 +11,7 @@
 tool_pr_review_submit() {
     local args="$1"
 
-    local number event body commit_id comments_json repo suppress_errors
+    local number event body commit_id comments_json repo suppress_errors review_id
     number=$(echo "${args}" | jq -r '.number // empty')
     event=$(echo "${args}" | jq -r '.event // "comment"')
     body=$(echo "${args}" | jq -r '.body // empty')
@@ -19,6 +19,7 @@ tool_pr_review_submit() {
     comments_json=$(echo "${args}" | jq -c '.comments // []')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
+    review_id=$(echo "${args}" | jq -r '.review_id // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_review_submit"
@@ -31,16 +32,93 @@ tool_pr_review_submit() {
         return 1
     fi
 
-    if [[ "${event}" == "request_changes" && -z "${body}" ]]; then
-        echo "Error: body is required when event is request_changes"
-        return 1
-    fi
+    local comments_count
+    comments_count=$(echo "${comments_json}" | jq 'length')
 
     local effective_repo
     effective_repo=$(_gh_resolve_repo "${repo}")
 
-    local comments_count
-    comments_count=$(echo "${comments_json}" | jq 'length')
+    # Pending review path: review_id identifies an existing PENDING review.
+    if [[ -n "${review_id}" ]]; then
+        _gh_validate_number "${review_id}" "review_id" || return 1
+        if [[ "${comments_count}" -gt 0 ]]; then
+            echo "Error: review_id cannot be combined with comments for pr_review_submit"
+            return 1
+        fi
+        _gh_require_repo "${effective_repo}" || return 1
+        _gh_validate_repo "${effective_repo}" || return 1
+
+        local review_out review_err review_exit=0
+        _gh_command_output review_out review_err \
+            gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
+        if [[ ${review_exit} -ne 0 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || \
+                printf '%s\n' "Error: pr_review_submit: reading review ${review_id} on pull request ${number} failed: ${review_out}"
+            return "${review_exit}"
+        fi
+        if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "${review_out}"; then
+            printf '%s\n' "Error: pr_review_submit: unexpected response from GitHub for review ${review_id} on pull request ${number}"
+            return 1
+        fi
+        local state draft_body
+        state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
+        if [[ "${state}" != "PENDING" ]]; then
+            printf '%s\n' "Error: pr_review_submit: review ${review_id} on pull request ${number} is not PENDING (state: ${state:-missing}); nothing was submitted"
+            return 1
+        fi
+        draft_body=$(jq -r '.body // ""' <<< "${review_out}" 2>/dev/null) || draft_body=""
+
+        local event_upper expected_state
+        case "${event}" in
+            approve)         event_upper="APPROVE"; expected_state="APPROVED" ;;
+            request_changes) event_upper="REQUEST_CHANGES"; expected_state="CHANGES_REQUESTED" ;;
+            comment)         event_upper="COMMENT"; expected_state="COMMENTED" ;;
+        esac
+
+        local effective_body="${body}"
+        if [[ "${event}" == "request_changes" ]]; then
+            if [[ -z "${effective_body}" ]]; then
+                effective_body="${draft_body}"
+            fi
+            if [[ -z "${effective_body}" ]]; then
+                echo "Error: body is required when event is request_changes"
+                return 1
+            fi
+        fi
+
+        local submit_payload
+        if [[ "${event}" == "request_changes" ]]; then
+            submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${effective_body}" '{event: $event, body: $body}')
+        elif [[ -n "${body}" ]]; then
+            submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${body}" '{event: $event, body: $body}')
+        else
+            submit_payload=$(jq -nc --arg event "${event_upper}" '{event: $event}')
+        fi
+
+        local -a cmd=("gh" "api" "repos/${effective_repo}/pulls/${number}/reviews/${review_id}/events" "-X" "POST" "--input" "-")
+        log "INFO" "pr_review_submit (pending): ${cmd[*]}"
+        local __raw __exit=0
+        _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${submit_payload}") || __exit=$?
+        if [[ ${__exit} -ne 0 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        fi
+        local response_state response_id
+        response_state=$(printf '%s' "${__raw}" | jq -r '.state // ""' 2>/dev/null) || response_state=""
+        response_id=$(printf '%s' "${__raw}" | jq -r '.id // empty' 2>/dev/null) || response_id=""
+        if [[ -z "${response_id}" || "${response_state}" != "${expected_state}" ]]; then
+            printf '%s\n' "Error: pr_review_submit: review ${review_id} on pull request ${number} returned state ${response_state:-missing} (id: ${response_id:-missing}), expected ${expected_state}: ${__raw}"
+            return 1
+        fi
+        echo "${__raw}"
+        return 0
+    fi
+
+    if [[ "${event}" == "request_changes" && -z "${body}" ]]; then
+        echo "Error: body is required when event is request_changes"
+        return 1
+    fi
 
     # Path A: no inline comments → plain `gh pr review` submit.
     if [[ "${comments_count}" -eq 0 ]]; then
@@ -81,19 +159,46 @@ tool_pr_review_submit() {
         return 1
     fi
 
+    # Fetch the PR head and files pages for anchor validation.
+    local fetch_out fetch_exit=0
+    _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}" || fetch_exit=$?
+    if [[ ${fetch_exit} -ne 0 ]]; then
+        _gh_print_fallback "${args}" && return 0
+        [[ "${suppress_errors}" == "true" ]] || echo "Error: failed to fetch commit_id for PR ${number}: ${fetch_out}"
+        return 1
+    fi
+    local head_sha files_pages
+    if ! head_sha=$(printf '%s' "${fetch_out}" | jq -er '.head_sha // empty' 2>/dev/null) \
+        || ! files_pages=$(printf '%s' "${fetch_out}" | jq -ce '.files_pages // empty' 2>/dev/null) \
+        || [[ -z "${head_sha}" || -z "${files_pages}" ]]; then
+        echo "Error: pr_review_submit: malformed pull request validation input"
+        return 1
+    fi
+
     # Auto-fetch head SHA if commit_id not provided.
     if [[ -z "${commit_id}" ]]; then
-        local fetch_raw fetch_err fetch_exit=0
-        _gh_capture_split fetch_raw fetch_err \
-            gh api "repos/${effective_repo}/pulls/${number}" --jq '.head.sha' || fetch_exit=$?
-        if [[ ${fetch_exit} -ne 0 ]]; then
-            _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || echo "Error: failed to fetch commit_id for PR ${number}: ${fetch_err:-${fetch_raw}}"
-            return 1
-        fi
-        commit_id="${fetch_raw}"
+        commit_id="${head_sha}"
     fi
     _gh_validate_sha "${commit_id}" || return 1
+
+    local validation_comments
+    if ! validation_comments=$(printf '%s' "${comments_json}" | jq -c --arg commit_id "${commit_id}" '
+        [.[] | {path: .path, line: .line, side: (.side // "RIGHT"),
+                start_line: (.start_line // null), start_side: (.start_side // null),
+                commit_id: $commit_id}]
+    ' 2>/dev/null); then
+        echo "Error: pr_review_submit: could not build the comment validation input"
+        return 1
+    fi
+    local report
+    if ! _gh_pr_anchor_validate report "${head_sha}" "${files_pages}" "${validation_comments}"; then
+        echo "Error: pr_review_submit: ${report}"
+        return 1
+    fi
+    if ! printf '%s' "${report}" | jq -e 'all(.results[]; .status == "valid")' >/dev/null 2>&1; then
+        printf '%s\n' "Error: pr_review_submit: anchor validation refused the comments; nothing was posted: ${report}"
+        return 1
+    fi
 
     local event_upper
     case "${event}" in
