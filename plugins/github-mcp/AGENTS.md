@@ -52,7 +52,9 @@ plugins/github-mcp/
     ├── tools-empty.json               # Tools list the write server reports while enable_write_server is false
     ├── mcp-gh-tooling.schema.json     # JSON Schema for .mcp-gh-tooling.json
     └── lib/
-        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_command_output(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── graphql.sh                 # _gh_graphql_request() (GraphQL error detection for both servers)
+        ├── review_json.sh             # _gh_normalize_rest_review(), _gh_normalize_graphql_review(), _gh_normalize_rest_review_comment(), _gh_normalize_graphql_review_thread()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
         ├── pr_write.sh                # tool_pr_create/edit/ready/merge/close/reopen()
         ├── issue.sh                   # tool_issue_view(), tool_issue_list()
@@ -257,6 +259,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `write_tools_pr.bats` | `pr_create`/`edit`/`ready`/`merge`/`close`/`reopen` parameter handling |
 | `write_tools_project.bats` | `project_item_add` and `project_status_set` project name resolution, including projects past gh's default limit of 30; the `gh project item-edit` arguments `project_status_set` passes; for both tools the pull request refusal and a failed lookup |
 | `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
+| `review_common.bats` | REST and GraphQL review/thread JSON normalizers: anchors, ids as strings, single-line `startLine` quirk, outdated threads, false state, and the shared review shape |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |
 

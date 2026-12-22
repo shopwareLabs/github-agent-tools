@@ -212,72 +212,6 @@ tool_pr_review_reply() {
     echo "${__raw}"
 }
 
-#######################################
-# Run one gh command for comment_edit and hand back stdout, stderr, and the
-# exit status. Every gh call of the tool goes through here, so a failed call
-# is described one way. stdout and stderr stay apart, so a warning on a
-# successful call never joins the value.
-# Arguments:
-#   $1 name of the caller's variable that receives stdout on success and the
-#      problem text on failure,
-#   $2 name of the caller's variable that receives stderr,
-#   $3... the gh command and its arguments.
-# Outputs:
-#   Nothing on stdout; the results go to the variables named by $1 and $2.
-# Returns:
-#   0 on success; otherwise gh's exit status. The problem text is gh's
-#   stderr, else its stdout (gh api prints an HTTP error's JSON body there),
-#   else "gh failed with exit N and no output".
-#######################################
-_comment_edit_gh() {
-    local __ceh_var="$1" __ceh_err_var="$2"
-    shift 2
-    local __ceh_out __ceh_err __ceh_exit=0
-
-    _gh_capture_split __ceh_out __ceh_err "$@" || __ceh_exit=$?
-    printf -v "${__ceh_err_var}" '%s' "${__ceh_err}"
-    if [[ ${__ceh_exit} -ne 0 ]]; then
-        printf -v "${__ceh_var}" '%s' "${__ceh_err:-${__ceh_out:-gh failed with exit ${__ceh_exit} and no output}}"
-        return "${__ceh_exit}"
-    fi
-    printf -v "${__ceh_var}" '%s' "${__ceh_out}"
-}
-
-#######################################
-# Run one gh api graphql call for comment_edit and classify the result. On top
-# of _comment_edit_gh, an empty stdout, an `errors` field, or stdout that is
-# not JSON each count as a failure. stdout alone is parsed; stderr only
-# explains a failed call, so a warning on a successful call never fails it.
-# Arguments:
-#   $1 name of the caller's variable that receives the result,
-#   $2... the gh command and its arguments.
-# Outputs:
-#   Nothing on stdout; the result goes to the variable named by $1.
-# Returns:
-#   0 with the response JSON in the variable. Otherwise gh's exit status (1
-#   when gh exited 0) with the problem text in the variable.
-#######################################
-_comment_edit_graphql() {
-    local __ceg_var="$1"
-    shift
-    local __ceg_out __ceg_err __ceg_exit=0 __ceg_problem=""
-
-    _comment_edit_gh __ceg_out __ceg_err "$@" || __ceg_exit=$?
-    if [[ ${__ceg_exit} -ne 0 ]]; then
-        __ceg_problem="${__ceg_out}"
-    elif [[ -z "${__ceg_out}" ]]; then
-        __ceg_problem="GitHub returned no output"
-    elif ! __ceg_problem=$(printf '%s' "${__ceg_out}" | jq -r 'if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end' 2>/dev/null); then
-        __ceg_problem="unparseable response: ${__ceg_out}"
-    fi
-
-    if [[ -n "${__ceg_problem}" ]]; then
-        [[ ${__ceg_exit} -ne 0 ]] || __ceg_exit=1
-        printf -v "${__ceg_var}" '%s' "${__ceg_problem}"
-        return "${__ceg_exit}"
-    fi
-    printf -v "${__ceg_var}" '%s' "${__ceg_out}"
-}
 
 #######################################
 # Find a comment in the pending reviews of a PR and return its GraphQL node ID.
@@ -324,7 +258,7 @@ _comment_edit_find_pending() {
           elif $c.pageInfo.hasNextPage == true and $c.pageInfo.endCursor != null then "more\t\($c.pageInfo.endCursor)"
           else "end" end'
 
-    _comment_edit_graphql __cfp_resp gh api graphql \
+    _gh_graphql_request __cfp_resp gh api graphql \
         -f "query=query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { pullRequest(number: \$number) { reviews(states: [PENDING], first: 100) { nodes { id comments(first: 100) { nodes { id fullDatabaseId } pageInfo { hasNextPage endCursor } } } } } } }" \
         -f "owner=${__cfp_repo%%/*}" -f "name=${__cfp_repo##*/}" -F "number=${__cfp_number}" || __cfp_exit=$?
     if [[ ${__cfp_exit} -ne 0 ]]; then
@@ -345,7 +279,7 @@ _comment_edit_find_pending() {
         __cfp_page=$((__cfp_page + 1))
         log "INFO" "comment_edit: next page of comments in pending review ${review_id}"
         __cfp_exit=0
-        _comment_edit_graphql __cfp_resp gh api graphql \
+        _gh_graphql_request __cfp_resp gh api graphql \
             -f "query=query(\$reviewId: ID!, \$cursor: String!) { node(id: \$reviewId) { ... on PullRequestReview { comments(first: 100, after: \$cursor) { nodes { id fullDatabaseId } pageInfo { hasNextPage endCursor } } } } }" \
             -f "reviewId=${review_id}" -f "cursor=${value}" || __cfp_exit=$?
         if [[ ${__cfp_exit} -ne 0 ]]; then
@@ -393,7 +327,7 @@ _comment_edit_check_author() {
 
     log "INFO" "comment_edit: asking whether you wrote ${node_id}"
     # shellcheck disable=SC2016  # GraphQL variable ($id), not a shell var
-    _comment_edit_graphql author_out gh api graphql \
+    _gh_graphql_request author_out gh api graphql \
         -f 'query=query($id: ID!) { node(id: $id) { ... on Comment { viewerDidAuthor } } }' \
         -f "id=${node_id}" || author_exit=$?
     if [[ ${author_exit} -ne 0 ]]; then
@@ -437,7 +371,7 @@ _comment_edit_pending_edit() {
     fi
 
     log "INFO" "comment_edit: pending-review mutation for ${pending_node_id}"
-    _comment_edit_graphql mutation gh api graphql \
+    _gh_graphql_request mutation gh api graphql \
         -f "query=mutation(\$id: ID!, \$body: String!) { updatePullRequestReviewComment(input: {pullRequestReviewCommentId: \$id, body: \$body}) { pullRequestReviewComment { url } } }" \
         -f "id=${pending_node_id}" -f "body=${body}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
@@ -551,7 +485,7 @@ tool_comment_edit() {
     local __out __err __exit=0
 
     log "INFO" "comment_edit: GET ${endpoint}"
-    _comment_edit_gh __out __err gh api "${endpoint}" || __exit=$?
+    _gh_command_output __out __err gh api "${endpoint}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         # Only an inline comment can still be edited: REST answers 404 for a
         # comment inside the caller's unsubmitted review.
@@ -580,7 +514,7 @@ tool_comment_edit() {
     fi
 
     log "INFO" "comment_edit: ${method} ${endpoint}"
-    _comment_edit_gh __out __err gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
+    _gh_command_output __out __err gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         echo "Error: comment_edit: ${method} ${endpoint} failed: ${__out}"
         return "${__exit}"

@@ -56,6 +56,8 @@ _check_write_enabled() {
 export GH_DEFAULT_REPO GH_TOOLING_CONFIG_FILE
 
 source "${SCRIPT_DIR}/lib/common.sh"
+source "${SCRIPT_DIR}/lib/graphql.sh"
+source "${SCRIPT_DIR}/lib/review_json.sh"
 source "${SCRIPT_DIR}/lib/api.sh"
 source "${SCRIPT_DIR}/lib/before_tool_call.sh"
 source "${SCRIPT_DIR}/lib/pr_write.sh"

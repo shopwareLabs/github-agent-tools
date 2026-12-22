@@ -9,6 +9,7 @@ setup() {
     GH_DEFAULT_REPO="shopware/shopware"
     GH_TOOLING_CONFIG_FILE=""
     source "${GH_LIB_DIR}/common.sh"
+    source "${GH_LIB_DIR}/graphql.sh"
     source "${GH_LIB_DIR}/review_write.sh"
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
