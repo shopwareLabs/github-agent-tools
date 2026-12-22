@@ -1,6 +1,6 @@
 {
   "name": "github-mcp-extension-setup",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Interactive setup skill for the github-mcp plugin on Claude Code, Codex, and pi.",
   "author": {
     "name": "Shopware Labs"

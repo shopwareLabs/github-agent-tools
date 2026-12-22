@@ -1,6 +1,6 @@
 {
   "name": "@shopwarelabs/github-agent-tools",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "description": "GitHub CLI MCP servers for pull requests, issues, CI, and repositories, with enforcement that keeps the agent on the MCP tools, and an interactive setup skill for Claude Code, Codex, and pi.",
   "type": "module",
   "license": "MIT",
