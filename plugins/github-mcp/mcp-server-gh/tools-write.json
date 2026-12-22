@@ -783,7 +783,7 @@
           },
           "body": {
             "type": "string",
-            "description": "New comment text. Replaces the whole existing text."
+            "description": "New comment text. Replaces the whole existing text. An empty string clears the summary of a submitted verdict."
           },
           "allow_other_author": {
             "type": "boolean",
