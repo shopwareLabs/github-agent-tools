@@ -416,6 +416,9 @@ documentation asks, because pi loads the extension against its own copy and does
   `"autoEnableCodemode": false` beside `mcpServers` in pi's MCP configuration, pi does not activate
   `codemode` automatically. Unless `codemode` or `tool_search` is active through another
   setting or server, the model cannot reach the tools and pi warns once.
+- Before calling a tool for the first time, the model looks up its input schema in a
+  `codemode` script with `describeTool`, using `mcp__gh_tooling__<tool>` for a read tool and
+  `mcp__gh_tooling_write__<tool>` for a write tool.
 - A call the server reports as failed resolves in the script to a value with `"isError":true`. A
   call pi rejects, for invalid arguments or a gate block, throws in the script.
 - On the default `codemode` route the model sees only the script's output. Beyond the script's

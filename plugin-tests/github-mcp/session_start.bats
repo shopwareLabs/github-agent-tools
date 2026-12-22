@@ -88,6 +88,16 @@ run_session_start_context() {
     [[ "$output" == *$'\n\n'"${PI_HOST_NOTE}" ]]
 }
 
+# Fails when the pi note drops the schema lookup call or the write tool name, leaving the model to guess parameter names.
+# bats test_tags=host,pi
+@test "pi directive tells the model to look up a tool's schema with describeTool" {
+    run_session_start_context "pi" "" "${BATS_TEST_TMPDIR}/pi-project"
+
+    assert_success
+    assert_output --partial 'describeTool("mcp__gh_tooling__<tool>")'
+    assert_output --partial 'mcp__gh_tooling_write__<tool>` as the name for a write tool'
+}
+
 @test "Claude directive omits the pi tool-naming note" {
     local project="${BATS_TEST_TMPDIR}/claude-project"
 

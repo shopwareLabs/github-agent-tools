@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On pi, the SessionStart directive now tells the model to look up a tool's input schema with
+  `describeTool(...)` in a `codemode` script before the first call. pi declares no signature for
+  these tools up front, so the model could guess parameter names that fail validation.
 - The `gh` command hook parses the Bash command line instead of matching its raw text. It applies
   the existing blocking rules to `gh` commands inside command substitutions, backticks, process
   substitutions, subshells, brace groups, function bodies, loop, `if` and `case` bodies, and
