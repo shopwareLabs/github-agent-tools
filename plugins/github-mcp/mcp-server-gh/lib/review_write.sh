@@ -4,10 +4,12 @@
 
 # Submit a review on a pull request, optionally with inline comments.
 #
-# Two execution paths:
-#   A. No comments          → `gh pr review <num> --approve|--request-changes|--comment [--body ...]`
+# Three execution paths:
+#   review_id            → `gh api repos/.../pulls/<num>/reviews/<id>/events -X POST --input -`
+#                          (submits an existing pending review, optional body override)
+#   A. No comments       → `gh pr review <num> --approve|--request-changes|--comment [--body ...]`
 #   B. With inline comments → `gh api repos/.../pulls/<num>/reviews -X POST --input -`
-#      (commit_id auto-fetched from PR head if not provided)
+#      (anchors validated against the PR head; commit_id defaults to the PR head)
 tool_pr_review_submit() {
     local args="$1"
 
