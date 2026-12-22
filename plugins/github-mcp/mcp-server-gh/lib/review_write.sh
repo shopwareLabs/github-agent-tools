@@ -59,10 +59,6 @@ tool_pr_review_submit() {
                 printf '%s\n' "Error: pr_review_submit: reading review ${review_id} on pull request ${number} failed: ${review_out}"
             return "${review_exit}"
         fi
-        if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "${review_out}"; then
-            printf '%s\n' "Error: pr_review_submit: unexpected response from GitHub for review ${review_id} on pull request ${number}"
-            return 1
-        fi
         local state draft_body
         state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
         if [[ "${state}" != "PENDING" ]]; then

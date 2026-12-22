@@ -16,6 +16,7 @@ setup() {
     source "${GH_LIB_DIR}/review_json.sh"
     source "${GH_LIB_DIR}/pr_anchors.sh"
     source "${GH_LIB_DIR}/review_write.sh"
+    source "${GH_LIB_DIR}/threads.sh"
     source "${GH_LIB_DIR}/review_draft.sh"
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"

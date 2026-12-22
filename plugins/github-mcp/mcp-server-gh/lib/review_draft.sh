@@ -47,10 +47,7 @@ _gh_review_draft_fetch_pending() {
     local __gh_rdf_review="null"
     if [[ $(printf '%s' "${__gh_rdf_nodes}" | jq 'length') -gt 0 ]]; then
         local __gh_rdf_node __gh_rdf_norm
-        if ! __gh_rdf_node=$(printf '%s' "${__gh_rdf_nodes}" | jq -ce '.[0]' 2>/dev/null); then
-            printf -v "${__gh_rdf_var}" '%s' "unexpected response from GitHub for the pending review"
-            return 1
-        fi
+        __gh_rdf_node=$(printf '%s' "${__gh_rdf_nodes}" | jq -c '.[0]')
         if ! __gh_rdf_norm=$(printf '%s' "${__gh_rdf_node}" | _gh_normalize_graphql_review 2>/dev/null); then
             printf -v "${__gh_rdf_var}" '%s' "unexpected response from GitHub for the pending review"
             return 1
@@ -63,126 +60,14 @@ _gh_review_draft_fetch_pending() {
     fi
 
     local __gh_rdf_result
-    if ! __gh_rdf_result=$(jq -nc --arg pr_id "${__gh_rdf_pr_id}" --arg head_oid "${__gh_rdf_head}" --argjson review "${__gh_rdf_review}" \
-        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: $review}' 2>/dev/null); then
-        printf -v "${__gh_rdf_var}" '%s' "could not build the pending review lookup result"
-        return 1
-    fi
+    __gh_rdf_result=$(jq -nc --arg pr_id "${__gh_rdf_pr_id}" --arg head_oid "${__gh_rdf_head}" --argjson review "${__gh_rdf_review}" \
+        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: $review}')
     printf -v "${__gh_rdf_var}" '%s' "${__gh_rdf_result}"
 }
 
 #######################################
-# Fetch the remaining comment pages of one review thread. The first 100
-# comments arrive with the thread page; when GitHub reports more, this reads
-# them through node(id: $threadId) until the connection ends or its 50-page cap
-# is reached. The completed thread object is returned with every comment merged
-# into comments.nodes, ready for normalization.
-# Globals:
-#   none
-# Arguments:
-#   $1 name of the caller's variable that receives the thread JSON or a problem,
-#   $2 raw PullRequestReviewThread JSON object,
-#   $3 GraphQL query for one comments page.
-# Outputs:
-#   Nothing on stdout; sets $1 to the completed thread object on success or a
-#   problem description on failure.
-# Returns:
-#   0 on success; 2 when a page fetch failed; 1 on a malformed page or cap.
-#######################################
-_gh_review_draft_complete_thread() {
-    local __gh_rdc_var="$1" __gh_rdc_thread="$2" __gh_rdc_query="$3"
-
-    local __gh_rdc_page_json __gh_rdc_thread_id __gh_rdc_comments
-    local __gh_rdc_has_next __gh_rdc_cursor __gh_rdc_page=1
-
-    if ! __gh_rdc_page_json=$(printf '%s' "${__gh_rdc_thread}" | jq -c '
-        . as $thread
-        | if ($thread.comments | type) != "object"
-             or ($thread.comments.nodes | type) != "array"
-             or ($thread.comments.pageInfo | type) != "object"
-             or ($thread.comments.pageInfo.hasNextPage | type) != "boolean"
-             or ($thread.id | type) != "string" or ($thread.id | length) == 0
-          then error("malformed thread")
-          else {
-              id: $thread.id,
-              nodes: $thread.comments.nodes,
-              has_next: $thread.comments.pageInfo.hasNextPage,
-              end_cursor: ($thread.comments.pageInfo.endCursor // "")
-          } end
-    ' 2>/dev/null); then
-        printf -v "${__gh_rdc_var}" '%s' "unexpected response from GitHub for a review thread"
-        return 1
-    fi
-
-    __gh_rdc_thread_id=$(printf '%s' "${__gh_rdc_page_json}" | jq -r '.id')
-    __gh_rdc_comments=$(printf '%s' "${__gh_rdc_page_json}" | jq -c '.nodes')
-    __gh_rdc_has_next=$(printf '%s' "${__gh_rdc_page_json}" | jq -r '.has_next')
-    __gh_rdc_cursor=$(printf '%s' "${__gh_rdc_page_json}" | jq -r '.end_cursor')
-
-    while [[ "${__gh_rdc_has_next}" == "true" ]]; do
-        if [[ ${__gh_rdc_page} -ge 50 ]]; then
-            printf -v "${__gh_rdc_var}" '%s' \
-                "comment pagination for thread ${__gh_rdc_thread_id} reached the 50-page limit"
-            return 1
-        fi
-        __gh_rdc_page=$((__gh_rdc_page + 1))
-
-        local __gh_rdc_resp __gh_rdc_exit=0
-        _gh_graphql_request __gh_rdc_resp gh api graphql \
-            -f "query=${__gh_rdc_query}" \
-            -f "threadId=${__gh_rdc_thread_id}" \
-            -f "commentsCursor=${__gh_rdc_cursor}" || __gh_rdc_exit=$?
-        if [[ ${__gh_rdc_exit} -ne 0 ]]; then
-            printf -v "${__gh_rdc_var}" '%s' \
-                "reading comment page ${__gh_rdc_page} of thread ${__gh_rdc_thread_id} failed: ${__gh_rdc_resp}"
-            return 2
-        fi
-
-        if ! __gh_rdc_page_json=$(printf '%s' "${__gh_rdc_resp}" | jq -c '
-            .data.node.comments as $c
-            | if ($c | type) != "object"
-                 or ($c.nodes | type) != "array"
-                 or ($c.pageInfo | type) != "object"
-                 or ($c.pageInfo.hasNextPage | type) != "boolean"
-              then error("malformed comments page")
-              else {
-                  nodes: $c.nodes,
-                  has_next: $c.pageInfo.hasNextPage,
-                  end_cursor: ($c.pageInfo.endCursor // "")
-              } end
-        ' 2>/dev/null); then
-            printf -v "${__gh_rdc_var}" '%s' \
-                "unexpected response from GitHub for comment page ${__gh_rdc_page} of thread ${__gh_rdc_thread_id}"
-            return 1
-        fi
-
-        if ! __gh_rdc_comments=$(jq -c --argjson more \
-            "$(printf '%s' "${__gh_rdc_page_json}" | jq -c '.nodes')" \
-            '. + $more' <<< "${__gh_rdc_comments}" 2>/dev/null); then
-            printf -v "${__gh_rdc_var}" '%s' \
-                "could not merge comment page ${__gh_rdc_page} of thread ${__gh_rdc_thread_id}"
-            return 1
-        fi
-        __gh_rdc_has_next=$(printf '%s' "${__gh_rdc_page_json}" | jq -r '.has_next')
-        __gh_rdc_cursor=$(printf '%s' "${__gh_rdc_page_json}" | jq -r '.end_cursor')
-    done
-
-    if ! __gh_rdc_thread=$(jq -c --argjson comments "${__gh_rdc_comments}" \
-        '.comments.nodes = $comments' <<< "${__gh_rdc_thread}" 2>/dev/null); then
-        printf -v "${__gh_rdc_var}" '%s' \
-            "could not attach comments to review thread ${__gh_rdc_thread_id}"
-        return 1
-    fi
-    printf -v "${__gh_rdc_var}" '%s' "${__gh_rdc_thread}"
-}
-
-#######################################
-# Read the PENDING comments of the viewer's pending review. Review threads
-# carry the diff sides and comment states; only comments in state PENDING
-# belong to the pending review. Thread pages and each thread's comments page
-# independently at 100 items per page with a 50-page cap per connection; a
-# connection that still reports more at the cap is a failure, never a truncated
-# result.
+# Read the PENDING comments of the viewer's pending review through the shared
+# thread reader. Only comments in state PENDING belong to the pending review.
 # Globals:
 #   none
 # Arguments:
@@ -193,91 +78,33 @@ _gh_review_draft_complete_thread() {
 # Outputs:
 #   Nothing on stdout; sets $1 to an array of normalized comments on success.
 # Returns:
-#   0 on success; 2 when a page fetch failed; 1 on malformed input or a cap.
+#   0 on success; 2 when a page fetch command failed; 1 on a malformed response
+#   or a 50-page cap.
 #######################################
 _gh_review_draft_pending_comments() {
     local __gh_rdpc_var="$1" __gh_rdpc_repo="$2" __gh_rdpc_number="$3"
-    local __gh_rdpc_owner="${__gh_rdpc_repo%%/*}" __gh_rdpc_name="${__gh_rdpc_repo##*/}"
-    local __gh_rdpc_comment_fields='fragment ThreadCommentFields on PullRequestReviewComment { id fullDatabaseId path line startLine originalLine originalStartLine body commit { oid } originalCommit { oid } url author { login } replyTo { fullDatabaseId } state outdated }'
-    local __gh_rdpc_threads_query="query(\$owner: String!, \$name: String!, \$number: Int!, \$threadsCursor: String) { repository(owner: \$owner, name: \$name) { pullRequest(number: \$number) { reviewThreads(first: 100, after: \$threadsCursor) { nodes { id path line startLine originalLine originalStartLine diffSide startDiffSide isResolved isOutdated resolvedBy { login } subjectType comments(first: 100) { nodes { ...ThreadCommentFields } pageInfo { hasNextPage endCursor } } } pageInfo { hasNextPage endCursor } } } } } ${__gh_rdpc_comment_fields}"
-    local __gh_rdpc_comments_query="query(\$threadId: ID!, \$commentsCursor: String!) { node(id: \$threadId) { ... on PullRequestReviewThread { comments(first: 100, after: \$commentsCursor) { nodes { ...ThreadCommentFields } pageInfo { hasNextPage endCursor } } } } } ${__gh_rdpc_comment_fields}"
+    local __gh_rdpc_raw __gh_rdpc_exit=0
 
-    local __gh_rdpc_comments='[]' __gh_rdpc_after='' __gh_rdpc_page=1
-    while :; do
-        local -a __gh_rdpc_cmd=(gh api graphql
-            -f "query=${__gh_rdpc_threads_query}"
-            -f "owner=${__gh_rdpc_owner}"
-            -f "name=${__gh_rdpc_name}"
-            -F "number=${__gh_rdpc_number}")
-        [[ -n "${__gh_rdpc_after}" ]] && __gh_rdpc_cmd+=(-f "threadsCursor=${__gh_rdpc_after}")
+    _gh_threads_fetch_raw __gh_rdpc_raw "${__gh_rdpc_repo}" "${__gh_rdpc_number}" || __gh_rdpc_exit=$?
+    if [[ ${__gh_rdpc_exit} -ne 0 ]]; then
+        printf -v "${__gh_rdpc_var}" '%s' "pending review comment lookup failed: ${__gh_rdpc_raw}"
+        return "${__gh_rdpc_exit}"
+    fi
 
-        local __gh_rdpc_resp __gh_rdpc_exit=0 __gh_rdpc_page_json
-        _gh_graphql_request __gh_rdpc_resp "${__gh_rdpc_cmd[@]}" || __gh_rdpc_exit=$?
-        if [[ ${__gh_rdpc_exit} -ne 0 ]]; then
-            printf -v "${__gh_rdpc_var}" '%s' "pending review comment lookup failed: ${__gh_rdpc_resp}"
-            return 2
-        fi
-        if ! __gh_rdpc_page_json=$(printf '%s' "${__gh_rdpc_resp}" | jq -c '
-            .data.repository.pullRequest.reviewThreads as $c
-            | if ($c | type) != "object"
-                 or ($c.nodes | type) != "array"
-                 or ($c.pageInfo | type) != "object"
-                 or ($c.pageInfo.hasNextPage | type) != "boolean"
-              then error("malformed review threads page")
-              else {
-                  nodes: $c.nodes,
-                  has_next: $c.pageInfo.hasNextPage,
-                  end_cursor: ($c.pageInfo.endCursor // "")
-              } end
-        ' 2>/dev/null); then
-            printf -v "${__gh_rdpc_var}" '%s' "unexpected response from GitHub for review threads page ${__gh_rdpc_page}"
+    local __gh_rdpc_result='[]' __gh_rdpc_count __gh_rdpc_i=0
+    __gh_rdpc_count=$(printf '%s' "${__gh_rdpc_raw}" | jq 'length')
+    while [[ ${__gh_rdpc_i} -lt ${__gh_rdpc_count} ]]; do
+        local __gh_rdpc_thread __gh_rdpc_normalized
+        __gh_rdpc_thread=$(printf '%s' "${__gh_rdpc_raw}" | jq -c ".[${__gh_rdpc_i}]")
+        if ! __gh_rdpc_normalized=$(printf '%s' "${__gh_rdpc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
+            printf -v "${__gh_rdpc_var}" '%s' "unexpected response from GitHub for a pending review thread"
             return 1
         fi
-
-        local __gh_rdpc_nodes __gh_rdpc_count __gh_rdpc_i=0
-        __gh_rdpc_nodes=$(printf '%s' "${__gh_rdpc_page_json}" | jq -c '.nodes')
-        __gh_rdpc_count=$(printf '%s' "${__gh_rdpc_nodes}" | jq 'length')
-        while [[ ${__gh_rdpc_i} -lt ${__gh_rdpc_count} ]]; do
-            local __gh_rdpc_thread __gh_rdpc_complete __gh_rdpc_norm
-            local __gh_rdpc_has_pending __gh_rdpc_has_more __gh_rdpc_complete_exit=0
-            __gh_rdpc_thread=$(printf '%s' "${__gh_rdpc_nodes}" | jq -c ".[${__gh_rdpc_i}]")
-            __gh_rdpc_has_pending=$(printf '%s' "${__gh_rdpc_thread}" | jq -r '[.comments.nodes[]? | select(.state == "PENDING")] | length > 0' 2>/dev/null) || __gh_rdpc_has_pending=false
-            __gh_rdpc_has_more=$(printf '%s' "${__gh_rdpc_thread}" | jq -r '.comments.pageInfo.hasNextPage // false' 2>/dev/null) || __gh_rdpc_has_more=false
-            if [[ "${__gh_rdpc_has_pending}" == "true" || "${__gh_rdpc_has_more}" == "true" ]]; then
-                _gh_review_draft_complete_thread __gh_rdpc_complete "${__gh_rdpc_thread}" "${__gh_rdpc_comments_query}" || __gh_rdpc_complete_exit=$?
-                if [[ ${__gh_rdpc_complete_exit} -ne 0 ]]; then
-                    printf -v "${__gh_rdpc_var}" '%s' "${__gh_rdpc_complete}"
-                    if [[ ${__gh_rdpc_complete_exit} -eq 2 ]]; then
-                        return 2
-                    fi
-                    return 1
-                fi
-                if ! __gh_rdpc_norm=$(printf '%s' "${__gh_rdpc_complete}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
-                    printf -v "${__gh_rdpc_var}" '%s' "unexpected response from GitHub for a pending review thread"
-                    return 1
-                fi
-                if ! __gh_rdpc_comments=$(jq -c --argjson thread "${__gh_rdpc_norm}" \
-                    '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rdpc_comments}" 2>/dev/null); then
-                    printf -v "${__gh_rdpc_var}" '%s' "could not collect pending review comments"
-                    return 1
-                fi
-            fi
-            __gh_rdpc_i=$((__gh_rdpc_i + 1))
-        done
-
-        local __gh_rdpc_has_next __gh_rdpc_cursor
-        __gh_rdpc_has_next=$(printf '%s' "${__gh_rdpc_page_json}" | jq -r '.has_next')
-        __gh_rdpc_cursor=$(printf '%s' "${__gh_rdpc_page_json}" | jq -r '.end_cursor')
-        [[ "${__gh_rdpc_has_next}" == "true" ]] || break
-        if [[ ${__gh_rdpc_page} -ge 50 ]]; then
-            printf -v "${__gh_rdpc_var}" '%s' "pending review thread pagination reached the 50-page limit"
-            return 1
-        fi
-        __gh_rdpc_page=$((__gh_rdpc_page + 1))
-        __gh_rdpc_after="${__gh_rdpc_cursor}"
+        __gh_rdpc_result=$(jq -c --argjson thread "${__gh_rdpc_normalized}" \
+            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rdpc_result}")
+        __gh_rdpc_i=$((__gh_rdpc_i + 1))
     done
-
-    printf -v "${__gh_rdpc_var}" '%s' "${__gh_rdpc_comments}"
+    printf -v "${__gh_rdpc_var}" '%s' "${__gh_rdpc_result}"
 }
 
 #######################################
@@ -485,10 +312,6 @@ tool_pr_review_draft() {
                 printf '%s\n' "Error: pr_review_draft: reading review ${review_id} on pull request ${number} failed: ${review_out}"
             return "${review_exit}"
         fi
-        if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "${review_out}"; then
-            printf '%s\n' "Error: pr_review_draft: unexpected response from GitHub for review ${review_id} on pull request ${number}"
-            return 1
-        fi
         local state
         state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
         if [[ "${state}" != "PENDING" ]]; then
@@ -554,7 +377,7 @@ tool_pr_review_draft() {
         local threads_part=""
         if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
             local threads_literal
-            if ! threads_literal=$(printf '%s' "${new_json}" | jq -r '
+            threads_literal=$(printf '%s' "${new_json}" | jq -r '
                 map(
                     "{path: " + (.path | tojson)
                     + ", line: " + (.line | tostring)
@@ -564,10 +387,7 @@ tool_pr_review_draft() {
                        then ", startLine: " + (.start_line | tostring) + ", startSide: " + (.start_side // "RIGHT")
                        else "" end)
                     + "}"
-                ) | join(", ")' 2>/dev/null); then
-                printf '%s\n' "Error: pr_review_draft: could not build the new comment threads"
-                return 1
-            fi
+                ) | join(", ")')
             threads_part=", threads: [${threads_literal}]"
         fi
 
@@ -612,10 +432,7 @@ tool_pr_review_draft() {
             return 1
         fi
         local reread_final reread_db_id
-        if ! reread_final=$(jq -c --argjson comments "${reread_comments}" '. + {comments: $comments}' <<< "${reread_review}" 2>/dev/null); then
-            printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: could not assemble the review object"
-            return 1
-        fi
+        reread_final=$(jq -c --argjson comments "${reread_comments}" '. + {comments: $comments}' <<< "${reread_review}")
         reread_db_id=$(jq -r '.review_id // empty' <<< "${reread_final}")
         if [[ "${reread_db_id}" != "${created_id}" ]]; then
             printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: re-read returned draft ${reread_db_id:-none}"
@@ -643,20 +460,14 @@ tool_pr_review_draft() {
         printf '%s\n' "Error: pr_review_draft: ${target_comments}"
         return 1
     fi
-    if ! target_review=$(jq -c --argjson comments "${target_comments}" '. + {comments: $comments}' <<< "${target_review}" 2>/dev/null); then
-        printf '%s\n' "Error: pr_review_draft: could not assemble the review object"
-        return 1
-    fi
+    target_review=$(jq -c --argjson comments "${target_comments}" '. + {comments: $comments}' <<< "${target_review}")
 
     local resolved_updates
-    if ! resolved_updates=$(jq -c --argjson existing "${target_review}" '
+    resolved_updates=$(jq -c --argjson existing "${target_review}" '
         [.[] | . as $u
          | ([$existing.comments[] | select(.comment_id == $u.comment_id)][0] // null) as $c
          | {comment_id: $u.comment_id, node_id: ($c.id // null), body: $u.body, existing_body: ($c.body // "")}]
-    ' <<< "${updates_json}" 2>/dev/null); then
-        printf '%s\n' "Error: pr_review_draft: could not match comment ids against the pending review draft"
-        return 1
-    fi
+    ' <<< "${updates_json}")
     local missing_update_id
     missing_update_id=$(printf '%s' "${resolved_updates}" | jq -r '[.[] | select(.node_id == null) | .comment_id][0] // empty')
     if [[ -n "${missing_update_id}" ]]; then
@@ -826,10 +637,7 @@ tool_pr_review_draft() {
         return 1
     fi
     local final_final final_db_id
-    if ! final_final=$(jq -c --argjson comments "${final_comments}" '. + {comments: $comments}' <<< "${final_review}" 2>/dev/null); then
-        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: could not assemble the review object"
-        return 1
-    fi
+    final_final=$(jq -c --argjson comments "${final_comments}" '. + {comments: $comments}' <<< "${final_review}")
     final_db_id=$(jq -r '.review_id // empty' <<< "${final_final}")
     if [[ "${final_db_id}" != "${target_review_id}" ]]; then
         printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: re-read returned draft ${final_db_id:-none}"
@@ -885,10 +693,6 @@ tool_pr_review_delete() {
         [[ "${suppress_errors}" == "true" ]] || \
             printf '%s\n' "Error: pr_review_delete: reading review ${review_id} on pull request ${number} failed: ${review_out}"
         return "${review_exit}"
-    fi
-    if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "${review_out}"; then
-        printf '%s\n' "Error: pr_review_delete: unexpected response from GitHub for review ${review_id} on pull request ${number}"
-        return 1
     fi
     local state node_id
     state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
