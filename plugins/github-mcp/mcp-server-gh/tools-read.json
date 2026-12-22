@@ -453,6 +453,117 @@
       }
     },
     {
+      "name": "pr_review_validate",
+      "description": "Validate inline review comment anchors against the pull request head and its file patches before writing a review. Returns one result per input item in input order, with status valid, invalid, or unknown; invalid and unknown anchors are report data. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number",
+          "comments"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "comments": {
+            "type": "array",
+            "description": "Anchor candidates to validate against the pull request head. Each item targets a file and line in the PR diff.",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "line"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File path relative to repo root."
+                },
+                "line": {
+                  "type": "integer",
+                  "description": "Line number in the file on the declared side (post-change for RIGHT, pre-change for LEFT)."
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "RIGHT"
+                  ],
+                  "description": "Side of the diff. RIGHT = post-change (default), LEFT = pre-change.",
+                  "default": "RIGHT"
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "Start line for a multi-line range. Requires start_side; omit both for a single-line range."
+                },
+                "start_side": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "RIGHT"
+                  ],
+                  "description": "Side of the diff for start_line; required when start_line is set."
+                },
+                "commit_id": {
+                  "type": "string",
+                  "description": "Commit SHA the anchor targets. A commit other than the PR head is reported as unknown."
+                }
+              },
+              "oneOf": [
+                {
+                  "properties": {
+                    "start_line": {
+                      "type": "null"
+                    },
+                    "start_side": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "start_line",
+                    "start_side"
+                  ]
+                }
+              ]
+            }
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter or transform the validation report. Syntax is validated before execution."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool still returns an error result.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "issue_view",
       "description": "View a GitHub issue including title, body, state, labels, assignees, and milestone. Use to understand bug reports, feature requests, or task descriptions. Pass 'with_comments' to include discussion thread, or 'with_field_values' for the issue's type and field values. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {

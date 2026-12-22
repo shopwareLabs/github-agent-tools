@@ -150,6 +150,29 @@ Get the commit history for a pull request.
 Use gh-tooling pr_commits with number 14642
 ```
 
+### `pr_review_validate`
+
+Validate inline review comment anchors against a pull request head and its file patches before writing a review. Invalid and unknown anchors are report data, not tool errors.
+
+```
+Use gh-tooling pr_review_validate with number 14642 and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42}]
+Use gh-tooling pr_review_validate with number 14642 and comments [{"path": "src/Core/Cart/Calculator.php", "line": 50, "start_line": 45, "start_side": "RIGHT"}]
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `comments` (array, required): Anchor candidates. Each item has `path` (string, required), `line` (integer, required), `side` (`LEFT`|`RIGHT`, optional, default `RIGHT`), `start_line` and `start_side` (optional pair for a multi-line range; pass both or omit both), and `commit_id` (string, optional; the PR head is assumed when omitted).
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the report JSON.
+
+The report is `{ head_sha, files_complete, results }`, with one result per input item in input order: `{ index, path, line, side, start_line, start_side, status, reason }`. `status` is `valid`, `invalid`, or `unknown`; `reason` is null for valid anchors.
+
+`files_complete` is true only when file pagination stops on a page shorter than 100 files. It is false when the 100-per-page, 30-page (3000 file) cap is reached, and an absent path is then reported as `unknown` instead of `invalid`.
+
+A missing patch (binary, rename-only, or large diff), an unparsable patch (bad hunk header or line counts that disagree with the hunk body), an absent path on an incomplete list, and a `commit_id` other than the PR head all report `unknown`. A path absent from a complete list, a line outside the declared side, `start_line` greater than `line`, and a range endpoint outside the file patch report `invalid`. A malformed hunk reports reason `unparsable patch`.
+
+Limitations: validation covers the PR head only. It checks multi-line range endpoints, not every line between them or whether a range spans hunks. A failed PR or file fetch, or a malformed response, is a tool error.
+
 ### `issue_view`
 
 View a GitHub issue.

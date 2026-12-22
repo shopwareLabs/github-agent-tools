@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `pr_review_validate` read tool and shared anchor validation helpers in
+  `mcp-server-gh/lib/pr_anchors.sh`. The tool reads the PR head and every files page
+  (100 per page, up to 30 pages) and returns one validation result per candidate comment.
+  Missing patches, unparsable hunks, absent paths at the 3000-file cap, and a `commit_id`
+  other than the PR head report `unknown`, so paths beyond the cap are not called invalid.
+  Multi-line ranges check endpoints only.
+
 ## [7.1.0] - 2026-12-22
 
 ### Added

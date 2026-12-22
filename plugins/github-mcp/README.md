@@ -8,7 +8,7 @@ GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull r
 
 ### Read Server (gh-tooling)
 - **PR inspection** via `pr_view`, `pr_diff`, `pr_list`, `pr_checks`
-- **PR review data** via `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`
+- **PR review data** via `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`
 - **Issue operations** via `issue_view`, `issue_list`, `issue_schema`
 - **GitHub Actions CI** via `run_view`, `run_list`, `run_logs`, `workflow_jobs`
 - **Job-level CI debugging** via `job_view`, `job_logs`, `job_annotations`
@@ -192,14 +192,14 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 
 ## Tools Reference
 
-31 read tools + 26 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
+32 read tools + 26 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
-### Read Server (gh-tooling) -- 31 tools
+### Read Server (gh-tooling) -- 32 tools
 
 | Category       | Tools                                                                           |
 |----------------|---------------------------------------------------------------------------------|
 | PR inspection  | `pr_view`, `pr_diff`, `pr_list`, `pr_checks`                                    |
-| PR review data | `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`                           |
+| PR review data | `pr_comments`, `pr_reviews`, `pr_files`, `pr_commits`, `pr_review_validate`    |
 | Issues         | `issue_view`, `issue_list`, `issue_schema`                                      |
 | CI runs        | `run_view`, `run_list`, `run_logs`, `workflow_jobs`                             |
 | CI jobs        | `job_view`, `job_logs`, `job_annotations`                                       |
