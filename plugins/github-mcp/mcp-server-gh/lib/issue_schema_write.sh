@@ -19,7 +19,7 @@ _gh_issue_org_collection() {
     _gh_capture_split out err gh api "orgs/${org}/${endpoint}" || gh_exit=$?
     if [[ ${gh_exit} -ne 0 ]]; then
         printf '%s\n' "${err:-${out}}"
-        return ${gh_exit}
+        return "${gh_exit}"
     fi
     printf '%s\n' "${out}"
 }
@@ -302,7 +302,7 @@ _gh_issue_schema_write() {
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
-        return ${__exit}
+        return "${__exit}"
     fi
 
     printf '%s\n' "${__raw}" | jq "${response_filter}" 2>/dev/null || printf '%s\n' "${__raw}"

@@ -227,7 +227,7 @@ validate_mcp_issue_template() {
 
   validate_dropdown "$template" "mcp-server" ${servers[@]+"${servers[@]}"} || ((failed++))
 
-  return $failed
+  return "$failed"
 }
 
 # Main execution

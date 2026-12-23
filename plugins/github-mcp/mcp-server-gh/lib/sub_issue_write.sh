@@ -88,7 +88,7 @@ tool_sub_issue_add() {
     _gh_run_split __raw write sub_issue_add "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return "${__exit}"
     fi
     printf '%s\n' "${__raw}"
 }
@@ -152,7 +152,7 @@ tool_sub_issue_remove() {
     _gh_run_split __raw write sub_issue_remove "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return "${__exit}"
     fi
     printf '%s\n' "${__raw}"
 }

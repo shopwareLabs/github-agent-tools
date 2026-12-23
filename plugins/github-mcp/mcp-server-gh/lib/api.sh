@@ -130,7 +130,7 @@ ${jq_filter}
     fi
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     # Strip before post-processing so max_lines and tail_lines count lines of
     # text rather than lines padded with colour codes.

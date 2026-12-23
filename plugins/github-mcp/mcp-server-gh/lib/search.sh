@@ -186,7 +186,7 @@ tool_search() {
     _gh_run_split __raw read search "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
@@ -257,7 +257,7 @@ tool_search_code() {
     _gh_run_split __raw read search_code "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
 
     # download_to mode: save matching files locally
@@ -340,7 +340,7 @@ tool_search_repos() {
     _gh_run_split __raw read search_repos "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -410,7 +410,7 @@ tool_search_commits() {
     _gh_run_split __raw read search_commits "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
@@ -497,7 +497,7 @@ GRAPHQL
     _gh_run_split __raw read search_discussions "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
 
     # Extract just the nodes array for cleaner output

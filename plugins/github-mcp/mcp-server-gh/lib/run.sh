@@ -42,7 +42,7 @@ tool_run_view() {
     _gh_run_split __raw read run_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
@@ -98,7 +98,7 @@ tool_run_list() {
     _gh_run_split __raw read run_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
@@ -153,7 +153,7 @@ tool_run_logs() {
     _gh_run_split __raw read run_logs "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "" "${grep_pattern}" "${grep_context_before}" "${grep_context_after}" "${grep_ignore_case}" "${grep_invert}" "${max_lines}" "${tail_lines}" || return $?
 }
@@ -204,7 +204,7 @@ tool_workflow_jobs() {
     _gh_capture_split runs_json list_err "${list_cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${list_err:-${runs_json}}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${list_err:-${runs_json}}"; return "${__exit}"
     fi
 
     # Step 2: Extract run IDs
@@ -230,7 +230,7 @@ tool_workflow_jobs() {
         if [[ ${api_exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] || echo "Error: could not fetch the jobs of run ${run_id}: ${api_err:-${api_out}}"
-            return ${api_exit}
+            return "${api_exit}"
         fi
 
         # --paginate prints one JSON object per page, so every slurped page is

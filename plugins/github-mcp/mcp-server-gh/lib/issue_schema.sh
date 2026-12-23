@@ -99,7 +99,7 @@ _gh_issue_schema_fetch() {
     _gh_run_split __raw read issue_schema "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"
-        return ${__exit}
+        return "${__exit}"
     fi
     printf '%s\n' "${__raw}"
 }
