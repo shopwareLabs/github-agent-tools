@@ -206,13 +206,14 @@ npm test               # pi extension unit tests
 
 Tests live in `plugin-tests/<name>/` mirroring the plugin structure and load the shared helper at
 `plugin-tests/test_helper/common_setup.bash` (it resolves the repo root by walking up to `.bats/`).
-CI (`.github/workflows/ci.yml`) runs two jobs. The `node` job runs `npm ci`, the type-check, ESLint,
-and the Node unit tests, then installs the oldest supported pi version and type-checks again. Raise
-that version in `ci.yml` and update the supported-versions statement in `plugins/github-mcp/README.md`
-§Supported versions. The `bash` job installs GNU parallel and ShellCheck, runs ShellCheck over
-`plugins plugin-tests .github/scripts`, `vendor-mcp-sdk.sh --check` for the vendored SDK copy, and
-BATS over `plugin-tests/` with one worker per core. A separate `validate.yml` checks the issue-template
-dropdowns.
+CI (`.github/workflows/ci.yml`) runs three jobs. The `node` job runs in a matrix over the oldest
+supported pi version and the release pinned in `package.json` `devDependencies`. Each leg runs
+`npm ci`, the type-check and ESLint. Raise the oldest version in `ci.yml` and update the
+supported-versions statement in `plugins/github-mcp/README.md` §Supported versions. The `tests` job
+runs the Node unit tests, which use the fake pi and do not depend on the installed pi release. The
+`bash` job installs GNU parallel and ShellCheck, runs ShellCheck over `plugins plugin-tests
+.github/scripts`, `vendor-mcp-sdk.sh --check` for the vendored SDK copy, and BATS over `plugin-tests/`
+with one worker per core. A separate `validate.yml` checks the issue-template dropdowns.
 
 ### Pre-release checklist
 

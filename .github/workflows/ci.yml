@@ -36,10 +36,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Type-check and lint both read the pi types the extension imports, so each leg runs them
+  # against one bound of the supported pi range: the hand-pinned oldest release and the
+  # devDependency Renovate bumps.
   node:
-    name: Node Checks & Tests
+    name: Node Checks (Pi ${{ matrix.pi }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest supported Pi release. Raise it by hand when support for older releases ends.
+          - pi: oldest
+            pi-version: 1.5.1
+          # The release pinned in package.json devDependencies. Renovate bumps it.
+          - pi: latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,20 +65,10 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Node unit tests
-        run: npm test
-
-      # Oldest supported Pi release. Raise it by hand when support for older releases ends.
-      # The release pinned in package.json devDependencies is covered by the type-check above.
       - name: Install the oldest supported Pi
+        if: matrix.pi-version
         env:
-          PI_VERSION: 1.5.1
+          PI_VERSION: ${{ matrix.pi-version }}
         run: |
           npm install --no-save "@earendil-works/pi-coding-agent@${PI_VERSION}"
           INSTALLED=$(node -p 'require("./node_modules/@earendil-works/pi-coding-agent/package.json").version')
@@ -75,9 +77,29 @@ jobs:
             exit 1
           fi
 
-      - name: Type-check against the oldest supported Pi
+      - name: Type-check
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
+  # The unit tests run against plugin-tests/github-mcp/pi/fake-pi.ts, and Node's type stripping
+  # removes the type-only pi imports, so the installed pi release cannot change their result.
+  tests:
+    name: Node Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Node unit tests
+        run: npm test
   bash:
     name: Bash Tests & Lint
     runs-on: ubuntu-latest
