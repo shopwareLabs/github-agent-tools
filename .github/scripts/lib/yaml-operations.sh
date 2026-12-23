@@ -25,7 +25,7 @@ extract_dropdown_options() {
   local dropdown_id="$2"
 
   # Extract options from YAML using awk
-  awk -v id="$dropdown_id" '
+  awk -v id="${dropdown_id}" '
     BEGIN { in_dropdown=0; in_options=0 }
 
     # Found the target dropdown by id
@@ -54,7 +54,7 @@ extract_dropdown_options() {
         }
       }
     }
-  ' "$file" | sort
+  ' "${file}" | sort
 }
 
 # Update dropdown options in YAML file
@@ -67,17 +67,17 @@ update_dropdown() {
   local options=("$@")
 
   # Create backup
-  cp "$file" "${file}.bak"
+  cp "${file}" "${file}.bak"
 
   # Build the options YAML (8 spaces indentation)
   local options_yaml=""
   for option in ${options[@]+"${options[@]}"}; do
-    options_yaml+="        - $option\n"
+    options_yaml+="        - ${option}\n"
   done
   options_yaml+="        - Other"
 
   # Use awk to replace the options section for the specific dropdown
-  awk -v id="$dropdown_id" -v opts="$options_yaml" '
+  awk -v id="${dropdown_id}" -v opts="${options_yaml}" '
     BEGIN { in_dropdown=0; in_options=0; skip=0 }
 
     # Found the target dropdown by id
@@ -110,5 +110,5 @@ update_dropdown() {
 
     # Print all other lines
     { print }
-  ' "${file}.bak" > "$file"
+  ' "${file}.bak" > "${file}"
 }

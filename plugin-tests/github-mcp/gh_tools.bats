@@ -285,7 +285,7 @@ bats_test_function --description "blocks gh run view in ; chain → suggests run
     # shellcheck disable=SC2016
     for ((i = 0; i < 1024; i++)); do command+='$('; done
     for ((i = 0; i < 1024; i++)); do command+=')'; done
-    run_hook "check-gh-tools.sh" "$command"
+    run_hook "check-gh-tools.sh" "${command}"
     assert_failure 2
     assert_output --partial "Could not parse the Bash command within the parser budget"
 }
@@ -364,7 +364,7 @@ gh pr view 1" "pr_view"
     # instead of blocking with exit 2 (pi lets a call through on any exit other than 2).
     local command
     printf -v command '%-255s&' "gh pr view 1"
-    gh_hook_blocks "$command" "pr_view"
+    gh_hook_blocks "${command}" "pr_view"
 }
 
 @test "blocks gh pr view after a parameter default that contains an opening brace" {
@@ -598,10 +598,10 @@ Use tools.mcp__gh_tooling__pr_view(...) with number, repo (or repository/owner+r
 
 @test "pi prefers a .pi config over .claude and .codex configs" {
     local project="${BATS_TEST_TMPDIR}/pi-project"
-    write_project_config "$project" ".pi" '{"enforce_mcp_tools": false}'
-    write_project_config "$project" ".claude" '{"enforce_mcp_tools": true}'
-    write_project_config "$project" ".codex" '{"enforce_mcp_tools": true}'
-    set_hook_env "pi" "$project" ""
+    write_project_config "${project}" ".pi" '{"enforce_mcp_tools": false}'
+    write_project_config "${project}" ".claude" '{"enforce_mcp_tools": true}'
+    write_project_config "${project}" ".codex" '{"enforce_mcp_tools": true}'
+    set_hook_env "pi" "${project}" ""
 
     run_hook "check-gh-tools.sh" "gh pr view 14642"
 
@@ -614,9 +614,9 @@ Use tools.mcp__gh_tooling__pr_view(...) with number, repo (or repository/owner+r
 host_wins_over_stale_claude_project_dir() {
     local stale_project="${BATS_TEST_TMPDIR}/stale-claude-project"
     local payload_project="${BATS_TEST_TMPDIR}/payload-project"
-    write_project_config "$stale_project" ".claude" '{"enforce_mcp_tools": false}'
-    write_project_config "$payload_project" ".${1}" '{"enforce_mcp_tools": true, "block_api_commands": true}'
-    set_hook_env "$1" "$payload_project" "$stale_project"
+    write_project_config "${stale_project}" ".claude" '{"enforce_mcp_tools": false}'
+    write_project_config "${payload_project}" ".${1}" '{"enforce_mcp_tools": true, "block_api_commands": true}'
+    set_hook_env "$1" "${payload_project}" "${stale_project}"
 
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/files"
 
@@ -639,9 +639,9 @@ host_wins_over_stale_claude_project_dir() {
 
 @test "Claude prefers a .pi config over the project-root config" {
     local project="${BATS_TEST_TMPDIR}/claude-project"
-    write_project_config "$project" ".pi" '{"enforce_mcp_tools": false}'
-    write_project_config "$project" "" '{"enforce_mcp_tools": true}'
-    set_hook_env "" "" "$project"
+    write_project_config "${project}" ".pi" '{"enforce_mcp_tools": false}'
+    write_project_config "${project}" "" '{"enforce_mcp_tools": true}'
+    set_hook_env "" "" "${project}"
 
     run_hook "check-gh-tools.sh" "gh pr view 14642"
 

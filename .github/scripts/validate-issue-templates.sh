@@ -21,18 +21,18 @@ set -euo pipefail
 
 # Set up environment
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 export REPO_ROOT
-export MARKETPLACE_JSON="$REPO_ROOT/.claude-plugin/marketplace.json"
-export TEMPLATES_DIR="$REPO_ROOT/.github/ISSUE_TEMPLATE"
+export MARKETPLACE_JSON="${REPO_ROOT}/.claude-plugin/marketplace.json"
+export TEMPLATES_DIR="${REPO_ROOT}/.github/ISSUE_TEMPLATE"
 
 # Source libraries
 # shellcheck source=./lib/common.sh
-source "$SCRIPT_DIR/lib/common.sh"
+source "${SCRIPT_DIR}/lib/common.sh"
 # shellcheck source=./discover-components.sh
-source "$SCRIPT_DIR/discover-components.sh"
+source "${SCRIPT_DIR}/discover-components.sh"
 # shellcheck source=./lib/yaml-operations.sh
-source "$SCRIPT_DIR/lib/yaml-operations.sh"
+source "${SCRIPT_DIR}/lib/yaml-operations.sh"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -59,14 +59,14 @@ validate_dropdown() {
   # Get current options from file
   local current_options=()
   while IFS= read -r line; do
-    current_options+=("$line")
-  done < <(extract_dropdown_options "$file" "$dropdown_id")
+    current_options+=("${line}")
+  done < <(extract_dropdown_options "${file}" "${dropdown_id}")
 
   # Sort expected options
   local sorted_expected=()
   if [[ ${#expected_options[@]} -gt 0 ]]; then
     while IFS= read -r line; do
-      sorted_expected+=("$line")
+      sorted_expected+=("${line}")
     done < <(printf '%s\n' "${expected_options[@]}" | sort)
   fi
 
@@ -74,17 +74,17 @@ validate_dropdown() {
   local current_str="${current_options[*]-}"
   local expected_str="${sorted_expected[*]-}"
 
-  if [[ "$current_str" == "$expected_str" ]]; then
-    log_success "$(basename "$file"):$dropdown_id is up-to-date"
+  if [[ "${current_str}" == "${expected_str}" ]]; then
+    log_success "$(basename "${file}"):${dropdown_id} is up-to-date"
     return 0
   else
     local filename
-    filename=$(basename "$file")
-    log_error "$filename:$dropdown_id is outdated"
+    filename=$(basename "${file}")
+    log_error "${filename}:${dropdown_id} is outdated"
 
-    if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+    if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
       # GitHub Actions: Show detailed diff as error annotation
-      echo "::error file=$file,title=Outdated dropdown '$dropdown_id'::Found ${#current_options[@]} options, expected ${#sorted_expected[@]}. Run '.github/scripts/update-issue-templates.sh' to update."
+      echo "::error file=${file},title=Outdated dropdown '${dropdown_id}'::Found ${#current_options[@]} options, expected ${#sorted_expected[@]}. Run '.github/scripts/update-issue-templates.sh' to update."
 
       # Find missing and extra options
       local missing_options=()
@@ -94,13 +94,13 @@ validate_dropdown() {
       for opt in "${sorted_expected[@]}"; do
         local found=false
         for curr_opt in "${current_options[@]}"; do
-          if [[ "$opt" == "$curr_opt" ]]; then
+          if [[ "${opt}" == "${curr_opt}" ]]; then
             found=true
             break
           fi
         done
-        if [[ "$found" == false ]]; then
-          missing_options+=("$opt")
+        if [[ "${found}" == false ]]; then
+          missing_options+=("${opt}")
         fi
       done
 
@@ -108,24 +108,24 @@ validate_dropdown() {
       for opt in "${current_options[@]}"; do
         local found=false
         for exp_opt in "${sorted_expected[@]}"; do
-          if [[ "$opt" == "$exp_opt" ]]; then
+          if [[ "${opt}" == "${exp_opt}" ]]; then
             found=true
             break
           fi
         done
-        if [[ "$found" == false ]]; then
-          extra_options+=("$opt")
+        if [[ "${found}" == false ]]; then
+          extra_options+=("${opt}")
         fi
       done
 
       # Report missing options
       if [[ ${#missing_options[@]} -gt 0 ]]; then
-        echo "::warning file=$file::Missing ${#missing_options[@]} option(s) in dropdown '$dropdown_id': ${missing_options[*]}"
+        echo "::warning file=${file}::Missing ${#missing_options[@]} option(s) in dropdown '${dropdown_id}': ${missing_options[*]}"
       fi
 
       # Report extra options
       if [[ ${#extra_options[@]} -gt 0 ]]; then
-        echo "::warning file=$file::Extra ${#extra_options[@]} option(s) in dropdown '$dropdown_id': ${extra_options[*]}"
+        echo "::warning file=${file}::Extra ${#extra_options[@]} option(s) in dropdown '${dropdown_id}': ${extra_options[*]}"
       fi
     else
       # Standard output: Show full lists
@@ -141,72 +141,72 @@ validate_dropdown() {
 
 # Template validation functions
 validate_command_issue_template() {
-  local template="$TEMPLATES_DIR/command_issue.yml"
+  local template="${TEMPLATES_DIR}/command_issue.yml"
   log_info "Processing command_issue.yml..."
 
   local commands=()
   while IFS= read -r line; do
-    commands+=("$line")
+    commands+=("${line}")
   done < <(discover_commands)
 
-  validate_dropdown "$template" "command" ${commands[@]+"${commands[@]}"}
+  validate_dropdown "${template}" "command" ${commands[@]+"${commands[@]}"}
   return $?
 }
 
 validate_skill_issue_template() {
-  local template="$TEMPLATES_DIR/skill_issue.yml"
+  local template="${TEMPLATES_DIR}/skill_issue.yml"
   log_info "Processing skill_issue.yml..."
 
   local skills=()
   while IFS= read -r line; do
-    skills+=("$line")
+    skills+=("${line}")
   done < <(discover_skills)
 
-  validate_dropdown "$template" "skill" ${skills[@]+"${skills[@]}"}
+  validate_dropdown "${template}" "skill" ${skills[@]+"${skills[@]}"}
   return $?
 }
 
 validate_agent_issue_template() {
-  local template="$TEMPLATES_DIR/agent_issue.yml"
+  local template="${TEMPLATES_DIR}/agent_issue.yml"
   log_info "Processing agent_issue.yml..."
 
   local agents=()
   while IFS= read -r line; do
-    agents+=("$line")
+    agents+=("${line}")
   done < <(discover_agents)
 
-  validate_dropdown "$template" "agent" ${agents[@]+"${agents[@]}"}
+  validate_dropdown "${template}" "agent" ${agents[@]+"${agents[@]}"}
   return $?
 }
 
 validate_other_component_template() {
-  local template="$TEMPLATES_DIR/plugin_component_other.yml"
+  local template="${TEMPLATES_DIR}/plugin_component_other.yml"
   log_info "Processing plugin_component_other.yml..."
 
   local plugins=()
   while IFS= read -r line; do
-    plugins+=("$line")
+    plugins+=("${line}")
   done < <(discover_plugins)
 
-  validate_dropdown "$template" "plugin" ${plugins[@]+"${plugins[@]}"}
+  validate_dropdown "${template}" "plugin" ${plugins[@]+"${plugins[@]}"}
   return $?
 }
 
 validate_hook_issue_template() {
-  local template="$TEMPLATES_DIR/hook_issue.yml"
+  local template="${TEMPLATES_DIR}/hook_issue.yml"
   log_info "Processing hook_issue.yml..."
 
   local plugins=()
   while IFS= read -r line; do
-    plugins+=("$line")
+    plugins+=("${line}")
   done < <(discover_plugins_with_hooks)
 
-  validate_dropdown "$template" "plugin" ${plugins[@]+"${plugins[@]}"}
+  validate_dropdown "${template}" "plugin" ${plugins[@]+"${plugins[@]}"}
   return $?
 }
 
 validate_mcp_issue_template() {
-  local template="$TEMPLATES_DIR/mcp_issue.yml"
+  local template="${TEMPLATES_DIR}/mcp_issue.yml"
   log_info "Processing mcp_issue.yml..."
 
   local failed=0
@@ -214,20 +214,20 @@ validate_mcp_issue_template() {
   # Validate plugin dropdown
   local plugins=()
   while IFS= read -r line; do
-    plugins+=("$line")
+    plugins+=("${line}")
   done < <(discover_plugins_with_mcp)
 
-  validate_dropdown "$template" "plugin" ${plugins[@]+"${plugins[@]}"} || ((failed++))
+  validate_dropdown "${template}" "plugin" ${plugins[@]+"${plugins[@]}"} || ((failed++))
 
   # Validate mcp-server dropdown
   local servers=()
   while IFS= read -r line; do
-    servers+=("$line")
+    servers+=("${line}")
   done < <(discover_mcp_servers)
 
-  validate_dropdown "$template" "mcp-server" ${servers[@]+"${servers[@]}"} || ((failed++))
+  validate_dropdown "${template}" "mcp-server" ${servers[@]+"${servers[@]}"} || ((failed++))
 
-  return "$failed"
+  return "${failed}"
 }
 
 # Main execution
@@ -249,25 +249,25 @@ main() {
   validate_mcp_issue_template || ((failed++))
   validate_other_component_template || ((failed++))
 
-  if [[ $failed -eq 0 ]]; then
+  if [[ ${failed} -eq 0 ]]; then
     log_success "All issue template dropdowns are up-to-date!"
 
     # GitHub Actions: Set output for downstream jobs
-    if [[ "$GITHUB_ACTIONS_MODE" == true ]] && [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-      echo "templates-status=up-to-date" >> "$GITHUB_OUTPUT"
-      echo "templates-outdated=0" >> "$GITHUB_OUTPUT"
+    if [[ "${GITHUB_ACTIONS_MODE}" == true ]] && [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+      echo "templates-status=up-to-date" >> "${GITHUB_OUTPUT}"
+      echo "templates-outdated=0" >> "${GITHUB_OUTPUT}"
     fi
     exit 0
   else
-    log_error "$failed template(s) have outdated dropdowns"
+    log_error "${failed} template(s) have outdated dropdowns"
     log_info "Run '.github/scripts/update-issue-templates.sh' to update templates"
 
     # GitHub Actions: Set output and create job summary
-    if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+    if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
       # Set output variables if available
       if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-        echo "templates-status=outdated" >> "$GITHUB_OUTPUT"
-        echo "templates-outdated=$failed" >> "$GITHUB_OUTPUT"
+        echo "templates-status=outdated" >> "${GITHUB_OUTPUT}"
+        echo "templates-outdated=${failed}" >> "${GITHUB_OUTPUT}"
       fi
 
       # Create job summary if available
@@ -275,7 +275,7 @@ main() {
         {
           echo "## ❌ Issue Template Validation Failed"
           echo ""
-          echo "**$failed template(s) have outdated dropdowns**"
+          echo "**${failed} template(s) have outdated dropdowns**"
           echo ""
           echo "### Action Required"
           echo ""
@@ -289,7 +289,7 @@ main() {
           echo "git add .github/ISSUE_TEMPLATE/"
           echo 'git commit -m "chore: update issue template dropdowns"'
           echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
+        } >> "${GITHUB_STEP_SUMMARY}"
       fi
     fi
     exit 1

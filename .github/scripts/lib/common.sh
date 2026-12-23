@@ -27,7 +27,7 @@ if [[ "${GITHUB_ACTIONS:-false}" == "true" ]] || [[ -n "${GITHUB_WORKFLOW:-}" ]]
 fi
 
 # Colors for output (disabled in GitHub Actions mode)
-if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
   RED=''
   GREEN=''
   YELLOW=''
@@ -43,7 +43,7 @@ fi
 
 # Logging functions
 log_info() {
-  if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+  if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
     echo "::notice::$1"
   else
     echo -e "${BLUE}[INFO]${NC} $1"
@@ -51,7 +51,7 @@ log_info() {
 }
 
 log_success() {
-  if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+  if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
     echo "::notice::✅ $1"
   else
     echo -e "${GREEN}[SUCCESS]${NC} $1"
@@ -59,7 +59,7 @@ log_success() {
 }
 
 log_warning() {
-  if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+  if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
     echo "::warning::$1"
   else
     echo -e "${YELLOW}[WARNING]${NC} $1"
@@ -67,7 +67,7 @@ log_warning() {
 }
 
 log_error() {
-  if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
+  if [[ "${GITHUB_ACTIONS_MODE}" == true ]]; then
     echo "::error::$1"
   else
     echo -e "${RED}[ERROR]${NC} $1" >&2
@@ -95,13 +95,13 @@ check_dependencies() {
 
 # File validation
 validate_files() {
-  if [[ ! -f "$MARKETPLACE_JSON" ]]; then
-    log_error "marketplace.json not found at $MARKETPLACE_JSON"
+  if [[ ! -f "${MARKETPLACE_JSON}" ]]; then
+    log_error "marketplace.json not found at ${MARKETPLACE_JSON}"
     exit 2
   fi
 
-  if [[ ! -d "$TEMPLATES_DIR" ]]; then
-    log_error "Issue templates directory not found at $TEMPLATES_DIR"
+  if [[ ! -d "${TEMPLATES_DIR}" ]]; then
+    log_error "Issue templates directory not found at ${TEMPLATES_DIR}"
     exit 2
   fi
 }

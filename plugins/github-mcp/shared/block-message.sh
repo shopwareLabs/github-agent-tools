@@ -55,7 +55,7 @@ github_mcp_block_message() {
     local tool="$2"
     local description="$3"
     local command="$4"
-    local display_tool="$tool"
+    local display_tool="${tool}"
     local instead rewritten
 
     # Claude Code is the only host that qualifies tool names with the plugin name.
@@ -70,7 +70,7 @@ github_mcp_block_message() {
 
     if [[ "${host}" == "pi" ]]; then
         # An unreadable catalog keeps the names unrewritten: a failure here would end a pi hook with a status other than 2, which pi reads as allow.
-        if rewritten=$(rewrite_for_codemode "$tool" "$description" 2>/dev/null); then
+        if rewritten=$(rewrite_for_codemode "${tool}" "${description}" 2>/dev/null); then
             display_tool="${rewritten%%$'\n'*}"
             description="${rewritten#*$'\n'}"
         fi

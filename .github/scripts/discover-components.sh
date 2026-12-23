@@ -29,12 +29,12 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 fi
 
 # Validate required environment variables
-if [[ -z "$REPO_ROOT" ]]; then
+if [[ -z "${REPO_ROOT}" ]]; then
   echo "Error: REPO_ROOT environment variable is not set" >&2
   return 1
 fi
 
-if [[ -z "$MARKETPLACE_JSON" ]]; then
+if [[ -z "${MARKETPLACE_JSON}" ]]; then
   echo "Error: MARKETPLACE_JSON environment variable is not set" >&2
   return 1
 fi
@@ -47,7 +47,7 @@ fi
 # Sorted alphabetically
 discover_plugins() {
   echo "[INFO] Discovering published plugins from marketplace.json..." >&2
-  jq -r '.plugins[] | .name' "$MARKETPLACE_JSON" | sort
+  jq -r '.plugins[] | .name' "${MARKETPLACE_JSON}" | sort
 }
 
 # discover_commands - Lists all commands with their parent plugins
@@ -62,16 +62,16 @@ discover_commands() {
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/commands/...
     local plugin_path
-    plugin_path=$(dirname "$(dirname "$file")")
+    plugin_path=$(dirname "$(dirname "${file}")")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
+    plugin_name=$(basename "${plugin_path}")
 
     local cmd_name
-    cmd_name=$(basename "$file" .md)
+    cmd_name=$(basename "${file}" .md)
 
     # Format as "plugin / command"
-    commands+=("$plugin_name / /$cmd_name")
-  done < <(find "$REPO_ROOT/plugins" -type f -path "*/commands/*.md" -print0 2>/dev/null)
+    commands+=("${plugin_name} / /${cmd_name}")
+  done < <(find "${REPO_ROOT}/plugins" -type f -path "*/commands/*.md" -print0 2>/dev/null)
 
   if [[ ${#commands[@]} -gt 0 ]]; then
     printf '%s\n' "${commands[@]}" | sort -u
@@ -90,16 +90,16 @@ discover_skills() {
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/skills/...
     local plugin_path
-    plugin_path=$(dirname "$(dirname "$(dirname "$file")")")
+    plugin_path=$(dirname "$(dirname "$(dirname "${file}")")")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
+    plugin_name=$(basename "${plugin_path}")
 
     local skill_name
-    skill_name=$(basename "$(dirname "$file")")
+    skill_name=$(basename "$(dirname "${file}")")
 
     # Format as "plugin / skill"
-    skills+=("$plugin_name / $skill_name")
-  done < <(find "$REPO_ROOT/plugins" -type f -path "*/skills/*/SKILL.md" -print0 2>/dev/null)
+    skills+=("${plugin_name} / ${skill_name}")
+  done < <(find "${REPO_ROOT}/plugins" -type f -path "*/skills/*/SKILL.md" -print0 2>/dev/null)
 
   if [[ ${#skills[@]} -gt 0 ]]; then
     printf '%s\n' "${skills[@]}" | sort -u
@@ -118,16 +118,16 @@ discover_agents() {
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/agents/...
     local plugin_path
-    plugin_path=$(dirname "$(dirname "$file")")
+    plugin_path=$(dirname "$(dirname "${file}")")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
+    plugin_name=$(basename "${plugin_path}")
 
     local agent_name
-    agent_name=$(basename "$file" .md)
+    agent_name=$(basename "${file}" .md)
 
     # Format as "plugin / agent"
-    agents+=("$plugin_name / $agent_name")
-  done < <(find "$REPO_ROOT/plugins" -type f -path "*/agents/*.md" -print0 2>/dev/null)
+    agents+=("${plugin_name} / ${agent_name}")
+  done < <(find "${REPO_ROOT}/plugins" -type f -path "*/agents/*.md" -print0 2>/dev/null)
 
   if [[ ${#agents[@]} -gt 0 ]]; then
     printf '%s\n' "${agents[@]}" | sort -u
@@ -144,11 +144,11 @@ discover_plugins_with_hooks() {
 
   while IFS= read -r -d '' file; do
     local plugin_path
-    plugin_path=$(dirname "$(dirname "$file")")
+    plugin_path=$(dirname "$(dirname "${file}")")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
-    plugins+=("$plugin_name")
-  done < <(find "$REPO_ROOT/plugins" -type f -name "hooks.json" -print0 2>/dev/null)
+    plugin_name=$(basename "${plugin_path}")
+    plugins+=("${plugin_name}")
+  done < <(find "${REPO_ROOT}/plugins" -type f -name "hooks.json" -print0 2>/dev/null)
 
   if [[ ${#plugins[@]} -gt 0 ]]; then
     printf '%s\n' "${plugins[@]}" | sort -u
@@ -167,20 +167,20 @@ discover_mcp_servers() {
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/.mcp.json
     local plugin_path
-    plugin_path=$(dirname "$file")
+    plugin_path=$(dirname "${file}")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
+    plugin_name=$(basename "${plugin_path}")
 
     # Extract server names from .mcp.json using jq
     local server_names
-    server_names=$(jq -r '.mcpServers | keys[]' "$file" 2>/dev/null | sort -u)
+    server_names=$(jq -r '.mcpServers | keys[]' "${file}" 2>/dev/null | sort -u)
 
     while IFS= read -r server; do
-      if [[ -n "$server" ]]; then
-        servers+=("$plugin_name / $server")
+      if [[ -n "${server}" ]]; then
+        servers+=("${plugin_name} / ${server}")
       fi
-    done <<< "$server_names"
-  done < <(find "$REPO_ROOT/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
+    done <<< "${server_names}"
+  done < <(find "${REPO_ROOT}/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
 
   if [[ ${#servers[@]} -gt 0 ]]; then
     printf '%s\n' "${servers[@]}" | sort -u
@@ -197,11 +197,11 @@ discover_plugins_with_mcp() {
 
   while IFS= read -r -d '' file; do
     local plugin_path
-    plugin_path=$(dirname "$file")
+    plugin_path=$(dirname "${file}")
     local plugin_name
-    plugin_name=$(basename "$plugin_path")
-    plugins+=("$plugin_name")
-  done < <(find "$REPO_ROOT/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
+    plugin_name=$(basename "${plugin_path}")
+    plugins+=("${plugin_name}")
+  done < <(find "${REPO_ROOT}/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
 
   if [[ ${#plugins[@]} -gt 0 ]]; then
     printf '%s\n' "${plugins[@]}" | sort -u

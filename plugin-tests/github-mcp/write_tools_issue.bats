@@ -26,7 +26,7 @@ setup() {
 assert_gh_args_contain() {
     local expected="$1"
     [[ -f "${GH_ARGS_FILE}" ]] || fail "gh was not called"
-    grep -qF -- "$expected" "${GH_ARGS_FILE}" || fail "Expected gh args to contain '$expected', got: $(cat "${GH_ARGS_FILE}")"
+    grep -qF -- "${expected}" "${GH_ARGS_FILE}" || fail "Expected gh args to contain '${expected}', got: $(cat "${GH_ARGS_FILE}")"
 }
 
 # ============================================================================

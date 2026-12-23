@@ -37,30 +37,30 @@ run_server_request() {
     run_server_request '{"enable_write_server": false}' "tools/list"
     assert_success
     local tool_count
-    tool_count=$(echo "$output" | jq '.result.tools | length')
-    [[ "$tool_count" -eq 0 ]]
+    tool_count=$(echo "${output}" | jq '.result.tools | length')
+    [[ "${tool_count}" -eq 0 ]]
 }
 
 @test "write server returns empty tools list when enable_write_server is absent" {
     run_server_request '{"repo": "shopware/shopware"}' "tools/list"
     assert_success
     local tool_count
-    tool_count=$(echo "$output" | jq '.result.tools | length')
-    [[ "$tool_count" -eq 0 ]]
+    tool_count=$(echo "${output}" | jq '.result.tools | length')
+    [[ "${tool_count}" -eq 0 ]]
 }
 
 @test "write server returns tools when enable_write_server is true" {
     run_server_request '{"enable_write_server": true}' "tools/list"
     assert_success
     local tool_count
-    tool_count=$(echo "$output" | jq '.result.tools | length')
-    [[ "$tool_count" -gt 0 ]]
+    tool_count=$(echo "${output}" | jq '.result.tools | length')
+    [[ "${tool_count}" -gt 0 ]]
 }
 
 @test "write server returns empty tools list when no config file exists" {
     export CLAUDE_PROJECT_DIR="${BATS_TEST_TMPDIR}/no-config"
-    mkdir -p "$CLAUDE_PROJECT_DIR"
-    export PROJECT_ROOT="$CLAUDE_PROJECT_DIR"
+    mkdir -p "${CLAUDE_PROJECT_DIR}"
+    export PROJECT_ROOT="${CLAUDE_PROJECT_DIR}"
     local requests
     requests=$(jsonrpc_request "initialize" 1)
     requests+=$'\n'
@@ -68,8 +68,8 @@ run_server_request() {
     run bash -c 'echo "$1" | bash "$2" 2>/dev/null | tail -1' _ "${requests}" "${SERVER_SCRIPT}"
     assert_success
     local tool_count
-    tool_count=$(echo "$output" | jq '.result.tools | length')
-    [[ "$tool_count" -eq 0 ]]
+    tool_count=$(echo "${output}" | jq '.result.tools | length')
+    [[ "${tool_count}" -eq 0 ]]
 }
 
 # ============================================================================
@@ -87,52 +87,52 @@ run_host_server_tools_list() {
     requests+=$(jsonrpc_request "tools/list" 2)
 
     local -a host_env=(-u GITHUB_MCP_HOST)
-    [[ -n "$host" ]] && host_env=("GITHUB_MCP_HOST=${host}")
-    printf '%s' "$requests" | env "${host_env[@]}" PROJECT_ROOT="$project_root" \
-        bash "$SERVER_SCRIPT" 2>/dev/null | tail -1
+    [[ -n "${host}" ]] && host_env=("GITHUB_MCP_HOST=${host}")
+    printf '%s' "${requests}" | env "${host_env[@]}" PROJECT_ROOT="${project_root}" \
+        bash "${SERVER_SCRIPT}" 2>/dev/null | tail -1
 }
 
 @test "Codex server prefers .codex config over .claude config" {
     local project_root="${BATS_TEST_TMPDIR}/codex-priority"
-    write_project_config "$project_root" ".codex" '{"enable_write_server": true}'
-    write_project_config "$project_root" ".claude" '{"enable_write_server": false}'
+    write_project_config "${project_root}" ".codex" '{"enable_write_server": true}'
+    write_project_config "${project_root}" ".claude" '{"enable_write_server": false}'
 
-    run run_host_server_tools_list "codex" "$project_root"
+    run run_host_server_tools_list "codex" "${project_root}"
 
     assert_success
-    [[ "$(jq '.result.tools | length' <<<"$output")" -gt 0 ]]
+    [[ "$(jq '.result.tools | length' <<<"${output}")" -gt 0 ]]
 }
 
 @test "pi server prefers .pi config over .claude and .codex configs" {
     local project_root="${BATS_TEST_TMPDIR}/pi-priority"
-    write_project_config "$project_root" ".pi" '{"enable_write_server": true}'
-    write_project_config "$project_root" ".claude" '{"enable_write_server": false}'
-    write_project_config "$project_root" ".codex" '{"enable_write_server": false}'
+    write_project_config "${project_root}" ".pi" '{"enable_write_server": true}'
+    write_project_config "${project_root}" ".claude" '{"enable_write_server": false}'
+    write_project_config "${project_root}" ".codex" '{"enable_write_server": false}'
 
-    run run_host_server_tools_list "pi" "$project_root"
+    run run_host_server_tools_list "pi" "${project_root}"
 
     assert_success
-    [[ "$(jq '.result.tools | length' <<<"$output")" -gt 0 ]]
+    [[ "$(jq '.result.tools | length' <<<"${output}")" -gt 0 ]]
 }
 
 @test "Claude server prefers .claude config over .pi config" {
     local project_root="${BATS_TEST_TMPDIR}/claude-over-pi"
-    write_project_config "$project_root" ".claude" '{"enable_write_server": true}'
-    write_project_config "$project_root" ".pi" '{"enable_write_server": false}'
+    write_project_config "${project_root}" ".claude" '{"enable_write_server": true}'
+    write_project_config "${project_root}" ".pi" '{"enable_write_server": false}'
 
-    run run_host_server_tools_list "" "$project_root"
+    run run_host_server_tools_list "" "${project_root}"
 
     assert_success
-    [[ "$(jq '.result.tools | length' <<<"$output")" -gt 0 ]]
+    [[ "$(jq '.result.tools | length' <<<"${output}")" -gt 0 ]]
 }
 
 @test "Claude server prefers .pi config over the project-root config" {
     local project_root="${BATS_TEST_TMPDIR}/claude-pi-over-root"
-    write_project_config "$project_root" ".pi" '{"enable_write_server": true}'
-    write_project_config "$project_root" "" '{"enable_write_server": false}'
+    write_project_config "${project_root}" ".pi" '{"enable_write_server": true}'
+    write_project_config "${project_root}" "" '{"enable_write_server": false}'
 
-    run run_host_server_tools_list "" "$project_root"
+    run run_host_server_tools_list "" "${project_root}"
 
     assert_success
-    [[ "$(jq '.result.tools | length' <<<"$output")" -gt 0 ]]
+    [[ "$(jq '.result.tools | length' <<<"${output}")" -gt 0 ]]
 }

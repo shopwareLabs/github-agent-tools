@@ -7,7 +7,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
+REPO_ROOT="$(dirname "$(dirname "${SCRIPT_DIR}")")"
 BATS_DIR="${REPO_ROOT}/.bats"
 
 BATS_VERSION="1.14.0"
@@ -17,12 +17,12 @@ BATS_ASSERT_VERSION="2.2.4"
 echo "Installing BATS testing framework..."
 
 # Clean existing installation
-if [[ -d "$BATS_DIR" ]]; then
+if [[ -d "${BATS_DIR}" ]]; then
     echo "Removing existing .bats/ directory..."
-    rm -rf "$BATS_DIR"
+    rm -rf "${BATS_DIR}"
 fi
 
-mkdir -p "$BATS_DIR"
+mkdir -p "${BATS_DIR}"
 
 echo "Cloning bats-core v${BATS_VERSION}..."
 git clone --depth 1 --branch "v${BATS_VERSION}" \

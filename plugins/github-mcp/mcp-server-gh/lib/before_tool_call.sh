@@ -33,9 +33,9 @@ mcp_before_tool_call() {
     else
         blocking_status=$?
     fi
-    if [[ $blocking_status -eq 1 ]]; then
+    if [[ ${blocking_status} -eq 1 ]]; then
         return 0
-    elif [[ $blocking_status -ne 0 ]]; then
+    elif [[ ${blocking_status} -ne 0 ]]; then
         return 1
     fi
 

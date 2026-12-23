@@ -111,13 +111,13 @@ setup() {
 assert_gh_args_contain() {
     local expected="$1"
     [[ -f "${GH_ARGS_FILE}" ]] || fail "gh was not called"
-    grep -qF -- "$expected" "${GH_ARGS_FILE}" || fail "Expected gh args to contain '$expected', got: $(cat "${GH_ARGS_FILE}")"
+    grep -qF -- "${expected}" "${GH_ARGS_FILE}" || fail "Expected gh args to contain '${expected}', got: $(cat "${GH_ARGS_FILE}")"
 }
 
 assert_gh_stdin_contain() {
     local expected="$1"
     [[ -f "${GH_STDIN_FILE}" ]] || fail "gh stdin was not captured"
-    grep -qF -- "$expected" "${GH_STDIN_FILE}" || fail "Expected gh stdin to contain '$expected', got: $(cat "${GH_STDIN_FILE}")"
+    grep -qF -- "${expected}" "${GH_STDIN_FILE}" || fail "Expected gh stdin to contain '${expected}', got: $(cat "${GH_STDIN_FILE}")"
 }
 
 # ============================================================================
@@ -1424,7 +1424,7 @@ read_gh_argv() {
     GH_ARGV=()
     local a
     while IFS= read -r -d '' a; do
-        GH_ARGV+=("$a")
+        GH_ARGV+=("${a}")
     done < "${BATS_TEST_TMPDIR}/gh_argv.${n}"
 }
 

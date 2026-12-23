@@ -7,7 +7,7 @@ load 'test_helper/common_setup'
 run_session_start() {
     local payload
     payload=$(jq -cn --arg cwd "${HOOK_CWD:-${CLAUDE_PROJECT_DIR:-}}" '{cwd: $cwd}')
-    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$payload" "$SESSION_SCRIPT"
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "${payload}" "${SESSION_SCRIPT}"
 }
 
 # ============================================================================
@@ -19,17 +19,17 @@ run_session_start() {
     run_session_start
     assert_success
     # Valid JSON
-    echo "$output" | jq -e . >/dev/null
+    echo "${output}" | jq -e . >/dev/null
     # Correct structure
-    echo "$output" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart"'
-    echo "$output" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
+    echo "${output}" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart"'
+    echo "${output}" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
 }
 
 @test "additionalContext is a non-empty string" {
     run_session_start
     assert_success
-    echo "$output" | jq -e '.hookSpecificOutput.additionalContext | type == "string"'
-    echo "$output" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
+    echo "${output}" | jq -e '.hookSpecificOutput.additionalContext | type == "string"'
+    echo "${output}" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
 }
 
 # ============================================================================
@@ -46,10 +46,10 @@ run_session_start() {
 
 @test "outputs when no config file exists" {
     export CLAUDE_PROJECT_DIR="${BATS_TEST_TMPDIR}/empty"
-    mkdir -p "$CLAUDE_PROJECT_DIR"
+    mkdir -p "${CLAUDE_PROJECT_DIR}"
     run_session_start
     assert_success
-    echo "$output" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
+    echo "${output}" | jq -e '.hookSpecificOutput.additionalContext | length > 0'
 }
 
 @test "Codex cwd loads .codex config and disables SessionStart output" {
@@ -77,7 +77,7 @@ run_session_start_context() {
     payload=$(jq -cn --arg cwd "$3" '{cwd: $cwd}')
     run bash -c \
         'set -o pipefail; printf "%s" "$1" | env "${@:3}" bash "$2" | jq -r ".hookSpecificOutput.additionalContext"' \
-        _ "$payload" "$SESSION_SCRIPT" "${hook_env[@]}"
+        _ "${payload}" "${SESSION_SCRIPT}" "${hook_env[@]}"
 }
 
 # bats test_tags=host,pi
@@ -85,7 +85,7 @@ run_session_start_context() {
     run_session_start_context "pi" "" "${BATS_TEST_TMPDIR}/pi-project"
 
     assert_success
-    [[ "$output" == *$'\n\n'"${PI_HOST_NOTE}" ]]
+    [[ "${output}" == *$'\n\n'"${PI_HOST_NOTE}" ]]
 }
 
 # Fails when the pi note drops the schema lookup call or the write tool name, leaving the model to guess parameter names.
@@ -101,7 +101,7 @@ run_session_start_context() {
 @test "Claude directive omits the pi tool-naming note" {
     local project="${BATS_TEST_TMPDIR}/claude-project"
 
-    run_session_start_context "" "$project" "$project"
+    run_session_start_context "" "${project}" "${project}"
 
     assert_success
     refute_output --partial "${PI_HOST_NOTE}"
@@ -116,11 +116,11 @@ run_session_start_context() {
 
 @test "pi takes enable_write_server from .pi over .claude and .codex" {
     local project="${BATS_TEST_TMPDIR}/pi-project"
-    write_project_config "$project" ".pi" '{"enable_write_server": true}'
-    write_project_config "$project" ".claude" '{"enable_write_server": false}'
-    write_project_config "$project" ".codex" '{"enable_write_server": false}'
+    write_project_config "${project}" ".pi" '{"enable_write_server": true}'
+    write_project_config "${project}" ".claude" '{"enable_write_server": false}'
+    write_project_config "${project}" ".codex" '{"enable_write_server": false}'
 
-    run_session_start_context "pi" "" "$project"
+    run_session_start_context "pi" "" "${project}"
 
     assert_success
     assert_output --partial "## Write (gh-tooling-write)"
@@ -128,11 +128,11 @@ run_session_start_context() {
 
 @test "pi takes labels from .pi over .claude and .codex" {
     local project="${BATS_TEST_TMPDIR}/pi-project"
-    write_project_config "$project" ".pi" '{"labels": {"needs-triage": "New and not yet reviewed"}}'
-    write_project_config "$project" ".claude" '{"labels": {"claude-label": "From .claude"}}'
-    write_project_config "$project" ".codex" '{"labels": {"codex-label": "From .codex"}}'
+    write_project_config "${project}" ".pi" '{"labels": {"needs-triage": "New and not yet reviewed"}}'
+    write_project_config "${project}" ".claude" '{"labels": {"claude-label": "From .claude"}}'
+    write_project_config "${project}" ".codex" '{"labels": {"codex-label": "From .codex"}}'
 
-    run_session_start_context "pi" "" "$project"
+    run_session_start_context "pi" "" "${project}"
 
     assert_success
     assert_output --partial "- needs-triage: New and not yet reviewed"
