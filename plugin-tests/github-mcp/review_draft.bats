@@ -4,6 +4,7 @@
 bats_require_minimum_version 1.11.0
 
 load 'test_helper/common_setup'
+load 'test_helper/review_fixtures'
 
 setup() {
     log() { :; }
@@ -169,51 +170,6 @@ empty_pending_response() {
     printf '%s\n' "${GH_STUB_PENDING_EMPTY}"
 }
 
-pending_review_response() {
-    local review_id="$1" body="$2"
-    jq -cn --arg id "${review_id}" --arg body "${body}" '
-        {data:{repository:{pullRequest:{
-            id:"PR_1", headRefOid:"0123456789abcdef0123456789abcdef01234567",
-            reviews:{nodes:[{
-                id:"PRR_pending", fullDatabaseId:$id, state:"PENDING", body:$body,
-                commit:{oid:"0123456789abcdef0123456789abcdef01234567"},
-                url:("https://github.com/O/R/pull/1#pullrequestreview-" + $id),
-                author:{login:"me"}
-            }]}
-        }}}}
-    '
-}
-
-threads_page() {
-    jq -cn --argjson nodes "$1" --argjson has_next "$2" --arg cursor "$3" '
-        {data:{repository:{pullRequest:{reviewThreads:{
-            nodes:$nodes,
-            pageInfo:{hasNextPage:$has_next, endCursor:($cursor | if . == "" then null else . end)}
-        }}}}}
-    '
-}
-
-pending_comment_json() {
-    local id="$1" dbid="$2" line="$3" body="$4"
-    jq -cn --arg id "$id" --arg dbid "$dbid" --argjson line "$line" --arg body "$body" '
-        {id:$id, fullDatabaseId:$dbid, path:"notes.txt", line:$line,
-         startLine:null, originalLine:$line, originalStartLine:null,
-         body:$body, commit:{oid:"0123456789abcdef0123456789abcdef01234567"},
-         originalCommit:{oid:"0123456789abcdef0123456789abcdef01234567"},
-         url:("https://github.com/O/R/pull/1#discussion_r" + $dbid),
-         author:{login:"me"}, replyTo:null, state:"PENDING", outdated:false}
-    '
-}
-
-pending_thread_json() {
-    local thread_id="$1" comment_json="$2"
-    jq -cn --arg id "${thread_id}" --argjson comments "[${comment_json}]" '
-        {id:$id, path:"notes.txt", line:8, startLine:8,
-         originalLine:8, originalStartLine:null, diffSide:"RIGHT", startDiffSide:null,
-         isResolved:false, isOutdated:false, resolvedBy:null, subjectType:"LINE",
-         comments:{nodes:$comments, pageInfo:{hasNextPage:false, endCursor:"CEND"}}}
-    '
-}
 
 create_success_output() {
     printf '%s\n' '{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"PRR_pending","fullDatabaseId":"6462632635","state":"PENDING"}}}}'
@@ -270,8 +226,8 @@ assert_stdin_jq() {
     local comment1 comment2 thread1 thread2
     comment1=$(pending_comment_json "PRRC_new1" "5019260782" 8 "new single")
     comment2=$(pending_comment_json "PRRC_new2" "5019271801" 8 "new range")
-    thread1=$(pending_thread_json "PRRT_new1" "${comment1}")
-    thread2=$(pending_thread_json "PRRT_new2" "${comment2}")
+    thread1=$(pending_thread_json "PRRT_new1" "[${comment1}]")
+    thread2=$(pending_thread_json "PRRT_new2" "[${comment2}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_PENDING_FROM_CALL=2
     GH_STUB_CREATE_OUTPUT=$(create_success_output)
@@ -384,7 +340,7 @@ assert_stdin_jq() {
     # Fails when an unchanged body or comment sends a mutation or a re-read.
     local comment thread
     comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "same body")
-    thread=$(pending_thread_json "PRRT_1" "${comment}")
+    thread=$(pending_thread_json "PRRT_1" "[${comment}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "same body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${thread}]" false "TEND")
 
@@ -420,10 +376,10 @@ assert_stdin_jq() {
     # Fails when an update item is sent as a new thread or not sent at all.
     local comment thread
     comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "old comment")
-    thread=$(pending_thread_json "PRRT_1" "${comment}")
+    thread=$(pending_thread_json "PRRT_1" "[${comment}]")
     local updated_comment updated_thread
     updated_comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "new comment")
-    updated_thread=$(pending_thread_json "PRRT_1" "${updated_comment}")
+    updated_thread=$(pending_thread_json "PRRT_1" "[${updated_comment}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${thread}]" false "TEND")
     GH_STUB_THREADS_FINAL_OUTPUT=$(threads_page "[${updated_thread}]" false "TEND")
@@ -470,8 +426,8 @@ assert_stdin_jq() {
     local c101 c102 t1 t2
     c101=$(pending_comment_json "PRRC_101" "5019260782" 8 "keep")
     c102=$(pending_comment_json "PRRC_102" "5019260783" 8 "unnamed")
-    t1=$(pending_thread_json "PRRT_1" "${c101}")
-    t2=$(pending_thread_json "PRRT_2" "${c102}")
+    t1=$(pending_thread_json "PRRT_1" "[${c101}]")
+    t2=$(pending_thread_json "PRRT_2" "[${c102}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${t1},${t2}]" false "TEND")
 
@@ -488,8 +444,8 @@ assert_stdin_jq() {
     local c101 c102 t1 t2
     c101=$(pending_comment_json "PRRC_101" "5019260782" 8 "keep")
     c102=$(pending_comment_json "PRRC_102" "5019260783" 8 "delete me")
-    t1=$(pending_thread_json "PRRT_1" "${c101}")
-    t2=$(pending_thread_json "PRRT_2" "${c102}")
+    t1=$(pending_thread_json "PRRT_1" "[${c101}]")
+    t2=$(pending_thread_json "PRRT_2" "[${c102}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${t1},${t2}]" false "TEND")
     GH_STUB_DELETE_COMMENT_OUTPUT=$(delete_comment_success_output)
@@ -592,8 +548,7 @@ assert_stdin_jq() {
 }
 
 @test "pr_review_draft with a matching review_id updates that draft" {
-    # Fails when the PR-scoped ownership read is skipped or the wrong draft is mutated.
-    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"old body"}'
+    # Fails when a matching review_id is ignored or the wrong draft is mutated.
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
     GH_STUB_PENDING_FINAL_OUTPUT=$(pending_review_response "6462632635" "new body")
     GH_STUB_UPDATE_REVIEW_OUTPUT=$(update_review_success_output)
@@ -603,7 +558,6 @@ assert_stdin_jq() {
     assert_mutation_count "updatePullRequestReview(input:" 1
     assert_arg "reviewId=PRR_pending"
     assert_arg "body=new body"
-    grep -qF "api repos/shopware/shopware/pulls/1/reviews/6462632635" "${GH_ARGS_FILE}" || fail "Expected the PR-scoped ownership read"
 }
 
 # ============================================================================
@@ -614,7 +568,7 @@ assert_stdin_jq() {
     # Fails when the same draft comment is updated twice in one call.
     local comment thread
     comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "old")
-    thread=$(pending_thread_json "PRRT_1" "${comment}")
+    thread=$(pending_thread_json "PRRT_1" "[${comment}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${thread}]" false "TEND")
 
@@ -634,7 +588,7 @@ assert_stdin_jq() {
     # Fails when an update item targets a comment outside the pending draft.
     local comment thread
     comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "old")
-    thread=$(pending_thread_json "PRRT_1" "${comment}")
+    thread=$(pending_thread_json "PRRT_1" "[${comment}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${thread}]" false "TEND")
 
@@ -658,17 +612,6 @@ assert_stdin_jq() {
     [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
 }
 
-@test "pr_review_draft rejects a new comment start_line without start_side" {
-    # Fails when input validation accepts an unpaired start_line and starts the anchor fetch.
-    run tool_pr_review_draft '{
-        "number": 1,
-        "body": "draft body",
-        "comments": [{"path": "notes.txt", "line": 8, "start_line": 6, "body": "new"}]
-    }'
-    assert_failure
-    assert_output --partial "start_line and start_side must be passed together"
-    [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
-}
 
 @test "pr_review_draft rejects an invalid new anchor before any mutation" {
     # Fails when a line absent from the patch is sent as a new thread.
@@ -699,44 +642,37 @@ assert_stdin_jq() {
     assert_no_mutations
 }
 
-@test "pr_review_draft fails on a wrong PR or missing review_id before any mutation" {
-    # Fails when the PR-scoped review read fails and the draft is still mutated.
-    GH_STUB_GET_REVIEW_EXIT=1
-    GH_STUB_GET_REVIEW_STDERR="gh: Not Found (HTTP 404)"
+@test "pr_review_draft returns fallback and honors suppress_errors when the pending review lookup command fails" {
+    # Fails when a failed pending-review lookup reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_PENDING_EXIT=1
+    GH_STUB_PENDING_STDERR="gh: Server Error (HTTP 500)"
 
-    run tool_pr_review_draft '{"number": 1, "review_id": "6462632635", "body": "new body"}'
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "fallback": "draft unavailable"}'
+    assert_success
+    assert_output "draft unavailable"
+
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "suppress_errors": true}'
     assert_failure
-    assert_output --partial "reading review 6462632635 on pull request 1 failed"
+    assert_output ""
     assert_no_mutations
 }
 
-@test "pr_review_draft rejects a non-pending review_id before any mutation" {
-    # Fails when a submitted review is treated as a draft target.
-    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_submitted","state":"COMMENTED","body":"submitted"}'
 
-    run tool_pr_review_draft '{"number": 1, "review_id": "6462632635", "body": "new body"}'
-    assert_failure
-    assert_output --partial "is not PENDING"
-    assert_no_mutations
-}
-
-@test "pr_review_draft rejects a review_id that is not the viewer's pending review" {
-    # Fails when a pending review from another reviewer is mutated.
-    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_other","state":"PENDING","body":"other"}'
+@test "pr_review_draft rejects a review_id that does not match the pending review" {
+    # Fails when a review_id other than the viewer's pending review is mutated.
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "7777777777" "mine")
 
     run tool_pr_review_draft '{"number": 1, "review_id": "6462632635", "body": "new body"}'
     assert_failure
-    assert_output --partial "is not your pending review"
+    assert_output --partial "review 6462632635 is not the pending review of pull request 1"
     assert_no_mutations
 }
 
 @test "pr_review_draft rejects a supplied review_id when no pending review exists" {
     # Fails when a supplied review_id is ignored and a new draft is created.
-    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft"}'
     run tool_pr_review_draft '{"number": 1, "review_id": "6462632635", "body": "new body"}'
     assert_failure
-    assert_output --partial "is not your pending review"
+    assert_output --partial "review 6462632635 is not the pending review of pull request 1"
     assert_no_mutations
 }
 
@@ -748,7 +684,7 @@ assert_stdin_jq() {
     # Fails when a failure mid-way continues to later mutations or hides the draft id.
     local comment thread
     comment=$(pending_comment_json "PRRC_101" "5019260782" 8 "old comment")
-    thread=$(pending_thread_json "PRRT_1" "${comment}")
+    thread=$(pending_thread_json "PRRT_1" "[${comment}]")
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
     GH_STUB_THREADS_OUTPUT=$(threads_page "[${thread}]" false "TEND")
     GH_STUB_UPDATE_REVIEW_OUTPUT=$(update_review_success_output)

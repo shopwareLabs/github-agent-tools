@@ -134,3 +134,95 @@ _gh_normalize_graphql_review_thread() {
         }
     '
 }
+
+#######################################
+# Fetch the viewer's pending review for a pull request together with the pull
+# request node ID and head SHA. The reviews query filters to PENDING; GitHub
+# permits one pending review per user per pull request. `review` is null when
+# no pending review exists.
+# Globals:
+#   none
+# Arguments:
+#   $1 name of the caller's variable that receives the lookup JSON or a problem,
+#   $2 repository in owner/repo format,
+#   $3 pull request number.
+# Outputs:
+#   Nothing on stdout; sets $1 to {pull_request_id, head_ref_oid, review} on
+#   success or a problem description on failure.
+# Returns:
+#   0 on success; 2 when the GraphQL command failed; 1 when the response
+#   carried GraphQL errors or was malformed.
+#######################################
+_gh_pending_review_fetch() {
+    local __gh_prf_var="$1" __gh_prf_repo="$2" __gh_prf_number="$3"
+    local __gh_prf_owner="${__gh_prf_repo%%/*}" __gh_prf_name="${__gh_prf_repo##*/}"
+    local __gh_prf_resp __gh_prf_exit=0
+
+    # shellcheck disable=SC2016  # GraphQL variables, not shell vars
+    _gh_graphql_request __gh_prf_resp gh api graphql \
+        -f 'query=query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { id headRefOid reviews(states: [PENDING], first: 1) { nodes { id fullDatabaseId state body commit { oid } url author { login } } } } } }' \
+        -f "owner=${__gh_prf_owner}" \
+        -f "name=${__gh_prf_name}" \
+        -F "number=${__gh_prf_number}" || __gh_prf_exit=$?
+    if [[ ${__gh_prf_exit} -ne 0 ]]; then
+        printf -v "${__gh_prf_var}" '%s' "pending review lookup failed: ${__gh_prf_resp}"
+        return "${__gh_prf_exit}"
+    fi
+
+    local __gh_prf_pr_id __gh_prf_head __gh_prf_nodes
+    if ! __gh_prf_pr_id=$(printf '%s' "${__gh_prf_resp}" | jq -er '.data.repository.pullRequest.id | strings | select(length > 0)' 2>/dev/null) \
+        || ! __gh_prf_head=$(printf '%s' "${__gh_prf_resp}" | jq -er '.data.repository.pullRequest.headRefOid | strings | select(length > 0)' 2>/dev/null) \
+        || ! __gh_prf_nodes=$(printf '%s' "${__gh_prf_resp}" | jq -ce '.data.repository.pullRequest.reviews.nodes | if type == "array" then . else error("not an array") end' 2>/dev/null); then
+        printf -v "${__gh_prf_var}" '%s' "unexpected response from GitHub for the pending reviews"
+        return 1
+    fi
+
+    local __gh_prf_review="null"
+    if [[ $(printf '%s' "${__gh_prf_nodes}" | jq 'length') -gt 0 ]]; then
+        local __gh_prf_node __gh_prf_norm
+        __gh_prf_node=$(printf '%s' "${__gh_prf_nodes}" | jq -c '.[0]')
+        if ! __gh_prf_norm=$(printf '%s' "${__gh_prf_node}" | _gh_normalize_graphql_review 2>/dev/null); then
+            printf -v "${__gh_prf_var}" '%s' "unexpected response from GitHub for the pending reviews"
+            return 1
+        fi
+        __gh_prf_review="${__gh_prf_norm}"
+    fi
+
+    local __gh_prf_result
+    __gh_prf_result=$(jq -nc --arg pr_id "${__gh_prf_pr_id}" --arg head_oid "${__gh_prf_head}" --argjson review "${__gh_prf_review}" \
+        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: $review}')
+    printf -v "${__gh_prf_var}" '%s' "${__gh_prf_result}"
+}
+
+#######################################
+# Normalize each item of a JSON array with a normalizer function and write the
+# resulting array to the caller's variable.
+# Globals:
+#   none
+# Arguments:
+#   $1 name of the caller's variable that receives the normalized array, or the
+#      failing index on failure,
+#   $2 JSON array text,
+#   $3 normalizer function that reads one item on stdin.
+# Outputs:
+#   Nothing on stdout; sets $1.
+# Returns:
+#   0 on success; 1 when the normalizer rejects an item.
+#######################################
+_gh_normalize_array() {
+    local __gh_na_var="$1" __gh_na_raw="$2" __gh_na_normalizer="$3"
+    local __gh_na_result='[]' __gh_na_count __gh_na_i=0
+
+    __gh_na_count=$(jq 'length' <<< "${__gh_na_raw}")
+    while [[ ${__gh_na_i} -lt ${__gh_na_count} ]]; do
+        local __gh_na_item __gh_na_norm
+        __gh_na_item=$(jq -c ".[${__gh_na_i}]" <<< "${__gh_na_raw}")
+        if ! __gh_na_norm=$(printf '%s' "${__gh_na_item}" | "${__gh_na_normalizer}" 2>/dev/null); then
+            printf -v "${__gh_na_var}" '%s' "${__gh_na_i}"
+            return 1
+        fi
+        __gh_na_result=$(jq -c --argjson item "${__gh_na_norm}" '. + [$item]' <<< "${__gh_na_result}")
+        __gh_na_i=$((__gh_na_i + 1))
+    done
+    printf -v "${__gh_na_var}" '%s' "${__gh_na_result}"
+}

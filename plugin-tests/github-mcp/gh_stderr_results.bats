@@ -108,7 +108,7 @@ assert_read_leaves_out_stderr() {
     assert_output "${expected}"
 }
 
-assert_read_json_leaves_out_stderr() {
+assert_json_leaves_out_stderr() {
     local fn="$1" args="$2" filter="$3"
     GH_STUB_STDERR="${HINT}"
     run "${fn}" "${args}"
@@ -158,9 +158,9 @@ _read_api_read()           { assert_read_leaves_out_stderr tool_api_read '{"endp
 # Fails when pr_threads includes gh's stderr notice in its successful output.
 _read_pr_threads()        { assert_read_leaves_out_stderr tool_pr_threads '{"number":1}' '' '[]'; }
 # Fails when pr_review_view includes gh's stderr notice in its successful output.
-_read_pr_review_view()    { assert_read_json_leaves_out_stderr tool_pr_review_view '{"number":1}' '.review_id == "6462632635" and .state == "PENDING" and .comments == []'; }
+_read_pr_review_view()    { assert_json_leaves_out_stderr tool_pr_review_view '{"number":1}' '.review_id == "6462632635" and .state == "PENDING" and .comments == []'; }
 # Fails when pr_review_validate includes gh's stderr notice in its successful output.
-_read_pr_review_validate() { assert_read_json_leaves_out_stderr tool_pr_review_validate '{"number":1,"comments":[{"path":"a.txt","line":1}]}' '.results[0].status == "valid"'; }
+_read_pr_review_validate() { assert_json_leaves_out_stderr tool_pr_review_validate '{"number":1,"comments":[{"path":"a.txt","line":1}]}' '.results[0].status == "valid"'; }
 
 bats_test_function --description "pr_view: fields and jq_filter apply to stdout while gh prints a stderr notice" -- _read_pr_view
 bats_test_function --description "pr_diff: success leaves gh's stderr out"                -- _read_pr_diff
@@ -280,28 +280,20 @@ _write_stderr_batched_review() { _write_batched_review assert_write_returns_stde
 bats_test_function --description "pr_review_submit with comments: success with stdout leaves gh's stderr out" -- _write_stdout_batched_review
 bats_test_function --description "pr_review_submit with comments: success with empty stdout returns gh's stderr" -- _write_stderr_batched_review
 
-assert_write_json_leaves_out_stderr() {
-    local fn="$1" args="$2" filter="$3"
-    GH_STUB_STDERR="${HINT}"
-    run "${fn}" "${args}"
-    assert_success
-    run jq -e "${filter}" <<< "${output}"
-    assert_success
-}
 
 # Fails when pr_review_draft includes gh's stderr notice in its successful output.
 _write_stdout_pr_review_draft() {
-    assert_write_json_leaves_out_stderr tool_pr_review_draft '{"number":1,"body":"draft"}' '.review_id == "6462632635" and .body == "draft"'
+    assert_json_leaves_out_stderr tool_pr_review_draft '{"number":1,"body":"draft"}' '.review_id == "6462632635" and .body == "draft"'
 }
 
 # Fails when pr_review_delete includes gh's stderr notice in its successful output.
 _write_stdout_pr_review_delete() {
-    assert_write_json_leaves_out_stderr tool_pr_review_delete '{"number":1,"review_id":"6462632635"}' '.data.deletePullRequestReview.pullRequestReview.id == "PRR_pending"'
+    assert_json_leaves_out_stderr tool_pr_review_delete '{"number":1,"review_id":"6462632635"}' '.data.deletePullRequestReview.pullRequestReview.id == "PRR_pending"'
 }
 
 # Fails when pr_thread_set_resolved includes gh's stderr notice in its successful output.
 _write_stdout_pr_thread_set_resolved() {
-    assert_write_json_leaves_out_stderr tool_pr_thread_set_resolved '{"thread_id":"PRRT_1","resolved":true}' '.data.resolveReviewThread.thread.isResolved == true'
+    assert_json_leaves_out_stderr tool_pr_thread_set_resolved '{"thread_id":"PRRT_1","resolved":true}' '.data.resolveReviewThread.thread.isResolved == true'
 }
 
 bats_test_function --description "pr_review_draft: success with stdout leaves gh's stderr out" -- _write_stdout_pr_review_draft

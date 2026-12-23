@@ -57,20 +57,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr_review_submit` accepts `review_id` to submit an existing pending review through
   `POST /pulls/N/reviews/ID/events`, with an optional body override. `request_changes`
   requires a non-empty effective body from the argument or the draft; the response must
-  carry the event's expected state. `review_id` cannot be combined with
-  `comments`.
+  carry the event's expected state. `review_id` cannot be combined with `comments`.
+  With `comments`, every new anchor is validated against the PR head before posting;
+  invalid or unknown anchors and a non-head `commit_id` are refused with the validation
+  report and no POST.
 - The `api` tool blocking rules route `POST pulls/N/reviews/ID/events` and GraphQL
   `submitPullRequestReview` to `pr_review_submit`, `DELETE pulls/N/reviews/ID` and
   `deletePullRequestReview` to `pr_review_delete`, and GraphQL `addPullRequestReview` and
   `addPullRequestReviewThread` to `pr_review_draft`; `POST pulls/N/reviews` routes to
   `pr_review_draft` or `pr_review_submit`.
-
-### Changed
-
-- `pr_review_submit` with `comments` validates every new anchor against the PR head
-  before posting, using the shared anchor validation helper. Invalid or unknown anchors
-  and a `commit_id` other than the PR head are refused with the validation report and no
-  POST; previously a non-head `commit_id` was passed through.
 
 ## [7.1.0] - 2026-12-22
 

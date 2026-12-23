@@ -258,7 +258,7 @@ patch_modified() {
 }
 
 @test "pr_review_validate rejects malformed input before fetching" {
-    # Fails when a missing number, missing comments, unpaired range, or missing repo reaches a gh call.
+    # Fails when a missing number, missing comments, or missing repo reaches a gh call.
     GH_DEFAULT_REPO=""
     run tool_pr_review_validate '{}'
     assert_failure
@@ -266,9 +266,6 @@ patch_modified() {
     run tool_pr_review_validate '{"number": 42}'
     assert_failure
     assert_output --partial "comments must be an array"
-    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1,"start_line":2}]}'
-    assert_failure
-    assert_output --partial "start_line and start_side"
     run tool_pr_review_validate '{"number": 42, "comments": []}'
     assert_failure
     assert_output --partial "repo is required"
@@ -317,7 +314,7 @@ patch_modified() {
     # Fails when an update item without path and line is accepted as an anchor candidate.
     run tool_pr_review_validate '{"number": 42, "comments": [{"comment_id": "5019260782"}]}'
     assert_failure
-    assert_output --partial "each item in comments requires path and line"
+    assert_output --partial "each item in comments requires a non-empty path"
     [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
 }
 

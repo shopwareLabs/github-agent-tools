@@ -20,9 +20,9 @@
 #######################################
 _gh_pr_anchor_fetch() {
     local __gh_paf_var="$1" __gh_paf_repo="$2" __gh_paf_number="$3"
-    local __gh_paf_head __gh_paf_err __gh_paf_exit=0
+    local __gh_paf_head __gh_paf_exit=0
 
-    _gh_command_output __gh_paf_head __gh_paf_err \
+    _gh_command_output __gh_paf_head \
         gh api "repos/${__gh_paf_repo}/pulls/${__gh_paf_number}" --jq '.head.sha' || __gh_paf_exit=$?
     if [[ ${__gh_paf_exit} -ne 0 ]]; then
         printf -v "${__gh_paf_var}" '%s' "failed to fetch pull request ${__gh_paf_number}: ${__gh_paf_head}"
@@ -31,8 +31,8 @@ _gh_pr_anchor_fetch() {
 
     local __gh_paf_pages="[]" __gh_paf_page=1
     while [[ ${__gh_paf_page} -le 30 ]]; do
-        local __gh_paf_page_out __gh_paf_page_err __gh_paf_page_exit=0
-        _gh_command_output __gh_paf_page_out __gh_paf_page_err \
+        local __gh_paf_page_out __gh_paf_page_exit=0
+        _gh_command_output __gh_paf_page_out \
             gh api "repos/${__gh_paf_repo}/pulls/${__gh_paf_number}/files?per_page=100&page=${__gh_paf_page}" || __gh_paf_page_exit=$?
         if [[ ${__gh_paf_page_exit} -ne 0 ]]; then
             printf -v "${__gh_paf_var}" '%s' "failed to fetch files page ${__gh_paf_page} for pull request ${__gh_paf_number}: ${__gh_paf_page_out}"
@@ -47,9 +47,6 @@ _gh_pr_anchor_fetch() {
         local __gh_paf_count
         __gh_paf_count=$(jq 'length' <<< "${__gh_paf_page_out}")
         if [[ ${__gh_paf_count} -lt 100 ]]; then
-            break
-        fi
-        if [[ ${__gh_paf_page} -ge 30 ]]; then
             break
         fi
         __gh_paf_page=$((__gh_paf_page + 1))
@@ -160,10 +157,10 @@ _gh_pr_anchor_parse_patch() {
 }
 
 #######################################
-# Check that a JSON array holds well-formed anchor items: objects with a
-# non-empty path, an integer line, an optional LEFT|RIGHT side, paired integer
-# start_line/start_side, and an optional non-empty commit_id. Items without
-# path and line, such as an update carrying only comment_id, are rejected.
+# Check that a JSON array holds anchor items with a non-empty path and, when
+# present, a non-empty commit_id. Tool schemas enforce the field types, side
+# values, and start_line/start_side pairing; this also rejects items without a
+# path, such as one carrying only comment_id.
 # Globals:
 #   none
 # Arguments:
@@ -176,12 +173,7 @@ _gh_pr_anchor_parse_patch() {
 _gh_pr_anchor_items_valid() {
     jq -e '
         type == "array" and all(.[];
-            type == "object"
-            and (.path | type == "string" and length > 0)
-            and (.line | type == "number" and . == floor)
-            and ((.side // "RIGHT") == "LEFT" or (.side // "RIGHT") == "RIGHT")
-            and (if ((.start_line // null) == null and (.start_side // null) == null) then true
-                 else ((.start_line | type == "number" and . == floor) and (.start_side == "LEFT" or .start_side == "RIGHT")) end)
+            (.path | type == "string" and length > 0)
             and (if .commit_id == null then true else (.commit_id | type == "string" and length > 0) end)
         )' >/dev/null 2>&1 <<< "$1"
 }
@@ -213,10 +205,6 @@ _gh_pr_anchor_validate() {
     fi
     if ! jq -e 'type == "array" and all(.[]; type == "array")' >/dev/null 2>&1 <<< "${__gh_pav_pages}"; then
         printf -v "${__gh_pav_var}" '%s' "files pages must be a JSON array of page arrays"
-        return 1
-    fi
-    if ! _gh_pr_anchor_items_valid "${__gh_pav_comments}"; then
-        printf -v "${__gh_pav_var}" '%s' "comments must be an array of objects with path, line, optional side, paired start_line/start_side, and optional commit_id"
         return 1
     fi
 

@@ -2,6 +2,11 @@
 # PR review thread read tool for gh-tooling MCP server
 # Tools: pr_threads
 
+
+# jq projection for one paginated connection page; a missing hasNextPage must
+# fail instead of reading as false and silently truncating the list.
+# shellcheck disable=SC2016  # jq variables, not shell vars
+_GH_THREADS_CONNECTION_JQ='def connection_page($c; $label): if ($c | type) != "object" or ($c.nodes | type) != "array" or ($c.pageInfo | type) != "object" or ($c.pageInfo.hasNextPage | type) != "boolean" then error($label) else {nodes: $c.nodes, has_next: $c.pageInfo.hasNextPage, end_cursor: ($c.pageInfo.endCursor // "")} end;'
 #######################################
 # Fetch the remaining comment pages of one review thread.
 # The first 100 comments arrive with the thread page; when GitHub reports more,
@@ -27,20 +32,11 @@ _gh_threads_complete_comments() {
     local __gh_tc_page_json __gh_tc_thread_id __gh_tc_comments
     local __gh_tc_has_next __gh_tc_cursor __gh_tc_page=1
 
-    if ! __gh_tc_page_json=$(printf '%s' "${__gh_tc_thread}" | jq -c '
+    if ! __gh_tc_page_json=$(printf '%s' "${__gh_tc_thread}" | jq -c "${_GH_THREADS_CONNECTION_JQ}"'
         . as $thread
-        | if ($thread.comments | type) != "object"
-             or ($thread.comments.nodes | type) != "array"
-             or ($thread.comments.pageInfo | type) != "object"
-             or ($thread.comments.pageInfo.hasNextPage | type) != "boolean"
-             or ($thread.id | type) != "string" or ($thread.id | length) == 0
+        | if ($thread.id | type) != "string" or ($thread.id | length) == 0
           then error("malformed thread")
-          else {
-              id: $thread.id,
-              nodes: $thread.comments.nodes,
-              has_next: $thread.comments.pageInfo.hasNextPage,
-              end_cursor: ($thread.comments.pageInfo.endCursor // "")
-          } end
+          else connection_page($thread.comments; "malformed thread") + {id: $thread.id} end
     ' 2>/dev/null); then
         printf -v "${__gh_tc_var}" '%s' "unexpected response from GitHub for a review thread"
         return 1
@@ -70,18 +66,9 @@ _gh_threads_complete_comments() {
             return "${__gh_tc_exit}"
         fi
 
-        if ! __gh_tc_page_json=$(printf '%s' "${__gh_tc_resp}" | jq -c '
+        if ! __gh_tc_page_json=$(printf '%s' "${__gh_tc_resp}" | jq -c "${_GH_THREADS_CONNECTION_JQ}"'
             .data.node.comments as $c
-            | if ($c | type) != "object"
-                 or ($c.nodes | type) != "array"
-                 or ($c.pageInfo | type) != "object"
-                 or ($c.pageInfo.hasNextPage | type) != "boolean"
-              then error("malformed comments page")
-              else {
-                  nodes: $c.nodes,
-                  has_next: $c.pageInfo.hasNextPage,
-                  end_cursor: ($c.pageInfo.endCursor // "")
-              } end
+            | connection_page($c; "malformed comments page")
         ' 2>/dev/null); then
             printf -v "${__gh_tc_var}" '%s' \
                 "unexpected response from GitHub for comment page ${__gh_tc_page} of thread ${__gh_tc_thread_id}"
@@ -145,18 +132,9 @@ _gh_threads_fetch_raw() {
             return "${__gh_tf_exit}"
         fi
 
-        if ! __gh_tf_page_json=$(printf '%s' "${__gh_tf_resp}" | jq -c '
+        if ! __gh_tf_page_json=$(printf '%s' "${__gh_tf_resp}" | jq -c "${_GH_THREADS_CONNECTION_JQ}"'
             .data.repository.pullRequest.reviewThreads as $c
-            | if ($c | type) != "object"
-                 or ($c.nodes | type) != "array"
-                 or ($c.pageInfo | type) != "object"
-                 or ($c.pageInfo.hasNextPage | type) != "boolean"
-              then error("malformed review threads page")
-              else {
-                  nodes: $c.nodes,
-                  has_next: $c.pageInfo.hasNextPage,
-                  end_cursor: ($c.pageInfo.endCursor // "")
-              } end
+            | connection_page($c; "malformed review threads page")
         ' 2>/dev/null); then
             printf -v "${__gh_tf_var}" '%s' \
                 "unexpected response from GitHub for review threads page ${__gh_tf_page}"
@@ -222,19 +200,12 @@ _gh_threads_pending_comments() {
         return "${__gh_tpc_exit}"
     fi
 
-    local __gh_tpc_result='[]' __gh_tpc_count __gh_tpc_i=0
-    __gh_tpc_count=$(printf '%s' "${__gh_tpc_raw}" | jq 'length')
-    while [[ ${__gh_tpc_i} -lt ${__gh_tpc_count} ]]; do
-        local __gh_tpc_thread __gh_tpc_normalized
-        __gh_tpc_thread=$(printf '%s' "${__gh_tpc_raw}" | jq -c ".[${__gh_tpc_i}]")
-        if ! __gh_tpc_normalized=$(printf '%s' "${__gh_tpc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
-            printf -v "${__gh_tpc_var}" '%s' "unexpected response from GitHub for the pending review threads"
-            return 1
-        fi
-        __gh_tpc_result=$(jq -c --argjson thread "${__gh_tpc_normalized}" \
-            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_tpc_result}")
-        __gh_tpc_i=$((__gh_tpc_i + 1))
-    done
+    local __gh_tpc_threads __gh_tpc_result
+    if ! _gh_normalize_array __gh_tpc_threads "${__gh_tpc_raw}" _gh_normalize_graphql_review_thread; then
+        printf -v "${__gh_tpc_var}" '%s' "unexpected response from GitHub for the pending review threads"
+        return 1
+    fi
+    __gh_tpc_result=$(jq -c '[.[].comments[] | select(.state == "PENDING")]' <<< "${__gh_tpc_threads}")
     printf -v "${__gh_tpc_var}" '%s' "${__gh_tpc_result}"
 }
 
@@ -286,19 +257,11 @@ tool_pr_threads() {
         return "${fetch_exit}"
     fi
 
-    local normalized='[]' count i=0
-    count=$(printf '%s' "${raw_threads}" | jq 'length')
-    while [[ ${i} -lt ${count} ]]; do
-        local raw_thread normalized_thread
-        raw_thread=$(printf '%s' "${raw_threads}" | jq -c ".[${i}]")
-        if ! normalized_thread=$(printf '%s' "${raw_thread}" | _gh_normalize_graphql_review_thread); then
-            printf '%s\n' "Error: pr_threads: unexpected response from GitHub for review thread ${i}"
-            return 1
-        fi
-        normalized=$(jq -c --argjson thread "${normalized_thread}" \
-            '. + [$thread]' <<< "${normalized}")
-        i=$((i + 1))
-    done
+    local normalized
+    if ! _gh_normalize_array normalized "${raw_threads}" _gh_normalize_graphql_review_thread; then
+        printf '%s\n' "Error: pr_threads: unexpected response from GitHub for review thread ${normalized}"
+        return 1
+    fi
 
     _gh_post_process "${normalized}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }

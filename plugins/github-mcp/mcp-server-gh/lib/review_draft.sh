@@ -2,85 +2,6 @@
 # PR review draft write tools and helpers for gh-tooling MCP server
 # Tools: pr_review_draft, pr_review_delete
 
-#######################################
-# Read the pull request node ID, head SHA, and the viewer's pending review.
-# The query is scoped to the pull request number, so a pending review read here
-# belongs to that pull request. The review node is normalized with the shared
-# review normalizer; `review` is null when the viewer has no pending review.
-# Globals:
-#   none
-# Arguments:
-#   $1 name of the caller's variable that receives the lookup JSON or a problem,
-#   $2 repository in owner/repo format,
-#   $3 pull request number.
-# Outputs:
-#   Nothing on stdout; sets $1 to {pull_request_id, head_ref_oid, review} on
-#   success.
-# Returns:
-#   0 on success; 2 when the GraphQL command failed; 1 when the response carried
-#   GraphQL errors or was malformed.
-#######################################
-_gh_review_draft_fetch_pending() {
-    local __gh_rdf_var="$1" __gh_rdf_repo="$2" __gh_rdf_number="$3"
-    local __gh_rdf_owner="${__gh_rdf_repo%%/*}" __gh_rdf_name="${__gh_rdf_repo##*/}"
-    local __gh_rdf_resp __gh_rdf_exit=0
-
-    # shellcheck disable=SC2016  # GraphQL variables, not shell vars
-    _gh_graphql_request __gh_rdf_resp gh api graphql \
-        -f 'query=query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { id headRefOid reviews(states: [PENDING], first: 10) { nodes { id fullDatabaseId state body commit { oid } url author { login } } } } } }' \
-        -f "owner=${__gh_rdf_owner}" \
-        -f "name=${__gh_rdf_name}" \
-        -F "number=${__gh_rdf_number}" || __gh_rdf_exit=$?
-    if [[ ${__gh_rdf_exit} -ne 0 ]]; then
-        printf -v "${__gh_rdf_var}" '%s' "pending review lookup failed: ${__gh_rdf_resp}"
-        return "${__gh_rdf_exit}"
-    fi
-
-    local __gh_rdf_pr_id __gh_rdf_head __gh_rdf_nodes
-    if ! __gh_rdf_pr_id=$(printf '%s' "${__gh_rdf_resp}" | jq -er '.data.repository.pullRequest.id | strings | select(length > 0)' 2>/dev/null) \
-        || ! __gh_rdf_head=$(printf '%s' "${__gh_rdf_resp}" | jq -er '.data.repository.pullRequest.headRefOid | strings | select(length > 0)' 2>/dev/null) \
-        || ! __gh_rdf_nodes=$(printf '%s' "${__gh_rdf_resp}" | jq -ce '.data.repository.pullRequest.reviews.nodes | if type == "array" then . else error("not an array") end' 2>/dev/null); then
-        printf -v "${__gh_rdf_var}" '%s' "unexpected response from GitHub for the pending review"
-        return 1
-    fi
-
-    local __gh_rdf_review="null"
-    if [[ $(printf '%s' "${__gh_rdf_nodes}" | jq 'length') -gt 0 ]]; then
-        local __gh_rdf_node __gh_rdf_norm
-        __gh_rdf_node=$(printf '%s' "${__gh_rdf_nodes}" | jq -c '.[0]')
-        if ! __gh_rdf_norm=$(printf '%s' "${__gh_rdf_node}" | _gh_normalize_graphql_review 2>/dev/null); then
-            printf -v "${__gh_rdf_var}" '%s' "unexpected response from GitHub for the pending review"
-            return 1
-        fi
-        if ! printf '%s' "${__gh_rdf_norm}" | jq -e '.state == "PENDING"' >/dev/null 2>&1; then
-            printf -v "${__gh_rdf_var}" '%s' "unexpected response from GitHub for the pending review"
-            return 1
-        fi
-        __gh_rdf_review="${__gh_rdf_norm}"
-    fi
-
-    local __gh_rdf_result
-    __gh_rdf_result=$(jq -nc --arg pr_id "${__gh_rdf_pr_id}" --arg head_oid "${__gh_rdf_head}" --argjson review "${__gh_rdf_review}" \
-        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: $review}')
-    printf -v "${__gh_rdf_var}" '%s' "${__gh_rdf_result}"
-}
-
-#######################################
-# Read the PENDING comments of the viewer's pending review through the shared
-# thread reader. Only comments in state PENDING belong to the pending review.
-# Globals:
-#   none
-# Arguments:
-#   $1 name of the caller's variable that receives the normalized comment array
-#      or a problem description,
-#   $2 repository in owner/repo format,
-#   $3 pull request number.
-# Outputs:
-#   Nothing on stdout; sets $1 to an array of normalized comments on success.
-# Returns:
-#   0 on success; 2 when a page fetch command failed; 1 on a malformed response
-#   or a 50-page cap.
-#######################################
 
 #######################################
 # Validate new draft comment anchors against the PR head with the shared
@@ -128,48 +49,91 @@ _gh_review_draft_validate_new() {
 #######################################
 # Run one draft GraphQL mutation and require its payload object. The payload
 # expression must resolve to an object with a non-empty id; a null or missing
-# payload is a failure. On failure the error names the operation and draft id.
+# payload is a failure. Failures print the error naming the operation and draft
+# id unless suppress_errors hides a gh failure; a gh command failure answered
+# by fallback returns 2.
 # Globals:
 #   none
 # Arguments:
-#   $1 name of the caller's variable that receives an error message,
-#   $2 operation label,
-#   $3 draft review database id,
-#   $4 jq expression for the payload object,
-#   $5 suppress_errors flag (true or false),
-#   $6 the tool arguments JSON, for fallback,
-#   $7... the gh command and its arguments.
+#   $1 operation label,
+#   $2 draft review database id,
+#   $3 jq expression for the payload object,
+#   $4 suppress_errors flag (true or false),
+#   $5 the tool arguments JSON, for fallback,
+#   $6... the gh command and its arguments.
 # Outputs:
-#   Nothing on stdout; sets $1 to an error message on failure.
+#   Nothing on stdout, or an error message on failure.
 # Returns:
-#   0 on success; 3 when a gh command failure was answered by fallback;
-#   2 when the mutation failed and fallback did not answer; 1 when the
-#   payload check failed.
+#   0 on success; 2 when a gh command failure was answered by fallback;
+#   1 on any other failure.
 #######################################
 _gh_review_draft_mutate() {
-    local __gh_rdm_var="$1" __gh_rdm_op="$2" __gh_rdm_draft="$3" __gh_rdm_payload="$4"
-    local __gh_rdm_suppress="$5" __gh_rdm_args="$6"
-    shift 6
+    local __gh_rdm_op="$1" __gh_rdm_draft="$2" __gh_rdm_payload="$3"
+    local __gh_rdm_suppress="$4" __gh_rdm_args="$5"
+    shift 5
     local __gh_rdm_resp __gh_rdm_exit=0
 
     _gh_graphql_request __gh_rdm_resp "$@" || __gh_rdm_exit=$?
     if [[ ${__gh_rdm_exit} -ne 0 ]]; then
-        if [[ ${__gh_rdm_exit} -eq 2 ]]; then
-            _gh_print_fallback "${__gh_rdm_args}" && return 3
+        if [[ ${__gh_rdm_exit} -eq 2 ]] && _gh_print_fallback "${__gh_rdm_args}"; then
+            return 2
         fi
         if [[ "${__gh_rdm_suppress}" != "true" ]]; then
-            printf -v "${__gh_rdm_var}" '%s' \
-                "Error: pr_review_draft: ${__gh_rdm_op} failed for draft ${__gh_rdm_draft}: ${__gh_rdm_resp}; stopped without rollback"
-        else
-            printf -v "${__gh_rdm_var}" '%s' ""
+            printf '%s\n' "Error: pr_review_draft: ${__gh_rdm_op} failed for draft ${__gh_rdm_draft}: ${__gh_rdm_resp}; stopped without rollback"
         fi
-        return 2
-    fi
-    if ! printf '%s' "${__gh_rdm_resp}" | jq -e "${__gh_rdm_payload} | type == \"object\" and (.id | type == \"string\" and length > 0)" >/dev/null 2>&1; then
-        printf -v "${__gh_rdm_var}" '%s' \
-            "Error: pr_review_draft: ${__gh_rdm_op} failed for draft ${__gh_rdm_draft}: GitHub returned no valid payload: ${__gh_rdm_resp}; stopped without rollback"
         return 1
     fi
+    if ! printf '%s' "${__gh_rdm_resp}" | jq -e "${__gh_rdm_payload} | type == \"object\" and (.id | type == \"string\" and length > 0)" >/dev/null 2>&1; then
+        printf '%s\n' "Error: pr_review_draft: ${__gh_rdm_op} failed for draft ${__gh_rdm_draft}: GitHub returned no valid payload: ${__gh_rdm_resp}; stopped without rollback"
+        return 1
+    fi
+}
+
+#######################################
+# Re-read the pending review after mutations and return it with its comments.
+# A failed or mismatched re-read prints the applied-but-unverified error naming
+# the draft and returns 1.
+# Globals:
+#   none
+# Arguments:
+#   $1 name of the caller's variable that receives the normalized draft JSON,
+#   $2 repository in owner/repo format,
+#   $3 pull request number,
+#   $4 expected draft review database id.
+# Outputs:
+#   Nothing on stdout; sets $1 on success, otherwise prints an error.
+# Returns:
+#   0 on success; 1 on fetch, comment, or id mismatch failure.
+#######################################
+_gh_review_draft_reread() {
+    local __gh_rdr_var="$1" __gh_rdr_repo="$2" __gh_rdr_number="$3" __gh_rdr_id="$4"
+    local __gh_rdr_info __gh_rdr_exit=0
+
+    _gh_pending_review_fetch __gh_rdr_info "${__gh_rdr_repo}" "${__gh_rdr_number}" || __gh_rdr_exit=$?
+    if [[ ${__gh_rdr_exit} -ne 0 ]]; then
+        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${__gh_rdr_id} but verification failed: ${__gh_rdr_info}"
+        return 1
+    fi
+    local __gh_rdr_review
+    __gh_rdr_review=$(jq -c '.review // null' <<< "${__gh_rdr_info}")
+    if [[ "${__gh_rdr_review}" == "null" ]]; then
+        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${__gh_rdr_id} but verification failed: no pending review found"
+        return 1
+    fi
+    local __gh_rdr_comments __gh_rdr_comments_exit=0
+    _gh_threads_pending_comments __gh_rdr_comments "${__gh_rdr_repo}" "${__gh_rdr_number}" || __gh_rdr_comments_exit=$?
+    if [[ ${__gh_rdr_comments_exit} -ne 0 ]]; then
+        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${__gh_rdr_id} but verification failed: ${__gh_rdr_comments}"
+        return 1
+    fi
+    local __gh_rdr_final __gh_rdr_db_id
+    __gh_rdr_final=$(jq -c --argjson comments "${__gh_rdr_comments}" '. + {comments: $comments}' <<< "${__gh_rdr_review}")
+    __gh_rdr_db_id=$(jq -r '.review_id // empty' <<< "${__gh_rdr_final}")
+    if [[ "${__gh_rdr_db_id}" != "${__gh_rdr_id}" ]]; then
+        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${__gh_rdr_id} but verification failed: re-read returned draft ${__gh_rdr_db_id:-none}"
+        return 1
+    fi
+    printf -v "${__gh_rdr_var}" '%s' "${__gh_rdr_final}"
 }
 
 #######################################
@@ -188,7 +152,7 @@ _gh_review_draft_mutate() {
 # Outputs:
 #   The normalized draft review JSON on stdout, or an error message.
 # Returns:
-#   0 on success; otherwise 1, or the failed review_id lookup's exit status.
+#   0 on success; otherwise 1.
 #######################################
 tool_pr_review_draft() {
     local args="$1"
@@ -215,21 +179,13 @@ tool_pr_review_draft() {
         _gh_validate_number "${review_id}" "review_id" || return 1
     fi
 
-    if ! comments_json=$(printf '%s' "${args}" | jq -ce 'if has("comments") and .comments != null then .comments else [] end' 2>/dev/null); then
-        printf '%s\n' "Error: comments must be an array for pr_review_draft"
-        return 1
-    fi
-    if ! printf '%s' "${comments_json}" | jq -e 'type == "array"' >/dev/null 2>&1; then
-        printf '%s\n' "Error: comments must be an array for pr_review_draft"
-        return 1
-    fi
-    if ! printf '%s' "${comments_json}" | jq -e '
-        all(.[];
-            type == "object"
-            and (.body | type == "string" and length > 0)
-            and (if has("comment_id") then (.comment_id | type == "number" or type == "string") and ((.comment_id | tostring) | length > 0) else true end)
-        )' >/dev/null 2>&1 <<< "${comments_json}"; then
-        printf '%s\n' "Error: pr_review_draft: each comment requires a non-empty body"
+    if ! comments_json=$(printf '%s' "${args}" | jq -ce '
+        (if has("comments") and .comments != null then .comments else [] end)
+        | if type != "array" then error("not an array")
+          elif all(.[]; (.body // "") != "" and (if has("comment_id") then ((.comment_id | tostring) != "") else true end)) then .
+          else error("empty comment field") end
+    ' 2>/dev/null); then
+        printf '%s\n' "Error: pr_review_draft: comments must be an array of objects with a non-empty body"
         return 1
     fi
     local bad_update
@@ -249,7 +205,7 @@ tool_pr_review_draft() {
          | {path: .path, line: .line, side: (.side // "RIGHT"), body: .body,
             start_line: (.start_line // null), start_side: (.start_side // null)}]')
     if ! _gh_pr_anchor_items_valid "${new_json}"; then
-        printf '%s\n' "Error: pr_review_draft: each new comment requires path, line, and body; start_line and start_side must be passed together"
+        printf '%s\n' "Error: pr_review_draft: each new comment requires a non-empty path"
         return 1
     fi
     local duplicate_id
@@ -269,26 +225,8 @@ tool_pr_review_draft() {
 
     local target_review="null" target_review_id="" target_node_id="" pr_id="" head_oid=""
 
-    if [[ -n "${review_id}" ]]; then
-        local review_out review_err review_exit=0
-        _gh_command_output review_out review_err \
-            gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
-        if [[ ${review_exit} -ne 0 ]]; then
-            _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || \
-                printf '%s\n' "Error: pr_review_draft: reading review ${review_id} on pull request ${number} failed: ${review_out}"
-            return "${review_exit}"
-        fi
-        local state
-        state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
-        if [[ "${state}" != "PENDING" ]]; then
-            printf '%s\n' "Error: pr_review_draft: review ${review_id} on pull request ${number} is not PENDING (state: ${state:-missing}); nothing was changed"
-            return 1
-        fi
-    fi
-
     local info info_exit=0
-    _gh_review_draft_fetch_pending info "${effective_repo}" "${number}" || info_exit=$?
+    _gh_pending_review_fetch info "${effective_repo}" "${number}" || info_exit=$?
     if [[ ${info_exit} -ne 0 ]]; then
         if [[ ${info_exit} -eq 2 ]]; then
             _gh_print_fallback "${args}" && return 0
@@ -306,7 +244,7 @@ tool_pr_review_draft() {
         local pending_db_id
         pending_db_id=$(jq -r '.review_id // empty' <<< "${target_review}")
         if [[ "${pending_db_id}" != "${review_id}" ]]; then
-            printf '%s\n' "Error: pr_review_draft: review ${review_id} on pull request ${number} is not your pending review; nothing was changed"
+            printf '%s\n' "Error: pr_review_draft: review ${review_id} is not the pending review of pull request ${number} (missing, not PENDING, or not yours); nothing was changed"
             return 1
         fi
     fi
@@ -348,10 +286,10 @@ tool_pr_review_draft() {
                 map(
                     "{path: " + (.path | tojson)
                     + ", line: " + (.line | tostring)
-                    + ", side: " + (.side // "RIGHT")
+                    + ", side: " + .side
                     + ", body: " + (.body | tojson)
                     + (if (.start_line // null) != null
-                       then ", startLine: " + (.start_line | tostring) + ", startSide: " + (.start_side // "RIGHT")
+                       then ", startLine: " + (.start_line | tostring) + ", startSide: " + .start_side
                        else "" end)
                     + "}"
                 ) | join(", ")')
@@ -381,30 +319,8 @@ tool_pr_review_draft() {
         local created_id
         created_id=$(jq -r '.data.addPullRequestReview.pullRequestReview.fullDatabaseId' <<< "${create_resp}")
 
-        local reread_info reread_info_exit=0 reread_review=""
-        _gh_review_draft_fetch_pending reread_info "${effective_repo}" "${number}" || reread_info_exit=$?
-        if [[ ${reread_info_exit} -ne 0 ]]; then
-            printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: ${reread_info}"
-            return 1
-        fi
-        reread_review=$(jq -c '.review // null' <<< "${reread_info}")
-        if [[ "${reread_review}" == "null" ]]; then
-            printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: no pending review found"
-            return 1
-        fi
-        local reread_comments reread_comments_exit=0
-        _gh_threads_pending_comments reread_comments "${effective_repo}" "${number}" || reread_comments_exit=$?
-        if [[ ${reread_comments_exit} -ne 0 ]]; then
-            printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: ${reread_comments}"
-            return 1
-        fi
-        local reread_final reread_db_id
-        reread_final=$(jq -c --argjson comments "${reread_comments}" '. + {comments: $comments}' <<< "${reread_review}")
-        reread_db_id=$(jq -r '.review_id // empty' <<< "${reread_final}")
-        if [[ "${reread_db_id}" != "${created_id}" ]]; then
-            printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: re-read returned draft ${reread_db_id:-none}"
-            return 1
-        fi
+        local reread_final
+        _gh_review_draft_reread reread_final "${effective_repo}" "${number}" "${created_id}" || return 1
         printf '%s\n' "${reread_final}"
         return 0
     fi
@@ -459,41 +375,33 @@ tool_pr_review_draft() {
     local mutations_needed=false
 
     if [[ "${body_present}" == "true" && "${body_update_needed}" == "true" ]]; then
-        local body_err body_exit=0
+        local body_exit=0
         # shellcheck disable=SC2016  # GraphQL variables, not shell vars
-        _gh_review_draft_mutate body_err "body update" "${target_review_id}" ".data.updatePullRequestReview.pullRequestReview" "${suppress_errors}" "${args}" \
+        _gh_review_draft_mutate "body update" "${target_review_id}" ".data.updatePullRequestReview.pullRequestReview" "${suppress_errors}" "${args}" \
             gh api graphql \
             -f 'query=mutation($reviewId: ID!, $body: String!) { updatePullRequestReview(input: {pullRequestReviewId: $reviewId, body: $body}) { pullRequestReview { id } } }' \
             -f "reviewId=${target_node_id}" \
             -f "body=${body}" || body_exit=$?
-        if [[ ${body_exit} -ne 0 ]]; then
-            [[ ${body_exit} -eq 3 ]] && return 0
-            [[ -z "${body_err}" ]] || printf '%s\n' "${body_err}"
-            return 1
-        fi
+        [[ ${body_exit} -eq 0 ]] || { [[ ${body_exit} -eq 2 ]] && return 0; return 1; }
         mutations_needed=true
     fi
 
     local update_count update_i=0
     update_count=$(printf '%s' "${updates_to_apply}" | jq 'length')
     while [[ ${update_i} -lt ${update_count} ]]; do
-        local update_item update_cid update_node_id update_body update_err update_exit=0
+        local update_item update_cid update_node_id update_body update_exit=0
         update_item=$(printf '%s' "${updates_to_apply}" | jq -c ".[${update_i}]")
         update_cid=$(jq -r '.comment_id' <<< "${update_item}")
         update_node_id=$(jq -r '.node_id' <<< "${update_item}")
         update_body=$(jq -ej '.body | . + "x"' <<< "${update_item}")
         update_body=${update_body%x}
         # shellcheck disable=SC2016  # GraphQL variables, not shell vars
-        _gh_review_draft_mutate update_err "comment update ${update_cid}" "${target_review_id}" ".data.updatePullRequestReviewComment.pullRequestReviewComment" "${suppress_errors}" "${args}" \
+        _gh_review_draft_mutate "comment update ${update_cid}" "${target_review_id}" ".data.updatePullRequestReviewComment.pullRequestReviewComment" "${suppress_errors}" "${args}" \
             gh api graphql \
             -f 'query=mutation($id: ID!, $body: String!) { updatePullRequestReviewComment(input: {pullRequestReviewCommentId: $id, body: $body}) { pullRequestReviewComment { id } } }' \
             -f "id=${update_node_id}" \
             -f "body=${update_body}" || update_exit=$?
-        if [[ ${update_exit} -ne 0 ]]; then
-            [[ ${update_exit} -eq 3 ]] && return 0
-            [[ -z "${update_err}" ]] || printf '%s\n' "${update_err}"
-            return 1
-        fi
+        [[ ${update_exit} -eq 0 ]] || { [[ ${update_exit} -eq 2 ]] && return 0; return 1; }
         mutations_needed=true
         update_i=$((update_i + 1))
     done
@@ -502,7 +410,7 @@ tool_pr_review_draft() {
     new_count=$(printf '%s' "${new_json}" | jq 'length')
     while [[ ${new_i} -lt ${new_count} ]]; do
         local new_item new_path new_line new_side new_body new_start_line new_start_side
-        local thread_err thread_exit=0 thread_query thread_label
+        local thread_exit=0 thread_query thread_label
         new_item=$(printf '%s' "${new_json}" | jq -c ".[${new_i}]")
         new_path=$(jq -r '.path' <<< "${new_item}")
         new_line=$(jq -r '.line' <<< "${new_item}")
@@ -515,7 +423,7 @@ tool_pr_review_draft() {
         if [[ -n "${new_start_line}" ]]; then
             # shellcheck disable=SC2016  # GraphQL variables, not shell vars
             thread_query='mutation($reviewId: ID!, $path: String!, $line: Int!, $side: DiffSide!, $body: String!, $startLine: Int!, $startSide: DiffSide!) { addPullRequestReviewThread(input: {pullRequestReviewId: $reviewId, path: $path, line: $line, side: $side, body: $body, startLine: $startLine, startSide: $startSide}) { thread { id } } }'
-            _gh_review_draft_mutate thread_err "${thread_label}" "${target_review_id}" ".data.addPullRequestReviewThread.thread" "${suppress_errors}" "${args}" \
+            _gh_review_draft_mutate "${thread_label}" "${target_review_id}" ".data.addPullRequestReviewThread.thread" "${suppress_errors}" "${args}" \
                 gh api graphql \
                 -f "query=${thread_query}" \
                 -f "reviewId=${target_node_id}" \
@@ -528,7 +436,7 @@ tool_pr_review_draft() {
         else
             # shellcheck disable=SC2016  # GraphQL variables, not shell vars
             thread_query='mutation($reviewId: ID!, $path: String!, $line: Int!, $side: DiffSide!, $body: String!) { addPullRequestReviewThread(input: {pullRequestReviewId: $reviewId, path: $path, line: $line, side: $side, body: $body}) { thread { id } } }'
-            _gh_review_draft_mutate thread_err "${thread_label}" "${target_review_id}" ".data.addPullRequestReviewThread.thread" "${suppress_errors}" "${args}" \
+            _gh_review_draft_mutate "${thread_label}" "${target_review_id}" ".data.addPullRequestReviewThread.thread" "${suppress_errors}" "${args}" \
                 gh api graphql \
                 -f "query=${thread_query}" \
                 -f "reviewId=${target_node_id}" \
@@ -537,11 +445,7 @@ tool_pr_review_draft() {
                 -f "side=${new_side}" \
                 -f "body=${new_body}" || thread_exit=$?
         fi
-        if [[ ${thread_exit} -ne 0 ]]; then
-            [[ ${thread_exit} -eq 3 ]] && return 0
-            [[ -z "${thread_err}" ]] || printf '%s\n' "${thread_err}"
-            return 1
-        fi
+        [[ ${thread_exit} -eq 0 ]] || { [[ ${thread_exit} -eq 2 ]] && return 0; return 1; }
         mutations_needed=true
         new_i=$((new_i + 1))
     done
@@ -553,20 +457,16 @@ tool_pr_review_draft() {
             [.comments[] | select((.comment_id as $id | $keep | index($id)) == null)]')
         delete_count=$(printf '%s' "${deletes_to_apply}" | jq 'length')
         while [[ ${delete_i} -lt ${delete_count} ]]; do
-            local delete_item delete_cid delete_node_id delete_err delete_exit=0
+            local delete_item delete_cid delete_node_id delete_exit=0
             delete_item=$(printf '%s' "${deletes_to_apply}" | jq -c ".[${delete_i}]")
             delete_cid=$(jq -r '.comment_id' <<< "${delete_item}")
             delete_node_id=$(jq -r '.id // empty' <<< "${delete_item}")
             # shellcheck disable=SC2016  # GraphQL variables, not shell vars
-            _gh_review_draft_mutate delete_err "comment deletion ${delete_cid}" "${target_review_id}" ".data.deletePullRequestReviewComment.pullRequestReviewComment" "${suppress_errors}" "${args}" \
+            _gh_review_draft_mutate "comment deletion ${delete_cid}" "${target_review_id}" ".data.deletePullRequestReviewComment.pullRequestReviewComment" "${suppress_errors}" "${args}" \
                 gh api graphql \
                 -f 'query=mutation($id: ID!) { deletePullRequestReviewComment(input: {id: $id}) { pullRequestReviewComment { id } } }' \
                 -f "id=${delete_node_id}" || delete_exit=$?
-            if [[ ${delete_exit} -ne 0 ]]; then
-                [[ ${delete_exit} -eq 3 ]] && return 0
-                [[ -z "${delete_err}" ]] || printf '%s\n' "${delete_err}"
-                return 1
-            fi
+            [[ ${delete_exit} -eq 0 ]] || { [[ ${delete_exit} -eq 2 ]] && return 0; return 1; }
             mutations_needed=true
             delete_i=$((delete_i + 1))
         done
@@ -577,31 +477,9 @@ tool_pr_review_draft() {
         return 0
     fi
 
-    local final_info final_info_exit=0 final_review=""
-    _gh_review_draft_fetch_pending final_info "${effective_repo}" "${number}" || final_info_exit=$?
-    if [[ ${final_info_exit} -ne 0 ]]; then
-        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: ${final_info}"
-        return 1
-    fi
-    final_review=$(jq -c '.review // null' <<< "${final_info}")
-    if [[ "${final_review}" == "null" ]]; then
-        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: no pending review found"
-        return 1
-    fi
-    local final_comments final_comments_exit=0
-    _gh_threads_pending_comments final_comments "${effective_repo}" "${number}" || final_comments_exit=$?
-    if [[ ${final_comments_exit} -ne 0 ]]; then
-        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: ${final_comments}"
-        return 1
-    fi
-    local final_final final_db_id
-    final_final=$(jq -c --argjson comments "${final_comments}" '. + {comments: $comments}' <<< "${final_review}")
-    final_db_id=$(jq -r '.review_id // empty' <<< "${final_final}")
-    if [[ "${final_db_id}" != "${target_review_id}" ]]; then
-        printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: re-read returned draft ${final_db_id:-none}"
-        return 1
-    fi
-    printf '%s\n' "${final_final}"
+    local final_review
+    _gh_review_draft_reread final_review "${effective_repo}" "${number}" "${target_review_id}" || return 1
+    printf '%s\n' "${final_review}"
 }
 
 #######################################
@@ -644,8 +522,8 @@ tool_pr_review_delete() {
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1
 
-    local review_out review_err review_exit=0
-    _gh_command_output review_out review_err \
+    local review_out review_exit=0
+    _gh_command_output review_out \
         gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
     if [[ ${review_exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0

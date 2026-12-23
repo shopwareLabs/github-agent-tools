@@ -2,61 +2,6 @@
 # Normalized review read tool for gh-tooling MCP server
 # Tools: pr_review_view
 
-#######################################
-# Read the viewer's pending review from GraphQL. Only the viewer's own pending
-# review is visible per pull request; when none exists the helper reports it.
-# Globals:
-#   none
-# Arguments:
-#   $1 name of the caller's variable that receives the normalized review JSON or
-#      a problem description,
-#   $2 repository in owner/repo format,
-#   $3 pull request number.
-# Outputs:
-#   Nothing on stdout; sets $1 to a normalized review object without comments
-#   on success.
-# Returns:
-#   0 on success; 2 when the GraphQL command failed; 1 when the response carried
-#   GraphQL errors, no pending review exists, or the response is malformed.
-#######################################
-_gh_review_view_pending_review() {
-    local __gh_rvp_var="$1" __gh_rvp_repo="$2" __gh_rvp_number="$3"
-    local __gh_rvp_owner="${__gh_rvp_repo%%/*}" __gh_rvp_name="${__gh_rvp_repo##*/}"
-    local __gh_rvp_resp __gh_rvp_exit=0
-
-    # shellcheck disable=SC2016  # GraphQL variables ($owner and others), not shell vars
-    _gh_graphql_request __gh_rvp_resp gh api graphql \
-        -f 'query=query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(states: [PENDING], first: 10) { nodes { id fullDatabaseId state body commit { oid } url author { login } } } } } }' \
-        -f "owner=${__gh_rvp_owner}" \
-        -f "name=${__gh_rvp_name}" \
-        -F "number=${__gh_rvp_number}" || __gh_rvp_exit=$?
-    if [[ ${__gh_rvp_exit} -ne 0 ]]; then
-        printf -v "${__gh_rvp_var}" '%s' "pending review lookup failed: ${__gh_rvp_resp}"
-        return "${__gh_rvp_exit}"
-    fi
-
-    local __gh_rvp_nodes __gh_rvp_count
-    if ! __gh_rvp_nodes=$(printf '%s' "${__gh_rvp_resp}" | jq -c '
-        .data.repository.pullRequest.reviews.nodes
-        | if type == "array" then . else error("not an array") end
-    ' 2>/dev/null); then
-        printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
-        return 1
-    fi
-    __gh_rvp_count=$(printf '%s' "${__gh_rvp_nodes}" | jq 'length')
-    if [[ ${__gh_rvp_count} -eq 0 ]]; then
-        printf -v "${__gh_rvp_var}" '%s' "no pending review found for pull request ${__gh_rvp_number}"
-        return 1
-    fi
-
-    local __gh_rvp_review
-    __gh_rvp_review=$(printf '%s' "${__gh_rvp_nodes}" | jq -c '.[0]')
-    if ! __gh_rvp_review=$(printf '%s' "${__gh_rvp_review}" | _gh_normalize_graphql_review 2>/dev/null); then
-        printf -v "${__gh_rvp_var}" '%s' "unexpected response from GitHub for the pending reviews"
-        return 1
-    fi
-    printf -v "${__gh_rvp_var}" '%s' "${__gh_rvp_review}"
-}
 
 
 #######################################
@@ -83,8 +28,8 @@ _gh_review_view_submitted_comments() {
     local __gh_rvs_raw='[]' __gh_rvs_page=1
 
     while :; do
-        local __gh_rvs_page_out __gh_rvs_page_err __gh_rvs_page_exit=0
-        _gh_command_output __gh_rvs_page_out __gh_rvs_page_err \
+        local __gh_rvs_page_out __gh_rvs_page_exit=0
+        _gh_command_output __gh_rvs_page_out \
             gh api "repos/${__gh_rvs_repo}/pulls/${__gh_rvs_number}/comments?per_page=100&page=${__gh_rvs_page}" || __gh_rvs_page_exit=$?
         if [[ ${__gh_rvs_page_exit} -ne 0 ]]; then
             printf -v "${__gh_rvs_var}" '%s' "failed to fetch review comments page ${__gh_rvs_page} for pull request ${__gh_rvs_number}: ${__gh_rvs_page_out}"
@@ -107,23 +52,42 @@ _gh_review_view_submitted_comments() {
         __gh_rvs_page=$((__gh_rvs_page + 1))
     done
 
-    local __gh_rvs_result='[]' __gh_rvs_total __gh_rvs_i=0
-    __gh_rvs_total=$(jq 'length' <<< "${__gh_rvs_raw}")
-    while [[ ${__gh_rvs_i} -lt ${__gh_rvs_total} ]]; do
-        local __gh_rvs_comment __gh_rvs_normalized
-        __gh_rvs_comment=$(jq -c ".[${__gh_rvs_i}]" <<< "${__gh_rvs_raw}")
-        if ! __gh_rvs_normalized=$(printf '%s' "${__gh_rvs_comment}" | _gh_normalize_rest_review_comment 2>/dev/null); then
-            printf -v "${__gh_rvs_var}" '%s' \
-                "unexpected response from GitHub for review comment ${__gh_rvs_i} on pull request ${__gh_rvs_number}"
-            return 1
-        fi
-        __gh_rvs_result=$(jq -c --argjson comment "${__gh_rvs_normalized}" \
-            '. + [$comment]' <<< "${__gh_rvs_result}")
-        __gh_rvs_i=$((__gh_rvs_i + 1))
-    done
+    local __gh_rvs_result
+    if ! _gh_normalize_array __gh_rvs_result "${__gh_rvs_raw}" _gh_normalize_rest_review_comment; then
+        printf -v "${__gh_rvs_var}" '%s' \
+            "unexpected response from GitHub for review comment ${__gh_rvs_result} on pull request ${__gh_rvs_number}"
+        return 1
+    fi
     printf -v "${__gh_rvs_var}" '%s' "${__gh_rvs_result}"
 }
 
+#######################################
+# Report a failed pr_review_view step. A failed gh command answered by fallback
+# returns 0 so the caller can return success; otherwise prints the error unless
+# suppress_errors hides it and returns 1.
+# Globals:
+#   none
+# Arguments:
+#   $1 exit status of the failed step,
+#   $2 error message,
+#   $3 the tool arguments JSON, for fallback,
+#   $4 suppress_errors flag.
+# Outputs:
+#   The error message on stdout, or the fallback text.
+# Returns:
+#   0 when fallback answered; 1 otherwise.
+#######################################
+_gh_review_view_report_failure() {
+    local __gh_rvr_exit="$1" __gh_rvr_message="$2" __gh_rvr_args="$3" __gh_rvr_suppress="$4"
+
+    if [[ ${__gh_rvr_exit} -eq 2 ]] && _gh_print_fallback "${__gh_rvr_args}"; then
+        return 0
+    fi
+    if [[ ${__gh_rvr_exit} -ne 2 || "${__gh_rvr_suppress}" != "true" ]]; then
+        printf '%s\n' "Error: pr_review_view: ${__gh_rvr_message}"
+    fi
+    return 1
+}
 #######################################
 # Get one normalized pull request review with its inline comments.
 # Without review_id the viewer's pending review is read from GraphQL and fails
@@ -169,8 +133,8 @@ tool_pr_review_view() {
 
     local review_json state
     if [[ -n "${review_id}" ]]; then
-        local review_out review_err review_exit=0
-        _gh_command_output review_out review_err \
+        local review_out review_exit=0
+        _gh_command_output review_out \
             gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
         if [[ ${review_exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
@@ -188,45 +152,29 @@ tool_pr_review_view() {
             return 1
         fi
     else
-        local pending_exit=0
-        _gh_review_view_pending_review review_json "${effective_repo}" "${number}" || pending_exit=$?
+        local pending_lookup pending_exit=0
+        _gh_pending_review_fetch pending_lookup "${effective_repo}" "${number}" || pending_exit=$?
         if [[ ${pending_exit} -ne 0 ]]; then
-            if [[ ${pending_exit} -eq 2 ]]; then
-                _gh_print_fallback "${args}" && return 0
-                [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_view: ${review_json}"
-                return 1
-            fi
-            printf '%s\n' "Error: pr_review_view: ${review_json}"
+            _gh_review_view_report_failure "${pending_exit}" "${pending_lookup}" "${args}" "${suppress_errors}"
+            return $?
+        fi
+        review_json=$(jq -c '.review // null' <<< "${pending_lookup}")
+        if [[ "${review_json}" == "null" ]]; then
+            printf '%s\n' "Error: pr_review_view: no pending review found for pull request ${number}"
             return 1
         fi
         state="PENDING"
     fi
 
-    local comments
+    local comments comments_exit=0
     if [[ "${state}" == "PENDING" ]]; then
-        local comments_exit=0
         _gh_threads_pending_comments comments "${effective_repo}" "${number}" || comments_exit=$?
-        if [[ ${comments_exit} -ne 0 ]]; then
-            if [[ ${comments_exit} -eq 2 ]]; then
-                _gh_print_fallback "${args}" && return 0
-                [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_view: ${comments}"
-                return 1
-            fi
-            printf '%s\n' "Error: pr_review_view: ${comments}"
-            return 1
-        fi
     else
-        local comments_exit=0
         _gh_review_view_submitted_comments comments "${effective_repo}" "${number}" "${review_id}" || comments_exit=$?
-        if [[ ${comments_exit} -ne 0 ]]; then
-            if [[ ${comments_exit} -eq 2 ]]; then
-                _gh_print_fallback "${args}" && return 0
-                [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "Error: pr_review_view: ${comments}"
-                return 1
-            fi
-            printf '%s\n' "Error: pr_review_view: ${comments}"
-            return 1
-        fi
+    fi
+    if [[ ${comments_exit} -ne 0 ]]; then
+        _gh_review_view_report_failure "${comments_exit}" "${comments}" "${args}" "${suppress_errors}"
+        return $?
     fi
 
     local result

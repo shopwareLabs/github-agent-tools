@@ -34,6 +34,18 @@ run_api_hook_with_body() {
     run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
 }
 
+assert_graphql_mutation_blocked() {
+    local query="$1" variables="$2"
+    shift 2
+    local body expected
+    body=$(jq -cn --arg query "${query}" --argjson variables "${variables}" '{query: $query, variables: $variables}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    for expected in "$@"; do
+        assert_output --partial "${expected}"
+    done
+}
+
 READ_TOOL="mcp__plugin_github-mcp_gh-tooling__api_read"
 WRITE_TOOL="mcp__plugin_github-mcp_gh-tooling-write__api"
 CODEX_READ_TOOL="mcp__gh_tooling__api_read"
@@ -418,83 +430,61 @@ setup_write_blocking() {
 @test "write api: blocks a GraphQL resolveReviewThread mutation → suggests pr_thread_set_resolved" {
     # Fails when the resolveReviewThread mutation has no dedicated-tool rule.
     setup_write_blocking
-    local query body
-    query="mutation(\$threadId: ID!) { resolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
+    assert_graphql_mutation_blocked \
+        "mutation(\$threadId: ID!) { resolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }" \
+        '{"threadId":"PRRT_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
 }
 
 @test "write api: blocks a GraphQL unresolveReviewThread mutation → suggests pr_thread_set_resolved" {
     # Fails when the unresolveReviewThread branch of the rule is missing.
     setup_write_blocking
-    local query body
-    query="mutation(\$threadId: ID!) { unresolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
+    assert_graphql_mutation_blocked \
+        "mutation(\$threadId: ID!) { unresolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }" \
+        '{"threadId":"PRRT_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
 }
 
-@test "write api: blocks a GraphQL addPullRequestReview mutation → suggests pr_review_draft" {
-    # Fails when creating a draft through GraphQL is no longer routed to the draft tool or the suggestion stops naming both tools.
+@test "write api: blocks a GraphQL addPullRequestReview mutation with or without an event → suggests pr_review_draft and pr_review_submit" {
+    # Fails when creating a draft through GraphQL is no longer routed to the draft tool or the event form loses the submit distinction.
     setup_write_blocking
-    local query body
-    query="mutation(\$pr: ID!, \$body: String!) { addPullRequestReview(input: {pullRequestId: \$pr, body: \$body}) { pullRequestReview { id } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {pr: "PR_1", body: "draft"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
-    assert_output --partial "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
-}
-
-@test "write api: blocks a GraphQL addPullRequestReview event mutation with the draft and submit distinction" {
-    # Fails when the event form loses the suggestion naming pr_review_submit for an event.
-    setup_write_blocking
-    local query body
-    query="mutation(\$pr: ID!, \$event: PullRequestReviewEvent!) { addPullRequestReview(input: {pullRequestId: \$pr, event: \$event}) { pullRequestReview { id } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {pr: "PR_1", event: "APPROVE"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
-    assert_output --partial "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
+    assert_graphql_mutation_blocked \
+        "mutation(\$pr: ID!, \$body: String!) { addPullRequestReview(input: {pullRequestId: \$pr, body: \$body}) { pullRequestReview { id } } }" \
+        '{"pr":"PR_1","body":"draft"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead." \
+        "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
+    assert_graphql_mutation_blocked \
+        "mutation(\$pr: ID!, \$event: PullRequestReviewEvent!) { addPullRequestReview(input: {pullRequestId: \$pr, event: \$event}) { pullRequestReview { id } } }" \
+        '{"pr":"PR_1","event":"APPROVE"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead." \
+        "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
 }
 
 @test "write api: blocks a GraphQL addPullRequestReviewThread mutation → suggests pr_review_draft" {
     # Fails when adding a draft thread through GraphQL has no dedicated-tool rule.
     setup_write_blocking
-    local query body
-    query="mutation(\$review: ID!) { addPullRequestReviewThread(input: {pullRequestReviewId: \$review, path: \"a\", line: 1, body: \"b\"}) { thread { id } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {review: "PRR_1"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "pr_review_draft"
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { addPullRequestReviewThread(input: {pullRequestReviewId: \$review, path: \"a\", line: 1, body: \"b\"}) { thread { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
 }
 
 @test "write api: blocks a GraphQL submitPullRequestReview mutation → suggests pr_review_submit" {
     # Fails when the GraphQL submit mutation loses its dedicated-tool rule.
     setup_write_blocking
-    local query body
-    query="mutation(\$review: ID!) { submitPullRequestReview(input: {pullRequestReviewId: \$review, event: COMMENT}) { pullRequestReview { id } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {review: "PRR_1"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "pr_review_submit"
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit MCP tool instead."
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { submitPullRequestReview(input: {pullRequestReviewId: \$review, event: COMMENT}) { pullRequestReview { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit MCP tool instead."
 }
 
 @test "write api: blocks a GraphQL deletePullRequestReview mutation → suggests pr_review_delete" {
     # Fails when deleting a pending review through GraphQL has no dedicated-tool rule.
     setup_write_blocking
-    local query body
-    query="mutation(\$review: ID!) { deletePullRequestReview(input: {pullRequestReviewId: \$review}) { pullRequestReview { id } } }"
-    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {review: "PRR_1"}}')
-    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
-    assert_failure 2
-    assert_output --partial "pr_review_delete"
-    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete MCP tool instead."
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { deletePullRequestReview(input: {pullRequestReviewId: \$review}) { pullRequestReview { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete MCP tool instead."
 }
 
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {

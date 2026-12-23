@@ -669,7 +669,8 @@
               "additionalProperties": false,
               "oneOf": [
                 {"required": ["comment_id"]},
-                {"required": ["path", "line"]}
+                {"required": ["path", "line"], "properties": {"start_line": {"type": "null"}, "start_side": {"type": "null"}}},
+                {"required": ["path", "line", "start_line", "start_side"]}
               ]
             }
           },

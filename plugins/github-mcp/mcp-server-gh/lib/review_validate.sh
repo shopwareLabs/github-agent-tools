@@ -38,7 +38,7 @@ tool_pr_review_validate() {
         return 1
     fi
     if ! _gh_pr_anchor_items_valid "${comments_json}"; then
-        echo "Error: each item in comments requires path and line; side and start_side must be LEFT or RIGHT; start_line and start_side must be passed together"
+        echo "Error: each item in comments requires a non-empty path and a non-empty commit_id when present"
         return 1
     fi
     _gh_validate_jq_filter "${jq_filter}" || return 1

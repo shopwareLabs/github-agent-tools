@@ -257,28 +257,26 @@ _gh_run_split() {
 }
 
 #######################################
-# Run one gh command and hand back stdout, stderr, and the exit status, with a
-# single failure description. stdout and stderr stay apart, so a warning on a
-# successful call never joins the value.
+# Run one gh command and hand back stdout or a single failure description.
+# stdout and stderr stay apart, so a warning on a successful call never joins
+# the value.
 # Arguments:
 #   $1 name of the caller's variable that receives stdout on success and the
 #      problem text on failure,
-#   $2 name of the caller's variable that receives stderr,
-#   $3... the command and its arguments.
+#   $2... the command and its arguments.
 # Outputs:
-#   Nothing on stdout; the results go to the variables named by $1 and $2.
+#   Nothing on stdout; the result goes to the variable named by $1.
 # Returns:
 #   0 on success; otherwise the command's exit status. The problem text is
 #   its stderr, else its stdout (gh api prints an HTTP error's JSON body
 #   there), else "gh failed with exit N and no output".
 #######################################
 _gh_command_output() {
-    local __gh_co_var="$1" __gh_co_err_var="$2"
-    shift 2
+    local __gh_co_var="$1"
+    shift
     local __gh_co_out __gh_co_err __gh_co_exit=0
 
     _gh_capture_split __gh_co_out __gh_co_err "$@" || __gh_co_exit=$?
-    printf -v "${__gh_co_err_var}" '%s' "${__gh_co_err}"
     if [[ ${__gh_co_exit} -ne 0 ]]; then
         printf -v "${__gh_co_var}" '%s' "${__gh_co_err:-${__gh_co_out:-gh failed with exit ${__gh_co_exit} and no output}}"
         return "${__gh_co_exit}"

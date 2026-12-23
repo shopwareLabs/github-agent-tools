@@ -93,7 +93,7 @@ _gh_review_reply_pending_thread() {
     suppress_errors=$(printf '%s' "${args}" | jq -r '.suppress_errors // false')
     local owner="${repo%%/*}" name="${repo##*/}"
 
-    local preflight_query="query(\$owner: String!, \$name: String!, \$number: Int!, \$threadId: ID!) { repository(owner: \$owner, name: \$name) { pullRequest(number: \$number) { id reviews(states: [PENDING], first: 10) { nodes { id } } } } node(id: \$threadId) { ... on PullRequestReviewThread { id pullRequest { id } comments(first: 1) { nodes { state pullRequestReview { id } } } } } }"
+    local preflight_query="query(\$owner: String!, \$name: String!, \$number: Int!, \$threadId: ID!) { repository(owner: \$owner, name: \$name) { pullRequest(number: \$number) { id reviews(states: [PENDING], first: 1) { nodes { id } } } } node(id: \$threadId) { ... on PullRequestReviewThread { id pullRequest { id } comments(first: 1) { nodes { pullRequestReview { id } } } } } }"
 
     local preflight exit=0
     _gh_graphql_request preflight gh api graphql \

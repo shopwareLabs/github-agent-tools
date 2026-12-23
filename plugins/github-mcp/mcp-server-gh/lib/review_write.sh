@@ -34,6 +34,13 @@ tool_pr_review_submit() {
         return 1
     fi
 
+    local event_upper expected_state
+    case "${event}" in
+        approve)         event_upper="APPROVE"; expected_state="APPROVED" ;;
+        request_changes) event_upper="REQUEST_CHANGES"; expected_state="CHANGES_REQUESTED" ;;
+        comment)         event_upper="COMMENT"; expected_state="COMMENTED" ;;
+    esac
+
     local comments_count
     comments_count=$(echo "${comments_json}" | jq 'length')
 
@@ -50,8 +57,8 @@ tool_pr_review_submit() {
         _gh_require_repo "${effective_repo}" || return 1
         _gh_validate_repo "${effective_repo}" || return 1
 
-        local review_out review_err review_exit=0
-        _gh_command_output review_out review_err \
+        local review_out review_exit=0
+        _gh_command_output review_out \
             gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
         if [[ ${review_exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
@@ -67,13 +74,6 @@ tool_pr_review_submit() {
         fi
         draft_body=$(jq -r '.body // ""' <<< "${review_out}" 2>/dev/null) || draft_body=""
 
-        local event_upper expected_state
-        case "${event}" in
-            approve)         event_upper="APPROVE"; expected_state="APPROVED" ;;
-            request_changes) event_upper="REQUEST_CHANGES"; expected_state="CHANGES_REQUESTED" ;;
-            comment)         event_upper="COMMENT"; expected_state="COMMENTED" ;;
-        esac
-
         local effective_body="${body}"
         if [[ "${event}" == "request_changes" ]]; then
             if [[ -z "${effective_body}" ]]; then
@@ -86,13 +86,7 @@ tool_pr_review_submit() {
         fi
 
         local submit_payload
-        if [[ "${event}" == "request_changes" ]]; then
-            submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${effective_body}" '{event: $event, body: $body}')
-        elif [[ -n "${body}" ]]; then
-            submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${body}" '{event: $event, body: $body}')
-        else
-            submit_payload=$(jq -nc --arg event "${event_upper}" '{event: $event}')
-        fi
+        submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${effective_body}" 'if $body == "" then {event: $event} else {event: $event, body: $body} end')
 
         local -a cmd=("gh" "api" "repos/${effective_repo}/pulls/${number}/reviews/${review_id}/events" "-X" "POST" "--input" "-")
         log "INFO" "pr_review_submit (pending): ${cmd[*]}"
@@ -197,12 +191,6 @@ tool_pr_review_submit() {
         return 1
     fi
 
-    local event_upper
-    case "${event}" in
-        approve)         event_upper="APPROVE" ;;
-        request_changes) event_upper="REQUEST_CHANGES" ;;
-        comment)         event_upper="COMMENT" ;;
-    esac
 
     local review_body
     review_body=$(jq -n \
@@ -591,14 +579,14 @@ tool_comment_edit() {
         return 1
     fi
 
-    local __out __err __exit=0
+    local __out __exit=0
 
     log "INFO" "comment_edit: GET ${endpoint}"
-    _gh_command_output __out __err gh api "${endpoint}" || __exit=$?
+    _gh_command_output __out gh api "${endpoint}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         # Only an inline comment can still be edited: REST answers 404 for a
         # comment inside the caller's unsubmitted review.
-        if [[ -n "${review_comment_id}" && "${__err}" == *"(HTTP 404)"* ]]; then
+        if [[ -n "${review_comment_id}" && "${__out}" == *"(HTTP 404)"* ]]; then
             _comment_edit_pending_edit "${repo}" "${number}" "${review_comment_id}" "${body}" \
                 "GET ${endpoint} returned 404 (not found, or no access to the repository)"
             return $?
@@ -623,7 +611,7 @@ tool_comment_edit() {
     fi
 
     log "INFO" "comment_edit: ${method} ${endpoint}"
-    _gh_command_output __out __err gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
+    _gh_command_output __out gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         echo "Error: comment_edit: ${method} ${endpoint} failed: ${__out}"
         return "${__exit}"

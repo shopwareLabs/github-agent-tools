@@ -21,13 +21,7 @@ normalize_graphql_thread() {
     printf '%s' "$1" | _gh_normalize_graphql_review_thread
 }
 
-normalize_rest_review() {
-    printf '%s' "$1" | _gh_normalize_rest_review
-}
 
-normalize_graphql_review() {
-    printf '%s' "$1" | _gh_normalize_graphql_review
-}
 
 @test "REST review comment normalizes anchors, ids, and user into one shape" {
     # Fails when a field is renamed or dropped from the REST comment mapping, or a database id stays numeric.

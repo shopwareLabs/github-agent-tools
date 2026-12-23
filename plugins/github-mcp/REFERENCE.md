@@ -169,7 +169,7 @@ Use gh-tooling pr_threads with number 14642 and jq_filter ".[] | select(.is_reso
 - `jq_filter` (string, optional): Transform the thread array.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 
-Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. Thread sides apply to comments; a null `start_line` normalizes `start_side` to null, and a single-line thread (`startLine` equal to `line`) normalizes both to null.
+Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has the normalized comment fields listed under `pr_review_view`. Thread sides apply to comments; a null `start_line` normalizes `start_side` to null, and a single-line thread (`startLine` equal to `line`) normalizes both to null.
 
 Thread pages and each thread's comments page separately at 100 items per page. Each connection stops after 50 pages; a connection that still reports more at the cap is a tool error, never a truncated result. GraphQL `reviewThreads` includes pending draft threads.
 
@@ -815,14 +815,9 @@ Preflight before the first mutation: a supplied `review_id` must belong to the p
 |---|---|---|---|---|
 | none | omitted or empty | empty | false | Error: no pending review and nothing to create |
 | none | omitted or empty | non-empty | any | Error: creating a draft requires a non-empty body |
-| none | non-empty | any | any | Create pending review with body and new threads in one mutation; `delete_missing` deletes nothing |
-| none | non-empty | update item with `comment_id` | any | Error: comment_id is not in the pending review draft; nothing is created |
+| none | non-empty | any | any | Creates the draft with body and new threads; an update item errors because no pending review holds the comment; `delete_missing` deletes nothing |
 | exists | omitted | none changed | false | No-op: no mutations, current draft returned |
-| exists | non-empty | any | any | Update body only if different; update changed comments; add threads; delete missing |
-| exists | empty string | any | any | Clears the body when the existing body is non-empty |
-| exists | omitted | any | any | Leave the body unchanged; apply comment changes |
-| exists | any | update item with anchor fields and `comment_id` | any | Input error before any write |
-| exists | body non-empty, existing body empty | any | any | Body update is the first mutation and GitHub fails loudly with `Could not edit a review with a missing body.` |
+| exists | any | any | any | Updates body only when present and different (empty clears a non-empty body), updates changed comments, adds threads, and deletes comments missing from the input when `delete_missing` is true; a body update on a bodyless draft reaches GitHub and fails with `Could not edit a review with a missing body.` |
 
 Update items require `comment_id` and a non-empty `body`.
 

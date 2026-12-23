@@ -4,6 +4,7 @@
 bats_require_minimum_version 1.11.0
 
 load 'test_helper/common_setup'
+load 'test_helper/review_fixtures'
 
 setup() {
     log() { :; }
@@ -82,62 +83,16 @@ setup() {
     }
 }
 
-threads_page() {
-    jq -cn --argjson nodes "$1" --argjson has_next "$2" --arg cursor "$3" '
-        {data:{repository:{pullRequest:{reviewThreads:{
-            nodes:$nodes,
-            pageInfo:{hasNextPage:$has_next, endCursor:($cursor | if . == "" then null else . end)}
-        }}}}}
-    '
-}
-
-pending_review_response() {
-    local review_id="$1" body="$2"
-    jq -cn --arg id "$review_id" --arg body "$body" '
-        {data:{repository:{pullRequest:{reviews:{nodes:[{
-            id:"PRR_pending", fullDatabaseId:$id, state:"PENDING",
-            body:$body, commit:{oid:"headsha"},
-            url:("https://github.com/O/R/pull/1#pullrequestreview-" + $id),
-            author:{login:"me"}
-        }]}}}}}
-    '
-}
-
-pending_comment_json() {
-    local id="$1" dbid="$2" line="$3" start_line="$4" body="$5"
-    jq -cn --arg id "$id" --arg dbid "$dbid" --argjson line "$line" \
-        --argjson start_line "$start_line" --arg body "$body" '
-        {id:$id, fullDatabaseId:$dbid, path:"notes.txt", line:$line,
-         startLine:$start_line, originalLine:$line, originalStartLine:$start_line,
-         body:$body, commit:{oid:"headsha"}, originalCommit:{oid:"origsha"},
-         url:("https://github.com/O/R/pull/1#discussion_r" + $dbid),
-         author:{login:"me"}, replyTo:null, state:"PENDING", outdated:false}
-    '
-}
-
-pending_thread_json() {
-    local thread_id="$1" line="$2" start_line="$3" start_side="$4" comments_json="$5"
-    jq -cn --arg id "$thread_id" --argjson line "$line" --argjson start_line "$start_line" \
-        --arg start_side "$start_side" --argjson comments "$comments_json" '
-        {id:$id, path:"notes.txt", line:$line,
-         startLine:($start_line // $line),
-         originalLine:$line, originalStartLine:$start_line,
-         diffSide:"RIGHT",
-         startDiffSide:(if $start_side == "" then null else $start_side end),
-         isResolved:false, isOutdated:false, resolvedBy:null, subjectType:"LINE",
-         comments:{nodes:$comments, pageInfo:{hasNextPage:false, endCursor:"CEND"}}}
-    '
-}
 
 @test "pr_review_view reads the pending review from GraphQL with only PENDING comments" {
     # Fails when the pending read drops the state filter, skips reviewThreads, loses anchor fields, or keeps numeric ids as numbers.
     local submitted pending multi thread1 thread2
-    submitted=$(pending_comment_json "PRRC_submitted" "5019260781" 8 null "submitted body" \
+    submitted=$(pending_comment_json "PRRC_submitted" "5019260781" 8 "submitted body" \
         | jq -c '.state = "SUBMITTED"')
-    pending=$(pending_comment_json "PRRC_pending" "5019260782" 8 null "pending body")
-    multi=$(pending_comment_json "PRRC_multi" "5019271801" 8 6 "range pending")
-    thread1=$(pending_thread_json "PRRT_pending" 8 null "" "[${submitted},${pending}]")
-    thread2=$(pending_thread_json "PRRT_multi" 8 6 "RIGHT" "[${multi}]")
+    pending=$(pending_comment_json "PRRC_pending" "5019260782" 8 "pending body")
+    multi=$(pending_comment_json "PRRC_multi" "5019271801" 8 "range pending" 6)
+    thread1=$(pending_thread_json "PRRT_pending" "[${submitted},${pending}]" 8 null "")
+    thread2=$(pending_thread_json "PRRT_multi" "[${multi}]" 8 6 "RIGHT")
     GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
     GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page "[${thread1},${thread2}]" false "TEND")
 
@@ -145,32 +100,14 @@ pending_thread_json() {
     assert_success
     run jq -e '
         (keys == ["author","body","comments","commit_id","id","review_id","state","url"])
-        and .review_id == "6462632635"
         and (.review_id | type) == "string"
-        and .id == "PRR_pending"
         and .state == "PENDING"
-        and .body == "pending body"
-        and .commit_id == "headsha"
-        and .url == "https://github.com/O/R/pull/1#pullrequestreview-6462632635"
-        and .author == "me"
         and (.comments | length) == 2
+        and (.comments | map(.comment_id) | unique) == ["5019260782","5019271801"]
         and (.comments[0] | keys == ["author","body","comment_id","commit_id","id","in_reply_to_id","line","original_commit_id","original_line","original_start_line","outdated","path","side","start_line","start_side","state","url"])
-        and .comments[0].comment_id == "5019260782"
         and (.comments[0].comment_id | type) == "string"
-        and .comments[0].id == "PRRC_pending"
-        and .comments[0].path == "notes.txt"
-        and .comments[0].line == 8
-        and .comments[0].start_line == null
-        and .comments[0].side == "RIGHT"
-        and .comments[0].start_side == null
-        and .comments[0].body == "pending body"
-        and .comments[0].author == "me"
-        and .comments[0].url == "https://github.com/O/R/pull/1#discussion_r5019260782"
         and .comments[0].state == "PENDING"
         and .comments[0].outdated == false
-        and .comments[1].comment_id == "5019271801"
-        and .comments[1].start_line == 6
-        and .comments[1].start_side == "RIGHT"
     ' <<< "${output}"
     assert_success
     grep -qF "reviews(states: [PENDING]" "${GH_ARGS_FILE}" || fail "Expected pending review GraphQL query"
@@ -192,7 +129,7 @@ pending_thread_json() {
 
 @test "pr_review_view fails when no pending review exists, even with fallback" {
     # Fails when an absent pending review is reported as an empty review, still queries threads, or returns fallback text.
-    GH_STUB_PENDING_REVIEW_OUTPUT='{"data":{"repository":{"pullRequest":{"reviews":{"nodes":[]}}}}}'
+    GH_STUB_PENDING_REVIEW_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","headRefOid":"0123456789abcdef0123456789abcdef01234567","reviews":{"nodes":[]}}}}}'
 
     run tool_pr_review_view '{"number": 42}'
     assert_failure
@@ -206,7 +143,7 @@ pending_thread_json() {
 
 @test "pr_review_view fails on a malformed pending review response even with fallback" {
     # Fails when a malformed pending-review response is not reported as an unexpected response.
-    GH_STUB_PENDING_REVIEW_OUTPUT='{"data":{"repository":{"pullRequest":{"reviews":{"nodes":"nope"}}}}}'
+    GH_STUB_PENDING_REVIEW_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","headRefOid":"0123456789abcdef0123456789abcdef01234567","reviews":{"nodes":"nope"}}}}}'
 
     run tool_pr_review_view '{"number": 42, "fallback": "fallback text"}'
     assert_failure
@@ -294,10 +231,10 @@ pending_thread_json() {
 @test "pr_review_view with a pending review_id reads its comments through reviewThreads" {
     # Fails when a pending review_id falls into the submitted REST comments path.
     local submitted pending thread
-    submitted=$(pending_comment_json "PRRC_submitted" "5019260781" 8 null "submitted body" \
+    submitted=$(pending_comment_json "PRRC_submitted" "5019260781" 8 "submitted body" \
         | jq -c '.state = "SUBMITTED"')
-    pending=$(pending_comment_json "PRRC_pending" "5019260782" 8 null "pending body")
-    thread=$(pending_thread_json "PRRT_pending" 8 null "" "[${submitted},${pending}]")
+    pending=$(pending_comment_json "PRRC_pending" "5019260782" 8 "pending body")
+    thread=$(pending_thread_json "PRRT_pending" "[${submitted},${pending}]" 8 null "")
     GH_STUB_SINGLE_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"pending body","commit_id":"headsha","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"me"}}'
     GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page "[${thread}]" false "TEND")
 

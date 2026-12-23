@@ -23,12 +23,13 @@ _gh_graphql_request() {
     local __gh_gq_var="$1"
     shift
     local __gh_gq_out __gh_gq_err __gh_gq_exit=0 __gh_gq_problem=""
+    local __gh_gq_errors_jq='if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end'
 
     _gh_capture_split __gh_gq_out __gh_gq_err "$@" || __gh_gq_exit=$?
 
     if [[ ${__gh_gq_exit} -ne 0 ]]; then
         if [[ -n "${__gh_gq_out}" ]] \
-            && __gh_gq_problem=$(printf '%s' "${__gh_gq_out}" | jq -r 'if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end' 2>/dev/null) \
+            && __gh_gq_problem=$(printf '%s' "${__gh_gq_out}" | jq -r "${__gh_gq_errors_jq}" 2>/dev/null) \
             && [[ -n "${__gh_gq_problem}" ]]; then
             printf -v "${__gh_gq_var}" '%s' "${__gh_gq_problem}"
             return 1
@@ -39,7 +40,7 @@ _gh_graphql_request() {
 
     if [[ -z "${__gh_gq_out}" ]]; then
         __gh_gq_problem="GitHub returned no output"
-    elif ! __gh_gq_problem=$(printf '%s' "${__gh_gq_out}" | jq -r 'if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end' 2>/dev/null); then
+    elif ! __gh_gq_problem=$(printf '%s' "${__gh_gq_out}" | jq -r "${__gh_gq_errors_jq}" 2>/dev/null); then
         __gh_gq_problem="unparseable response: ${__gh_gq_out}"
     fi
 

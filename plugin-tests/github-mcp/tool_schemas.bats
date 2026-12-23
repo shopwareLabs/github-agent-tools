@@ -295,6 +295,25 @@ load_validator_for() {
     assert_output ""
 }
 
+@test "pr_review_draft enforces range pairing and excludes update ids from new anchors" {
+    # Fails when a draft comment item accepts an unpaired range or combines an update id with new anchor fields.
+    load_validator_for "$WRITE_TOOLS"
+
+    run validate_tool_arguments "pr_review_draft" '{"number": 1, "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2}]}'
+    assert_failure
+    assert_output --partial "comments[0]"
+    assert_output --partial "matches no oneOf alternative"
+
+    run validate_tool_arguments "pr_review_draft" '{"number": 1, "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2, "start_side": "LEFT"}]}'
+    assert_success
+    assert_output ""
+
+    run validate_tool_arguments "pr_review_draft" '{"number": 1, "comments": [{"comment_id": 5, "path": "a", "line": 3, "body": "x"}]}'
+    assert_failure
+    assert_output --partial "comments[0]"
+    assert_output --partial "matches 2 oneOf alternatives"
+}
+
 @test "issue_field_set accepts string, number, and string array values at the schema" {
     load_validator_for "$WRITE_TOOLS"
 
