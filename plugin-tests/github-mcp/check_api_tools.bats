@@ -34,6 +34,18 @@ run_api_hook_with_body() {
     run bash -c 'printf "%s" "$1" | bash "$2"' _ "$input" "${SCRIPTS_DIR}/check-api-tools.sh"
 }
 
+assert_graphql_mutation_blocked() {
+    local query="$1" variables="$2"
+    shift 2
+    local body expected
+    body=$(jq -cn --arg query "${query}" --argjson variables "${variables}" '{query: $query, variables: $variables}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    for expected in "$@"; do
+        assert_output --partial "${expected}"
+    done
+}
+
 READ_TOOL="mcp__plugin_github-mcp_gh-tooling__api_read"
 WRITE_TOOL="mcp__plugin_github-mcp_gh-tooling-write__api"
 CODEX_READ_TOOL="mcp__gh_tooling__api_read"
@@ -72,18 +84,22 @@ _test_pr_route_blocked() {
 bats_test_function --description "read api: blocks pulls/N/comments with a query string → suggests pr_comments" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/comments?per_page=100" "pr_comments"
 bats_test_function --description "read api: blocks pulls/N/files with a trailing slash → suggests pr_files" -- _test_pr_route_blocked "repos/shopware/shopware/pulls/123/files/" "pr_files"
 
-@test "read api: allows pulls/N/reviews/ID/comments, which has no dedicated tool" {
-    # Fails if the reviews rule matches by prefix and blocks the comments of one review.
+@test "read api: blocks pulls/N/reviews/ID/comments → suggests pr_review_view" {
+    # Fails when the review-scoped comments route falls through unblocked or routes to pr_reviews.
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456/comments"
-    assert_success
+    assert_failure 2
+    assert_output --partial "pr_review_view"
+    refute_output --partial "pr_reviews"
 }
 
-@test "read api: allows pulls/N/reviews/ID, which has no dedicated single-review tool" {
-    # Fails if the reviews rule matches a single review prefix.
+@test "read api: blocks pulls/N/reviews/ID → suggests pr_review_view" {
+    # Fails when a single review route falls through unblocked or routes to pr_reviews.
     setup_read_blocking
     run_api_hook "$READ_TOOL" "repos/shopware/shopware/pulls/123/reviews/456"
-    assert_success
+    assert_failure 2
+    assert_output --partial "pr_review_view"
+    refute_output --partial "pr_reviews"
 }
 
 @test "read api: blocks actions/jobs/N/logs → suggests job_logs" {
@@ -411,6 +427,66 @@ setup_write_blocking() {
     assert_success
 }
 
+@test "write api: blocks a GraphQL resolveReviewThread mutation → suggests pr_thread_set_resolved" {
+    # Fails when the resolveReviewThread mutation has no dedicated-tool rule.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$threadId: ID!) { resolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }" \
+        '{"threadId":"PRRT_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
+}
+
+@test "write api: blocks a GraphQL unresolveReviewThread mutation → suggests pr_thread_set_resolved" {
+    # Fails when the unresolveReviewThread branch of the rule is missing.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$threadId: ID!) { unresolveReviewThread(input: {threadId: \$threadId}) { thread { id isResolved } } }" \
+        '{"threadId":"PRRT_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
+}
+
+@test "write api: blocks a GraphQL addPullRequestReview mutation with or without an event → suggests pr_review_draft and pr_review_submit" {
+    # Fails when creating a draft through GraphQL is no longer routed to the draft tool or the event form loses the submit distinction.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$pr: ID!, \$body: String!) { addPullRequestReview(input: {pullRequestId: \$pr, body: \$body}) { pullRequestReview { id } } }" \
+        '{"pr":"PR_1","body":"draft"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead." \
+        "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
+    assert_graphql_mutation_blocked \
+        "mutation(\$pr: ID!, \$event: PullRequestReviewEvent!) { addPullRequestReview(input: {pullRequestId: \$pr, event: \$event}) { pullRequestReview { id } } }" \
+        '{"pr":"PR_1","event":"APPROVE"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead." \
+        "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
+}
+
+@test "write api: blocks a GraphQL addPullRequestReviewThread mutation → suggests pr_review_draft" {
+    # Fails when adding a draft thread through GraphQL has no dedicated-tool rule.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { addPullRequestReviewThread(input: {pullRequestReviewId: \$review, path: \"a\", line: 1, body: \"b\"}) { thread { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
+}
+
+@test "write api: blocks a GraphQL submitPullRequestReview mutation → suggests pr_review_submit" {
+    # Fails when the GraphQL submit mutation loses its dedicated-tool rule.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { submitPullRequestReview(input: {pullRequestReviewId: \$review, event: COMMENT}) { pullRequestReview { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit MCP tool instead."
+}
+
+@test "write api: blocks a GraphQL deletePullRequestReview mutation → suggests pr_review_delete" {
+    # Fails when deleting a pending review through GraphQL has no dedicated-tool rule.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$review: ID!) { deletePullRequestReview(input: {pullRequestReviewId: \$review}) { pullRequestReview { id } } }" \
+        '{"review":"PRR_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete MCP tool instead."
+}
+
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/comments" "POST"
@@ -454,11 +530,34 @@ setup_write_blocking() {
     refute_output --partial "issue_field_set"
 }
 
-@test "write api: blocks POST pulls/N/reviews → suggests pr_review_submit" {
+@test "write api: blocks POST pulls/N/reviews → suggests pr_review_draft and pr_review_submit" {
+    # Fails when the reviews POST rule stops naming the draft tool.
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/pulls/123/reviews" "POST"
     assert_failure 2
+    assert_output --partial "pr_review_draft"
     assert_output --partial "pr_review_submit"
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft or mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit MCP tool instead."
+}
+
+@test "write api: blocks POST pulls/N/reviews/ID/events → suggests pr_review_submit" {
+    # Fails when the pending submit events route has no dedicated-tool rule.
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/pulls/123/reviews/456/events" "POST"
+    assert_failure 2
+    assert_output --partial "pr_review_submit"
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit MCP tool instead."
+    refute_output --partial "pr_review_draft"
+}
+
+@test "write api: blocks DELETE pulls/N/reviews/ID → suggests pr_review_delete" {
+    # Fails when the pending delete route has no dedicated-tool rule.
+    setup_write_blocking
+    run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/pulls/123/reviews/456" "DELETE"
+    assert_failure 2
+    assert_output --partial "pr_review_delete"
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete MCP tool instead."
+    refute_output --partial "comment_edit"
 }
 
 @test "write api: blocks POST pulls/N/comments/M/replies → suggests pr_review_reply" {

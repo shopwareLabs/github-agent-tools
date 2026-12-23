@@ -513,7 +513,7 @@
     },
     {
       "name": "pr_review_submit",
-      "description": "Submit a review on a pull request, optionally batching inline code comments in a single call. This mirrors the web UI flow: start a review, attach line comments, and submit with an event (approve / request changes / comment). When 'comments' is omitted or empty, this acts as a plain event-only review submission. When 'comments' is provided, the commit_id is auto-fetched from the PR's head if not passed explicitly. Use ```suggestion blocks inside a comment body for one-click suggested changes.",
+      "description": "Submit a review on a pull request, optionally batching inline code comments in a single call. This mirrors the web UI flow: start a review, attach line comments, and submit with an event (approve / request changes / comment). With review_id, submits that existing pending review with the event and an optional body override. When 'comments' is omitted or empty and review_id is absent, this acts as a plain event-only review submission. When 'comments' is provided, the commit_id is auto-fetched from the PR's head if not passed explicitly and comment anchors are validated before posting. Use ```suggestion blocks inside a comment body for one-click suggested changes.",
       "inputSchema": {
         "type": "object",
         "required": ["number"],
@@ -521,6 +521,10 @@
           "number": {
             "type": ["integer", "string"],
             "description": "Pull request number."
+          },
+          "review_id": {
+            "type": ["integer", "string"],
+            "description": "Database ID of an existing pending review to submit. Cannot be combined with comments."
           },
           "event": {
             "type": "string",
@@ -530,7 +534,7 @@
           },
           "body": {
             "type": "string",
-            "description": "Overall review body text (the top-level review summary). Required for request_changes."
+            "description": "Overall review body text (the top-level review summary). Required for request_changes unless the pending review has a non-empty body."
           },
           "comments": {
             "type": "array",
@@ -597,6 +601,128 @@
           "fallback": {
             "type": "string",
             "description": "Text to return if the gh command fails (non-zero exit)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_review_draft",
+      "description": "Create or update the pending review draft on a pull request: set its body, update or delete existing draft comments, and add new inline comment threads.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["number"],
+        "properties": {
+          "number": {
+            "type": ["integer", "string"],
+            "description": "Pull request number."
+          },
+          "review_id": {
+            "type": ["integer", "string"],
+            "description": "Database ID of the pending review draft. Omit to use the existing draft or create one."
+          },
+          "body": {
+            "type": "string",
+            "description": "Review body text. Omit to leave the existing body unchanged; pass an empty string to clear it."
+          },
+          "comments": {
+            "type": "array",
+            "description": "Draft comments to add or update. Each item adds a new thread with path, line, and body, or updates an existing draft comment with comment_id and body.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": ["integer", "string"],
+                  "description": "Database ID of an existing draft comment to update."
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "File path for a new comment thread."
+                },
+                "line": {
+                  "type": "integer",
+                  "description": "Line number for a new comment thread."
+                },
+                "body": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "Comment body text. Must be non-empty."
+                },
+                "side": {
+                  "type": "string",
+                  "enum": ["LEFT", "RIGHT"],
+                  "description": "Side of the diff for a new comment. Default: RIGHT.",
+                  "default": "RIGHT"
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "Start line for a multi-line new comment. Requires start_side; omit both for a single-line comment."
+                },
+                "start_side": {
+                  "type": "string",
+                  "enum": ["LEFT", "RIGHT"],
+                  "description": "Side of the diff for start_line; required when start_line is set."
+                }
+              },
+              "required": ["body"],
+              "additionalProperties": false,
+              "oneOf": [
+                {"required": ["comment_id"]},
+                {"required": ["path", "line"], "properties": {"start_line": {"type": "null"}, "start_side": {"type": "null"}}},
+                {"required": ["path", "line", "start_line", "start_side"]}
+              ]
+            }
+          },
+          "delete_missing": {
+            "type": "boolean",
+            "description": "When true, delete draft comments not named by comment_id in comments. Ignored when creating a new draft.",
+            "default": false
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_review_delete",
+      "description": "Delete the pending review draft on a pull request.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["number", "review_id"],
+        "properties": {
+          "number": {
+            "type": ["integer", "string"],
+            "description": "Pull request number."
+          },
+          "review_id": {
+            "type": ["integer", "string"],
+            "description": "Database ID of the pending review to delete."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Defaults to the repo configured in .mcp-gh-tooling.json."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false
@@ -736,10 +862,14 @@
     },
     {
       "name": "pr_review_reply",
-      "description": "Reply to an existing review comment thread on a pull request. Posts a threaded reply to a prior review comment (by its comment_id), continuing the same conversation thread.",
+      "description": "Reply to an existing review comment thread on a pull request. Pass the parent comment ID for a submitted thread, or the thread node ID for a pending review thread.",
       "inputSchema": {
         "type": "object",
-        "required": ["number", "comment_id", "body"],
+        "required": ["number", "body"],
+        "oneOf": [
+          {"required": ["comment_id"]},
+          {"required": ["thread_id"]}
+        ],
         "properties": {
           "number": {
             "type": ["integer", "string"],
@@ -747,7 +877,11 @@
           },
           "comment_id": {
             "type": ["integer", "string"],
-            "description": "ID of the parent review comment to reply to."
+            "description": "ID of the parent review comment on a submitted thread."
+          },
+          "thread_id": {
+            "type": "string",
+            "description": "GraphQL node ID of a review thread in your pending review."
           },
           "body": {
             "type": "string",
@@ -764,7 +898,35 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit)."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_thread_set_resolved",
+      "description": "Set the resolved state of a review thread. Pass the thread node ID and whether it should be resolved.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["thread_id", "resolved"],
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "description": "GraphQL node ID of the review thread."
+          },
+          "resolved": {
+            "type": "boolean",
+            "description": "True to resolve the thread, false to unresolve it."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false

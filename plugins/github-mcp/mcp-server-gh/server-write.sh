@@ -56,12 +56,18 @@ _check_write_enabled() {
 export GH_DEFAULT_REPO GH_TOOLING_CONFIG_FILE
 
 source "${SCRIPT_DIR}/lib/common.sh"
+source "${SCRIPT_DIR}/lib/graphql.sh"
+source "${SCRIPT_DIR}/lib/review_json.sh"
+source "${SCRIPT_DIR}/lib/pr_anchors.sh"
 source "${SCRIPT_DIR}/lib/api.sh"
 source "${SCRIPT_DIR}/lib/before_tool_call.sh"
 source "${SCRIPT_DIR}/lib/pr_write.sh"
 source "${SCRIPT_DIR}/lib/issue_write.sh"
 source "${SCRIPT_DIR}/lib/issue_schema_write.sh"
 source "${SCRIPT_DIR}/lib/review_write.sh"
+source "${SCRIPT_DIR}/lib/threads.sh"
+source "${SCRIPT_DIR}/lib/review_draft.sh"
+source "${SCRIPT_DIR}/lib/threads_write.sh"
 source "${SCRIPT_DIR}/lib/label.sh"
 source "${SCRIPT_DIR}/lib/assignee_write.sh"
 source "${SCRIPT_DIR}/lib/sub_issue_write.sh"

@@ -427,7 +427,7 @@ if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
     fi
 
     # PR read routes → their read tools. gh_api_read matches GET calls only, so
-    # write methods, a single review, and a review's own comments pass.
+    # write methods pass.
     if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/comments/?([^A-Za-z0-9_/]|$)'; then
         block_tool "mcp__gh-tooling__pr_comments" \
             "Use pr_comments with number and optional jq_filter or paginate parameters."
@@ -436,6 +436,16 @@ if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
     if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews/?([^A-Za-z0-9_/]|$)'; then
         block_tool "mcp__gh-tooling__pr_reviews" \
             "Use pr_reviews with number and optional jq_filter."
+    fi
+
+    if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews/[0-9]+/comments/?([^A-Za-z0-9_/]|$)'; then
+        block_tool "mcp__gh-tooling__pr_review_view" \
+            "Use pr_review_view with number and review_id to read the review and its comments."
+    fi
+
+    if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/reviews/[0-9]+/?([^A-Za-z0-9_/]|$)'; then
+        block_tool "mcp__gh-tooling__pr_review_view" \
+            "Use pr_review_view with number and review_id."
     fi
 
     if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/pulls/[0-9]+/files/?([^A-Za-z0-9_/]|$)'; then

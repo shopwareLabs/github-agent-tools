@@ -363,6 +363,113 @@
       }
     },
     {
+      "name": "pr_review_view",
+      "description": "Get one review with its inline comments as a normalized object. Omit review_id to read your pending review, which fails when none exists. Pass review_id to read one review on the pull request. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "review_id": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Database ID of the review to read. Omit to read your pending review."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter/transform the normalized review object. Syntax is validated before execution."
+          },
+          "max_lines": {
+            "type": "integer",
+            "description": "Return only the first N lines of output (head -n N). Useful when the review has many items.",
+            "minimum": 1
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_threads",
+      "description": "Get the review threads of a pull request, including pending review threads, with their comments. Returns one normalized thread object per conversation with its anchor fields, resolution state, and comments. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter/transform the thread array. Syntax is validated before execution."
+          },
+          "max_lines": {
+            "type": "integer",
+            "description": "Return only the first N lines of output (head -n N). Useful when there are many threads.",
+            "minimum": 1
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool returns empty output instead of an error message. Useful when the resource may not exist.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "pr_files",
       "description": "Get the list of files changed in a pull request with patch content. Default output shows filename, status, additions, and deletions. Use 'jq_filter' to extract patch content for specific files (e.g. filter by filename to get the actual code diff). Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {
@@ -439,6 +546,117 @@
           "fallback": {
             "type": "string",
             "description": "Text to return if the gh command fails (non-zero exit). When provided, the tool always succeeds and the fallback text is returned instead of the error."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pr_review_validate",
+      "description": "Validate inline review comment anchors against the pull request head and its file patches before writing a review. Returns one result per input item in input order, with status valid, invalid, or unknown; invalid and unknown anchors are report data. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number",
+          "comments"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "comments": {
+            "type": "array",
+            "description": "Anchor candidates to validate against the pull request head. Each item targets a file and line in the PR diff.",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "line"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File path relative to repo root."
+                },
+                "line": {
+                  "type": "integer",
+                  "description": "Line number in the file on the declared side (post-change for RIGHT, pre-change for LEFT)."
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "RIGHT"
+                  ],
+                  "description": "Side of the diff. RIGHT = post-change (default), LEFT = pre-change.",
+                  "default": "RIGHT"
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "Start line for a multi-line range. Requires start_side; omit both for a single-line range."
+                },
+                "start_side": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "RIGHT"
+                  ],
+                  "description": "Side of the diff for start_line; required when start_line is set."
+                },
+                "commit_id": {
+                  "type": "string",
+                  "description": "Commit SHA the anchor targets. A commit other than the PR head is reported as unknown."
+                }
+              },
+              "oneOf": [
+                {
+                  "properties": {
+                    "start_line": {
+                      "type": "null"
+                    },
+                    "start_side": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "start_line",
+                    "start_side"
+                  ]
+                }
+              ]
+            }
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter or transform the validation report. Syntax is validated before execution."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, gh errors are silenced; the tool still returns an error result.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails."
           },
           "owner": {
             "type": "string",

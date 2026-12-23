@@ -9,6 +9,8 @@ setup() {
     GH_DEFAULT_REPO="shopware/shopware"
     GH_TOOLING_CONFIG_FILE=""
     source "${GH_LIB_DIR}/common.sh"
+    source "${GH_LIB_DIR}/graphql.sh"
+    source "${GH_LIB_DIR}/pr_anchors.sh"
     source "${GH_LIB_DIR}/review_write.sh"
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
@@ -16,6 +18,12 @@ setup() {
     : > "${GH_ARGS_FILE}"
     : > "${GH_STDIN_FILE}"
 
+    GH_STUB_FILES_OUTPUT='[{"filename":"x.php","patch":"@@ -0,0 +1 @@\n+x"},{"filename":"src/Foo.php","patch":"@@ -41,0 +42 @@\n+x"},{"filename":"src/Bar.php","patch":"@@ -9,0 +10 @@\n+x"}]'
+    GH_STUB_HEAD_OUTPUT=""
+    GH_STUB_HEAD_EXIT=0
+    GH_STUB_HEAD_STDERR=""
+    GH_STUB_FILES_EXIT=0
+    GH_STUB_FILES_STDERR=""
     # gh stub: appends each invocation's args on a new line, captures stdin for
     # --input calls, and dispatches a canned head.sha for the commit_id fetch.
     gh() {
@@ -35,8 +43,18 @@ setup() {
             cat > "${GH_STDIN_FILE}"
         fi
         if [[ "$*" == *"head.sha"* ]]; then
-            printf '%s\n' "${GH_STUB_HEAD_SHA:-0123456789abcdef0123456789abcdef01234567}"
-            return 0
+            [[ -z "${GH_STUB_HEAD_STDERR}" ]] || printf '%s\n' "${GH_STUB_HEAD_STDERR}" >&2
+            if [[ -n "${GH_STUB_HEAD_OUTPUT}" ]]; then
+                printf '%s\n' "${GH_STUB_HEAD_OUTPUT}"
+            else
+                printf '%s\n' "${GH_STUB_HEAD_SHA:-0123456789abcdef0123456789abcdef01234567}"
+            fi
+            return "${GH_STUB_HEAD_EXIT}"
+        fi
+        if [[ "$*" == *"/files?per_page=100&page="* ]]; then
+            [[ -z "${GH_STUB_FILES_STDERR}" ]] || printf '%s\n' "${GH_STUB_FILES_STDERR}" >&2
+            printf '%s\n' "${GH_STUB_FILES_OUTPUT}"
+            return "${GH_STUB_FILES_EXIT}"
         fi
         # comment_edit's calls, told apart by what the argv names. Each kind has
         # its own stdout, stderr, and exit code: GH_STUB_<KIND>_OUTPUT/_STDERR/_EXIT.
@@ -185,6 +203,76 @@ assert_gh_stdin_contain() {
     assert_output ""
 }
 
+@test "pr_review_submit with comments reports a failed head fetch and posts nothing" {
+    # Fails when a failed head fetch with comments is reported as success or reaches the POST.
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "failed to fetch PR head or files for pull request 100"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed head fetch"
+}
+
+@test "pr_review_submit with comments reports a failed files page fetch and posts nothing" {
+    # Fails when a failed files-page fetch with comments is reported as success or reaches the POST.
+    GH_STUB_FILES_EXIT=1
+    GH_STUB_FILES_STDERR="gh: Server Error (HTTP 500)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "failed to fetch PR head or files for pull request 100"
+    assert_output --partial "failed to fetch files page 1 for pull request 100"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed files fetch"
+}
+
+@test "pr_review_submit with comments returns fallback when the anchor fetch fails" {
+    # Fails when a failed anchor fetch ignores fallback and returns an error instead.
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}],
+        "fallback": "fetch unavailable"
+    }'
+    assert_success
+    assert_output "fetch unavailable"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed anchor fetch"
+}
+
+
+@test "pr_review_submit with comments does not answer a malformed files page with fallback" {
+    # Fails when a malformed files response applies fallback text as success.
+    GH_STUB_FILES_OUTPUT="not json"
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}],
+        "fallback": "fetch unavailable"
+    }'
+    assert_failure
+    assert_output --partial "malformed files page 1"
+    refute_output --partial "fetch unavailable"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a malformed files page"
+}
+
+@test "pr_review_submit with comments rejects an invalid commit_id before fetching the PR head or files" {
+    # Fails when an invalid commit_id reaches the PR head or files fetch before failing.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "commit_id": "not-a-sha",
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "sha must be a valid git commit hash"
+    [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
+}
+
 @test "pr_review_submit with comments auto-fetches commit_id from PR head" {
     GH_STUB_HEAD_SHA="feedfacefeedfacefeedfacefeedfacefeedface"
     GH_STUB_OUTPUT='{"id": 99}'
@@ -197,16 +285,58 @@ assert_gh_stdin_contain() {
     assert_gh_stdin_contain '"commit_id": "feedfacefeedfacefeedfacefeedfacefeedface"'
 }
 
-@test "pr_review_submit with explicit commit_id skips auto-fetch" {
+@test "pr_review_submit with explicit head commit_id fetches the head for validation" {
+    # Fails when an explicit commit_id skips the head fetch or is not sent in the review body.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "commit_id": "0123456789abcdef0123456789abcdef01234567",
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_success
+    assert_gh_args_contain "api repos/shopware/shopware/pulls/100 --jq .head.sha"
+    assert_gh_stdin_contain '"commit_id": "0123456789abcdef0123456789abcdef01234567"'
+}
+
+@test "pr_review_submit with comments refuses a non-head commit_id and posts nothing" {
+    # Fails when anchor validation is skipped or a non-head commit_id is passed through.
     GH_STUB_OUTPUT='{"id": 99}'
     run tool_pr_review_submit '{
         "number": 100,
         "commit_id": "abc1234abc1234abc1234abc1234abc1234abcd",
         "comments": [{"path": "x.php", "line": 1, "body": "n"}]
     }'
-    assert_success
-    run grep -c "head.sha" "${GH_ARGS_FILE}"
-    assert_output "0"
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "commit_id does not match the PR head"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after refused anchors"
+}
+
+@test "pr_review_submit with comments refuses an invalid anchor and posts nothing" {
+    # Fails when a line absent from the patch reaches the POST.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 99, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "line not on the declared side"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after an invalid anchor"
+}
+
+@test "pr_review_submit with comments refuses an unknown anchor and posts nothing" {
+    # Fails when a missing patch is treated as valid and reaches the POST.
+    GH_STUB_OUTPUT='{"id": 99}'
+    GH_STUB_FILES_OUTPUT='[{"filename":"x.php"}]'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "missing patch"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after an unknown anchor"
 }
 
 @test "pr_review_submit uppercases event for REST API body" {
@@ -286,11 +416,6 @@ _assert_rejects_incomplete_comment() {
     assert_output --partial "number is required"
 }
 
-@test "pr_review_reply requires comment_id" {
-    run tool_pr_review_reply '{"number": 100, "body": "done"}'
-    assert_failure
-    assert_output --partial "comment_id is required"
-}
 
 @test "pr_review_reply requires body" {
     run tool_pr_review_reply '{"number": 100, "comment_id": 5}'
@@ -648,13 +773,14 @@ assert_error_output() {
 }
 
 @test "comment_edit fails and sends no mutation when the second page of comments cannot be read" {
+    # Fails when the failed comment page reports gh's exit status instead of the GraphQL failure status, or still sends the mutation.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_OUTPUT="${PENDING_PAGED}"
     GH_STUB_PAGE_CUR1_EXIT=7
     GH_STUB_PAGE_CUR1_STDERR="gh: Bad Gateway (HTTP 502)"
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 7
+    assert_failure 2
     assert_error_output
     assert_output --partial "returned 404"
     assert_output --partial "Bad Gateway (HTTP 502)"
@@ -731,6 +857,24 @@ assert_error_output() {
     assert_no_mutation
 }
 
+
+@test "comment_edit surfaces the GraphQL lookup error when gh exits nonzero with errors JSON on stdout" {
+    # Fails when a GraphQL error from gh on a nonzero exit is classified as a failed command.
+    GH_STUB_GET_EXIT=1
+    GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
+    GH_STUB_LOOKUP_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a Repository with the name shopware/shopware."}],"data":{"repository":null}}'
+    GH_STUB_LOOKUP_EXIT=1
+    GH_STUB_LOOKUP_STDERR="gh: GraphQL: Could not resolve to a Repository with the name shopware/shopware."
+
+    run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
+    assert_failure 1
+    assert_error_output
+    assert_output --partial "pending-review lookup on PR 100: GraphQL errors"
+    assert_output --partial "Could not resolve to a Repository"
+    assert_gh_call_count 2
+    assert_no_mutation
+}
+
 @test "comment_edit fails when the lookup succeeds with no output" {
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
@@ -742,12 +886,13 @@ assert_error_output() {
     assert_gh_call_count 2
 }
 
-@test "comment_edit names the failed call and keeps gh's exit status when the lookup fails with no output" {
+@test "comment_edit names the failed call and reports a failed gh command when the lookup fails with no output" {
+    # Fails when the failed lookup reports gh's exit status instead of the GraphQL failure status.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_EXIT=5
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 5
+    assert_failure 2
     assert_error_output
     assert_output --partial "pending-review lookup on PR 100: gh failed with exit 5 and no output"
 }
@@ -811,13 +956,14 @@ assert_error_output() {
     done
 }
 
-@test "comment_edit names the failed call and keeps gh's exit status when the mutation fails with no output" {
+@test "comment_edit names the failed call and reports a failed gh command when the mutation fails with no output" {
+    # Fails when the failed mutation reports gh's exit status instead of the GraphQL failure status.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_OUTPUT="${PENDING_MATCH}"
     GH_STUB_MUTATION_EXIT=4
     run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
-    assert_failure 4
+    assert_failure 2
     assert_error_output
     assert_output --partial "pending-review comment edit failed: gh failed with exit 4 and no output"
     assert_output --partial "GET repos/shopware/shopware/pulls/comments/5551 returned 404 (not found, or no access to the repository); pending-review comment edit failed"

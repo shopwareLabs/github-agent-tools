@@ -13,7 +13,7 @@ All gh-tooling MCP tools accept these parameters:
 | `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
-Use `fallback: ""` to return a successful result with no text when a `gh` call fails. A value such as `"-n"` is returned as text, not read as an option, and no newline is added. When both options apply to the same failure, `fallback` takes precedence. An invalid argument or a lookup that finds no match stays an error even when `fallback` is set, for example an unknown issue type, a project title that matches no project, or an invalid org argument.
+Use `fallback: ""` to return a successful result with no text when a `gh` call fails. A value such as `"-n"` is returned as text, not read as an option, and no newline is added. When both options apply to the same failure, `fallback` takes precedence. An invalid argument or a lookup that finds no match stays an error even when `fallback` is set, for example an unknown issue type, a project title that matches no project, or an invalid org argument. A GraphQL `errors` payload, malformed or empty output, and a pagination cap stay errors even when `fallback` is set; only a failed `gh` command uses `fallback`.
 
 A successful call builds its result from what `gh` prints on stdout. Notices `gh` prints on stderr, such as its hint to listen for pull request events instead of polling, are left out, so they never reach a `jq_filter`.
 
@@ -37,7 +37,7 @@ A `grep_pattern` that `grep -E` rejects, such as an unbalanced `(`, fails the ca
 
 `search_code` and `repo_file` accept every parameter in the table above. With `download_to` set, they return a confirmation and apply none of them. `search_discussions` and `api_read` accept `max_lines` and `tail_lines` but no grep parameters.
 
-`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
+`max_lines` alone is available on `pr_view`, `pr_checks`, `pr_comments`, `pr_reviews`, `pr_review_view`, `pr_threads`, `issue_view`, `workflow_jobs`, `search_repos`, `issue_schema`, `label_list`, `project_list`, and `project_view`. These tools reject `tail_lines`. Read tools not named here take neither parameter.
 
 `job_logs`, `repo_file`, and `api_read` remove terminal escape sequences from the text they return, so `grep_pattern`, `max_lines`, and `tail_lines` work on the words rather than on the colour codes wrapped around them. `repo_file` with `download_to` is the exception: it writes the file's bytes unchanged.
 
@@ -133,6 +133,48 @@ Use gh-tooling pr_reviews with number 14642
 Use gh-tooling pr_reviews with number 14642 and jq_filter ".[] | select(.state == \"CHANGES_REQUESTED\") | {user: .user.login, body}"
 ```
 
+### `pr_review_view`
+
+Get one pull request review as a normalized object with its inline comments. Without `review_id` the tool reads the viewer's pending review and fails when none exists. With `review_id` it reads that review on the pull request.
+
+```
+Use gh-tooling pr_review_view with number 14642
+Use gh-tooling pr_review_view with number 14642 and review_id 6462632635
+Use gh-tooling pr_review_view with number 14642 and jq_filter ".comments[] | {path, line, body}"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of the review to read. Omit to read your pending review.
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the normalized review object.
+- `max_lines` (integer, optional): Return only the first N lines of output.
+
+The review object has `review_id` (database id as a string), `id` (GraphQL node id), `state`, `body`, `commit_id`, `url`, `author`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. A bodyless pending review reports `body: ""`.
+
+A pending review reads its comments through GraphQL `reviewThreads` filtered to comment state `PENDING`. A submitted review reads the review through the PR-scoped REST endpoint and its comments from paginated PR-wide `GET /pulls/N/comments` (100 per page, up to 50 pages; a full page at the cap is a tool error), filtered by `pull_request_review_id`. A `review_id` must belong to `number`; an unknown review or one from another pull request fails through the PR-scoped lookup. The review-scoped comments endpoint returns null anchors and is not used. Thread replies belong to `pr_threads`. A failed fetch or malformed response is a tool error.
+
+### `pr_threads`
+
+Get the review threads of a pull request, including threads in the viewer's pending review. Returns a JSON array of normalized thread objects.
+
+```
+Use gh-tooling pr_threads with number 14642
+Use gh-tooling pr_threads with number 14642 and jq_filter ".[] | select(.is_resolved == false)"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the thread array.
+- `max_lines` (integer, optional): Return only the first N lines of output.
+
+Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has the normalized comment fields listed under `pr_review_view`. Thread sides apply to comments; a null `start_line` normalizes `start_side` to null, and a single-line thread (`startLine` equal to `line`) normalizes both to null.
+
+Thread pages and each thread's comments page separately at 100 items per page. Each connection stops after 50 pages; a connection that still reports more at the cap is a tool error, never a truncated result. GraphQL `reviewThreads` includes pending draft threads.
+
+Limitations: file-level threads are excluded from anchor validation and carry null line anchors.
+
 ### `pr_files`
 
 Get changed files with patch content.
@@ -149,6 +191,29 @@ Get the commit history for a pull request.
 ```
 Use gh-tooling pr_commits with number 14642
 ```
+
+### `pr_review_validate`
+
+Validate inline review comment anchors against a pull request head and its file patches before writing a review. Invalid and unknown anchors are report data, not tool errors.
+
+```
+Use gh-tooling pr_review_validate with number 14642 and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42}]
+Use gh-tooling pr_review_validate with number 14642 and comments [{"path": "src/Core/Cart/Calculator.php", "line": 50, "start_line": 45, "start_side": "RIGHT"}]
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `comments` (array, required): Anchor candidates. Each item has `path` (string, required), `line` (integer, required), `side` (`LEFT`|`RIGHT`, optional, default `RIGHT`), `start_line` and `start_side` (optional pair for a multi-line range; pass both or omit both), and `commit_id` (string, optional; the PR head is assumed when omitted).
+- Repository selection: see [Repository selection](#repository-selection).
+- `jq_filter` (string, optional): Transform the report JSON.
+
+The report is `{ head_sha, files_complete, results }`, with one result per input item in input order: `{ index, path, line, side, start_line, start_side, status, reason }`. `status` is `valid`, `invalid`, or `unknown`; `reason` is null for valid anchors.
+
+`files_complete` is true only when file pagination stops on a page shorter than 100 files. It is false when the 100-per-page, 30-page (3000 file) cap is reached, and an absent path is then reported as `unknown` instead of `invalid`.
+
+A missing patch (binary, rename-only, or large diff), an unparsable patch (bad hunk header or line counts that disagree with the hunk body), an absent path on an incomplete list, and a `commit_id` other than the PR head all report `unknown`. A path absent from a complete list, a line outside the declared side, `start_line` greater than `line`, and a range endpoint outside the file patch report `invalid`. A malformed hunk reports reason `unparsable patch`.
+
+Limitations: validation covers the PR head only. It checks multi-line range endpoints, not every line between them or whether a range spans hunks. A failed PR or file fetch, or a malformed response, is a tool error.
 
 ### `issue_view`
 
@@ -713,22 +778,78 @@ Use gh-tooling-write pr_reopen with number 14642
 
 Submit a review on a pull request, optionally batching inline code comments in a single call. Mirrors the web UI flow: start a review, attach line comments, submit with an event.
 
-When `comments` is omitted, acts as a plain event-only review submission (uses `gh pr review`). When `comments` is provided, posts the full review via the REST reviews endpoint; `commit_id` is auto-fetched from the PR head if not given. Use ```suggestion blocks inside a comment body for one-click suggested changes.
+Three paths:
+- With `review_id`, submits that existing pending review through `POST /pulls/N/reviews/ID/events`. The tool reads the review on the pull request first and requires state `PENDING`; it sends the event and, when `body` is given, a body override. `request_changes` requires a non-empty effective body from `body` or the pending review's body. The response must carry the state expected for the event (`APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED`). `review_id` cannot be combined with `comments`.
+- Without `review_id` and without `comments`, acts as a plain event-only review submission (uses `gh pr review`).
+- With `comments`, validates every new anchor against the PR head before posting to the REST reviews endpoint. `commit_id` defaults to the PR head; a `commit_id` other than the PR head is `unknown` and is refused together with invalid or unknown anchors, with no POST. Use ```suggestion blocks inside a comment body for one-click suggested changes.
 
 Submit inline review comments through this tool with its `comments` parameter. Never hand review comments to the user to copy and paste.
 
 ```
 Use gh-tooling-write pr_review_submit with number 14642 and event "approve"
 Use gh-tooling-write pr_review_submit with number 14642 and event "request_changes" and body "A few blockers inline."
+Use gh-tooling-write pr_review_submit with number 14642 and review_id 6462632635 and event "comment" and body "LGTM"
 Use gh-tooling-write pr_review_submit with number 14642, event "comment", body "Overall LGTM, notes inline.", and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42, "body": "Use strict comparison here."}, {"path": "src/Core/Cart/Calculator.php", "line": 50, "body": "```suggestion\n    return $this->resolve($foo);\n```"}]
 ```
 
 **Parameters:**
 - `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of an existing pending review on the pull request to submit. Cannot be combined with `comments`.
 - `event` (string, optional): Review event type. Enum: `approve`, `request_changes`, `comment`. Default: `comment`.
-- `body` (string, optional): Overall review body text (the top-level summary). Required for `request_changes`.
+- `body` (string, optional): Overall review body text (the top-level summary). Required for `request_changes` unless the pending review read through `review_id` has a non-empty body, which is used when `body` is omitted. For other events with `review_id`, an omitted `body` sends no override.
 - `comments` (array, optional): Inline review comments. Each item: `path` (string), `line` (integer), `body` (string), `side` (`LEFT`|`RIGHT`, default `RIGHT`), `start_line` (integer, for multi-line ranges), `start_side` (`LEFT`|`RIGHT`). Set `start_line` and `start_side` together or omit both; any other key is rejected.
-- `commit_id` (string, optional): Commit SHA the review is anchored to. Only used when `comments` is non-empty. Defaults to the PR's current head SHA (auto-fetched).
+- `commit_id` (string, optional): Commit SHA the review is anchored to. Only used when `comments` is non-empty. Defaults to the PR's current head SHA; any other value is refused by anchor validation.
+- `repo` (string, optional): Repository in `owner/repo` format.
+
+#### `pr_review_draft`
+
+Create or update the viewer's pending review draft on a pull request.
+
+Without a pending review, a non-empty `body` creates the draft with all new comment threads in one GraphQL `addPullRequestReview` mutation; `delete_missing` deletes nothing on create. With an existing draft, mutations run in this order: body update, existing comment updates, new threads, deletions of draft comments not named by `comment_id` when `delete_missing` is `true`. A mutation failure stops at once; the error names the failed operation and draft id and states `stopped without rollback`. After mutations the normalized draft is re-read once and returned; a failed re-read names the draft id and states that writes were applied but verification failed. A no-op returns the current draft with no mutations.
+
+Draft identifiers: `review_id` is the review database id as a string; `comment_id` is the comment database id as a string; normalized `id` is the GraphQL node id; `thread_id` is the GraphQL thread node id.
+
+Preflight before the first mutation: a supplied `review_id` must belong to the pull request, be `PENDING`, and be the viewer's pending review; every update `comment_id` must appear once and be a comment of that draft; update items must not carry anchor fields; new items need `path`, `line`, non-empty `body`, `side` (`LEFT`|`RIGHT`, default `RIGHT`) and `start_line`/`start_side` together; new anchors are validated against the PR head with the validation report and refused when any result is invalid or unknown.
+
+| Target pending review | `body` | `comments` | `delete_missing` | Result |
+|---|---|---|---|---|
+| none | omitted or empty | empty | false | Error: no pending review and nothing to create |
+| none | omitted or empty | non-empty | any | Error: creating a draft requires a non-empty body |
+| none | non-empty | any | any | An update item fails preflight because no pending review holds the comment and nothing is created; otherwise creates the draft with body and new threads (`delete_missing` deletes nothing) |
+| exists | omitted | none changed | false | No-op: no mutations, current draft returned |
+| exists | any | any | any | Updates body only when present and different (empty clears a non-empty body), updates changed comments, adds threads, and deletes comments missing from the input when `delete_missing` is true; a body update on a bodyless draft reaches GitHub and fails with `Could not edit a review with a missing body.` |
+
+Update items require `comment_id` and a non-empty `body`.
+
+```
+Use gh-tooling-write pr_review_draft with number 14642 and body "Draft summary" and comments [{"path": "src/Core/Cart/Calculator.php", "line": 42, "body": "Use strict comparison here."}]
+Use gh-tooling-write pr_review_draft with number 14642 and comments [{"comment_id": "5019260782", "body": "Updated text"}]
+Use gh-tooling-write pr_review_draft with number 14642 and review_id 6462632635 and body "Updated summary"
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, optional): Database id of the pending review draft. Omit to use the existing draft or create one.
+- `body` (string, optional): Review body text. Omit to leave the existing body unchanged; pass an empty string to clear it.
+- `comments` (array, optional): Draft comments. Each item either adds a new thread with `path`, `line`, and `body` (optional `side`, `start_line`, `start_side`) or updates an existing draft comment with `comment_id` and `body`.
+- `delete_missing` (boolean, optional): When `true`, delete draft comments not named by `comment_id` in `comments`. Ignored when creating a new draft. Default: `false`.
+- `repo` (string, optional): Repository in `owner/repo` format.
+
+Limitations: A pending review created without a body cannot receive a body later; creating a draft requires a non-empty body. Clearing a draft body makes later body updates fail until the draft is deleted and recreated. Orphan pending drafts are not cleaned up automatically; a failed later call can leave one, and `pr_review_delete` removes it. Anchor validation covers the PR head only, and file-level threads are not created or validated here.
+
+#### `pr_review_delete`
+
+Delete the viewer's pending review draft on a pull request.
+
+Reads the review on the pull request first and requires state `PENDING`; a review on another pull request or a non-pending review fails before any mutation. Deletes through GraphQL `deletePullRequestReview` and requires a non-null deleted review payload whose node id matches the read. GitHub's refusal, including the 422 for a submitted review, is surfaced. Returns the GraphQL mutation response.
+
+```
+Use gh-tooling-write pr_review_delete with number 14642 and review_id 6462632635
+```
+
+**Parameters:**
+- `number` (integer, required): Pull request number.
+- `review_id` (integer, required): Database id of the pending review to delete.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
 #### `pr_comment`
@@ -746,17 +867,36 @@ Use gh-tooling-write pr_comment with number 14642 and body "CI is green, ready t
 
 #### `pr_review_reply`
 
-Reply to an existing review comment thread. Posts a threaded reply to a prior review comment (by `comment_id`), continuing the same conversation thread. Use `pr_review_submit` to start a new review with inline comments; use this to respond to someone else's existing thread.
+Reply to an existing review comment thread.
+
+With `comment_id`, posts a threaded reply to a submitted review comment through `POST /repos/OWNER/REPO/pulls/N/comments/ID/replies`, continuing that thread. With `thread_id`, replies inside a thread of your pending review: the tool first checks that the thread belongs to your pending review on that pull request, then calls GraphQL `addPullRequestReviewThreadReply` with the pending review id. Pass exactly one of `comment_id` or `thread_id`.
 
 ```
 Use gh-tooling-write pr_review_reply with number 14642 and comment_id 1234567 and body "Fixed in b8f9a8c, thanks for catching this."
+Use gh-tooling-write pr_review_reply with number 14642 and thread_id "PRRT_kwDO..." and body "Pending review reply."
 ```
 
 **Parameters:**
 - `number` (integer, required): Pull request number.
-- `comment_id` (integer, required): ID of the parent review comment to reply to. Obtain from `pr_comments`.
+- `comment_id` (integer, required unless `thread_id` is given): ID of the parent review comment on a submitted thread. Obtain from `pr_comments`.
+- `thread_id` (string, required unless `comment_id` is given): GraphQL node ID of a review thread in your pending review. Obtain from `pr_threads`.
 - `body` (string, required): Reply body text.
 - `repo` (string, optional): Repository in `owner/repo` format.
+
+When `thread_id` resolves to a review thread but no pending review exists, it fails with `thread_id requires a pending review thread; use comment_id for submitted threads`. A thread from another pull request, a submitted thread, or a thread outside the pending review fails before any mutation. A pending-thread reply returns the GraphQL mutation response after requiring a non-null comment payload; a null payload is an error.
+
+#### `pr_thread_set_resolved`
+
+Resolve or unresolve a review thread by its GraphQL node ID. Works for submitted threads and for threads in the viewer's pending review. The response must carry a non-null `thread.id` and `isResolved` equal to the requested value; a mismatch or a null/missing payload is an error. An unknown thread ID surfaces GitHub's `NOT_FOUND` GraphQL error.
+
+```
+Use gh-tooling-write pr_thread_set_resolved with thread_id "PRRT_kwDO..." and resolved true
+Use gh-tooling-write pr_thread_set_resolved with thread_id "PRRT_kwDO..." and resolved false
+```
+
+**Parameters:**
+- `thread_id` (string, required): GraphQL node ID of the review thread. Obtain from `pr_threads`.
+- `resolved` (boolean, required): `true` to resolve the thread, `false` to unresolve it.
 
 #### `comment_edit`
 

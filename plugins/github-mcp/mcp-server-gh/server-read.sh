@@ -39,6 +39,12 @@ _read_gh_config() {
 export GH_DEFAULT_REPO GH_TOOLING_CONFIG_FILE
 
 source "${SCRIPT_DIR}/lib/common.sh"
+source "${SCRIPT_DIR}/lib/graphql.sh"
+source "${SCRIPT_DIR}/lib/review_json.sh"
+source "${SCRIPT_DIR}/lib/pr_anchors.sh"
+source "${SCRIPT_DIR}/lib/review_validate.sh"
+source "${SCRIPT_DIR}/lib/threads.sh"
+source "${SCRIPT_DIR}/lib/review_read.sh"
 source "${SCRIPT_DIR}/lib/pr.sh"
 source "${SCRIPT_DIR}/lib/issue.sh"
 source "${SCRIPT_DIR}/lib/issue_schema.sh"

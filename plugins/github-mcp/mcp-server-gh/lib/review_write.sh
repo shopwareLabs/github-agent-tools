@@ -4,14 +4,16 @@
 
 # Submit a review on a pull request, optionally with inline comments.
 #
-# Two execution paths:
-#   A. No comments          → `gh pr review <num> --approve|--request-changes|--comment [--body ...]`
+# Three execution paths:
+#   review_id            → `gh api repos/.../pulls/<num>/reviews/<id>/events -X POST --input -`
+#                          (submits an existing pending review, optional body override)
+#   A. No comments       → `gh pr review <num> --approve|--request-changes|--comment [--body ...]`
 #   B. With inline comments → `gh api repos/.../pulls/<num>/reviews -X POST --input -`
-#      (commit_id auto-fetched from PR head if not provided)
+#      (anchors validated against the PR head; commit_id defaults to the PR head)
 tool_pr_review_submit() {
     local args="$1"
 
-    local number event body commit_id comments_json repo suppress_errors
+    local number event body commit_id comments_json repo suppress_errors review_id
     number=$(echo "${args}" | jq -r '.number // empty')
     event=$(echo "${args}" | jq -r '.event // "comment"')
     body=$(echo "${args}" | jq -r '.body // empty')
@@ -19,6 +21,7 @@ tool_pr_review_submit() {
     comments_json=$(echo "${args}" | jq -c '.comments // []')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
+    review_id=$(echo "${args}" | jq -r '.review_id // empty')
 
     if [[ -z "${number}" ]]; then
         echo "Error: number is required for pr_review_submit"
@@ -31,16 +34,83 @@ tool_pr_review_submit() {
         return 1
     fi
 
-    if [[ "${event}" == "request_changes" && -z "${body}" ]]; then
-        echo "Error: body is required when event is request_changes"
-        return 1
-    fi
+    local event_upper expected_state
+    case "${event}" in
+        approve)         event_upper="APPROVE"; expected_state="APPROVED" ;;
+        request_changes) event_upper="REQUEST_CHANGES"; expected_state="CHANGES_REQUESTED" ;;
+        comment)         event_upper="COMMENT"; expected_state="COMMENTED" ;;
+    esac
+
+    local comments_count
+    comments_count=$(echo "${comments_json}" | jq 'length')
 
     local effective_repo
     effective_repo=$(_gh_resolve_repo "${repo}")
 
-    local comments_count
-    comments_count=$(echo "${comments_json}" | jq 'length')
+    # Pending review path: review_id identifies an existing PENDING review.
+    if [[ -n "${review_id}" ]]; then
+        _gh_validate_number "${review_id}" "review_id" || return 1
+        if [[ "${comments_count}" -gt 0 ]]; then
+            echo "Error: review_id cannot be combined with comments for pr_review_submit"
+            return 1
+        fi
+        _gh_require_repo "${effective_repo}" || return 1
+        _gh_validate_repo "${effective_repo}" || return 1
+
+        local review_out review_exit=0
+        _gh_command_output review_out \
+            gh api "repos/${effective_repo}/pulls/${number}/reviews/${review_id}" || review_exit=$?
+        if [[ ${review_exit} -ne 0 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || \
+                printf '%s\n' "Error: pr_review_submit: reading review ${review_id} on pull request ${number} failed: ${review_out}"
+            return "${review_exit}"
+        fi
+        local state draft_body
+        state=$(jq -r '.state // ""' <<< "${review_out}" 2>/dev/null) || state=""
+        if [[ "${state}" != "PENDING" ]]; then
+            printf '%s\n' "Error: pr_review_submit: review ${review_id} on pull request ${number} is not PENDING (state: ${state:-missing}); nothing was submitted"
+            return 1
+        fi
+        draft_body=$(jq -r '.body // ""' <<< "${review_out}" 2>/dev/null) || draft_body=""
+
+        local effective_body="${body}"
+        if [[ "${event}" == "request_changes" ]]; then
+            if [[ -z "${effective_body}" ]]; then
+                effective_body="${draft_body}"
+            fi
+            if [[ -z "${effective_body}" ]]; then
+                echo "Error: body is required when event is request_changes"
+                return 1
+            fi
+        fi
+
+        local submit_payload
+        submit_payload=$(jq -nc --arg event "${event_upper}" --arg body "${effective_body}" 'if $body == "" then {event: $event} else {event: $event, body: $body} end')
+
+        local -a cmd=("gh" "api" "repos/${effective_repo}/pulls/${number}/reviews/${review_id}/events" "-X" "POST" "--input" "-")
+        log "INFO" "pr_review_submit (pending): ${cmd[*]}"
+        local __raw __exit=0
+        _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${submit_payload}") || __exit=$?
+        if [[ ${__exit} -ne 0 ]]; then
+            _gh_print_fallback "${args}" && return 0
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        fi
+        local response_state response_id
+        response_state=$(printf '%s' "${__raw}" | jq -r '.state // ""' 2>/dev/null) || response_state=""
+        response_id=$(printf '%s' "${__raw}" | jq -r '.id // empty' 2>/dev/null) || response_id=""
+        if [[ "${response_state}" != "${expected_state}" ]]; then
+            printf '%s\n' "Error: pr_review_submit: review ${review_id} on pull request ${number} returned state ${response_state:-missing} (id: ${response_id:-missing}), expected ${expected_state}: ${__raw}"
+            return 1
+        fi
+        echo "${__raw}"
+        return 0
+    fi
+
+    if [[ "${event}" == "request_changes" && -z "${body}" ]]; then
+        echo "Error: body is required when event is request_changes"
+        return 1
+    fi
 
     # Path A: no inline comments → plain `gh pr review` submit.
     if [[ "${comments_count}" -eq 0 ]]; then
@@ -81,26 +151,46 @@ tool_pr_review_submit() {
         return 1
     fi
 
+    if [[ -n "${commit_id}" ]]; then
+        _gh_validate_sha "${commit_id}" || return 1
+    fi
+
+    # Fetch the PR head and files pages for anchor validation.
+    local fetch_out fetch_exit=0
+    _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}" || fetch_exit=$?
+    if [[ ${fetch_exit} -ne 0 ]]; then
+        if [[ ${fetch_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
+        [[ "${suppress_errors}" == "true" ]] || echo "Error: pr_review_submit: failed to fetch PR head or files for pull request ${number}: ${fetch_out}"
+        return 1
+    fi
+    local head_sha files_pages
+    head_sha=$(printf '%s' "${fetch_out}" | jq -r '.head_sha // empty')
+    files_pages=$(printf '%s' "${fetch_out}" | jq -c '.files_pages // empty')
+
     # Auto-fetch head SHA if commit_id not provided.
     if [[ -z "${commit_id}" ]]; then
-        local fetch_raw fetch_err fetch_exit=0
-        _gh_capture_split fetch_raw fetch_err \
-            gh api "repos/${effective_repo}/pulls/${number}" --jq '.head.sha' || fetch_exit=$?
-        if [[ ${fetch_exit} -ne 0 ]]; then
-            _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || echo "Error: failed to fetch commit_id for PR ${number}: ${fetch_err:-${fetch_raw}}"
-            return 1
-        fi
-        commit_id="${fetch_raw}"
+        commit_id="${head_sha}"
+        _gh_validate_sha "${commit_id}" || return 1
     fi
-    _gh_validate_sha "${commit_id}" || return 1
 
-    local event_upper
-    case "${event}" in
-        approve)         event_upper="APPROVE" ;;
-        request_changes) event_upper="REQUEST_CHANGES" ;;
-        comment)         event_upper="COMMENT" ;;
-    esac
+    local validation_comments
+    validation_comments=$(printf '%s' "${comments_json}" | jq -c --arg commit_id "${commit_id}" '
+        [.[] | {path: .path, line: .line, side: (.side // "RIGHT"),
+                start_line: (.start_line // null), start_side: (.start_side // null),
+                commit_id: $commit_id}]
+    ')
+    local report
+    if ! _gh_pr_anchor_validate report "${head_sha}" "${files_pages}" "${validation_comments}"; then
+        echo "Error: pr_review_submit: ${report}"
+        return 1
+    fi
+    if ! printf '%s' "${report}" | jq -e 'all(.results[]; .status == "valid")' >/dev/null 2>&1; then
+        printf '%s\n' "Error: pr_review_submit: anchor validation refused the comments; nothing was posted: ${report}"
+        return 1
+    fi
+
 
     local review_body
     review_body=$(jq -n \
@@ -166,13 +256,15 @@ tool_pr_comment() {
 }
 
 # Reply to an existing review comment thread.
-# Maps to: POST /repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies
+# comment_id keeps the REST path: POST /repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies
+# thread_id replies inside the viewer's pending review thread through GraphQL.
 tool_pr_review_reply() {
     local args="$1"
 
-    local number comment_id body repo suppress_errors
+    local number comment_id thread_id body repo suppress_errors
     number=$(echo "${args}" | jq -r '.number // empty')
     comment_id=$(echo "${args}" | jq -r '.comment_id // empty')
+    thread_id=$(echo "${args}" | jq -r '.thread_id // empty')
     body=$(echo "${args}" | jq -r '.body // empty')
     repo=$(echo "${args}" | jq -r '.repo // empty')
     suppress_errors=$(echo "${args}" | jq -r '.suppress_errors // false')
@@ -183,11 +275,9 @@ tool_pr_review_reply() {
     fi
     _gh_validate_number "${number}" "number" || return 1
 
-    if [[ -z "${comment_id}" ]]; then
-        echo "Error: comment_id is required for pr_review_reply"
-        return 1
+    if [[ -n "${comment_id}" ]]; then
+        _gh_validate_number "${comment_id}" "comment_id" || return 1
     fi
-    _gh_validate_number "${comment_id}" "comment_id" || return 1
 
     if [[ -z "${body}" ]]; then
         echo "Error: body is required for pr_review_reply"
@@ -198,6 +288,11 @@ tool_pr_review_reply() {
     effective_repo=$(_gh_resolve_repo "${repo}")
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1
+
+    if [[ -n "${thread_id}" ]]; then
+        _gh_review_reply_pending_thread "${effective_repo}" "${number}" "${thread_id}" "${body}" "${args}"
+        return $?
+    fi
 
     local endpoint="repos/${effective_repo}/pulls/${number}/comments/${comment_id}/replies"
     local -a cmd=("gh" "api" "${endpoint}" "-X" "POST" "-f" "body=${body}")
@@ -212,72 +307,6 @@ tool_pr_review_reply() {
     echo "${__raw}"
 }
 
-#######################################
-# Run one gh command for comment_edit and hand back stdout, stderr, and the
-# exit status. Every gh call of the tool goes through here, so a failed call
-# is described one way. stdout and stderr stay apart, so a warning on a
-# successful call never joins the value.
-# Arguments:
-#   $1 name of the caller's variable that receives stdout on success and the
-#      problem text on failure,
-#   $2 name of the caller's variable that receives stderr,
-#   $3... the gh command and its arguments.
-# Outputs:
-#   Nothing on stdout; the results go to the variables named by $1 and $2.
-# Returns:
-#   0 on success; otherwise gh's exit status. The problem text is gh's
-#   stderr, else its stdout (gh api prints an HTTP error's JSON body there),
-#   else "gh failed with exit N and no output".
-#######################################
-_comment_edit_gh() {
-    local __ceh_var="$1" __ceh_err_var="$2"
-    shift 2
-    local __ceh_out __ceh_err __ceh_exit=0
-
-    _gh_capture_split __ceh_out __ceh_err "$@" || __ceh_exit=$?
-    printf -v "${__ceh_err_var}" '%s' "${__ceh_err}"
-    if [[ ${__ceh_exit} -ne 0 ]]; then
-        printf -v "${__ceh_var}" '%s' "${__ceh_err:-${__ceh_out:-gh failed with exit ${__ceh_exit} and no output}}"
-        return "${__ceh_exit}"
-    fi
-    printf -v "${__ceh_var}" '%s' "${__ceh_out}"
-}
-
-#######################################
-# Run one gh api graphql call for comment_edit and classify the result. On top
-# of _comment_edit_gh, an empty stdout, an `errors` field, or stdout that is
-# not JSON each count as a failure. stdout alone is parsed; stderr only
-# explains a failed call, so a warning on a successful call never fails it.
-# Arguments:
-#   $1 name of the caller's variable that receives the result,
-#   $2... the gh command and its arguments.
-# Outputs:
-#   Nothing on stdout; the result goes to the variable named by $1.
-# Returns:
-#   0 with the response JSON in the variable. Otherwise gh's exit status (1
-#   when gh exited 0) with the problem text in the variable.
-#######################################
-_comment_edit_graphql() {
-    local __ceg_var="$1"
-    shift
-    local __ceg_out __ceg_err __ceg_exit=0 __ceg_problem=""
-
-    _comment_edit_gh __ceg_out __ceg_err "$@" || __ceg_exit=$?
-    if [[ ${__ceg_exit} -ne 0 ]]; then
-        __ceg_problem="${__ceg_out}"
-    elif [[ -z "${__ceg_out}" ]]; then
-        __ceg_problem="GitHub returned no output"
-    elif ! __ceg_problem=$(printf '%s' "${__ceg_out}" | jq -r 'if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end' 2>/dev/null); then
-        __ceg_problem="unparseable response: ${__ceg_out}"
-    fi
-
-    if [[ -n "${__ceg_problem}" ]]; then
-        [[ ${__ceg_exit} -ne 0 ]] || __ceg_exit=1
-        printf -v "${__ceg_var}" '%s' "${__ceg_problem}"
-        return "${__ceg_exit}"
-    fi
-    printf -v "${__ceg_var}" '%s' "${__ceg_out}"
-}
 
 #######################################
 # Find a comment in the pending reviews of a PR and return its GraphQL node ID.
@@ -299,9 +328,9 @@ _comment_edit_graphql() {
 # Outputs:
 #   Nothing on stdout; the result goes to the variable named by $1.
 # Returns:
-#   0 with the node ID in the variable. Otherwise gh's exit status, or 1 when
-#   the failure did not come from a gh exit, with the problem text in the
-#   variable.
+#   0 with the node ID in the variable. Otherwise 2 when the GraphQL gh
+#   command failed, 1 when the response was rejected, malformed, or no comment
+#   matched, with the problem text in the variable.
 #######################################
 _comment_edit_find_pending() {
     local __cfp_var="$1" __cfp_repo="$2" __cfp_number="$3" __cfp_id="$4"
@@ -324,7 +353,7 @@ _comment_edit_find_pending() {
           elif $c.pageInfo.hasNextPage == true and $c.pageInfo.endCursor != null then "more\t\($c.pageInfo.endCursor)"
           else "end" end'
 
-    _comment_edit_graphql __cfp_resp gh api graphql \
+    _gh_graphql_request __cfp_resp gh api graphql \
         -f "query=query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { pullRequest(number: \$number) { reviews(states: [PENDING], first: 100) { nodes { id comments(first: 100) { nodes { id fullDatabaseId } pageInfo { hasNextPage endCursor } } } } } } }" \
         -f "owner=${__cfp_repo%%/*}" -f "name=${__cfp_repo##*/}" -F "number=${__cfp_number}" || __cfp_exit=$?
     if [[ ${__cfp_exit} -ne 0 ]]; then
@@ -345,7 +374,7 @@ _comment_edit_find_pending() {
         __cfp_page=$((__cfp_page + 1))
         log "INFO" "comment_edit: next page of comments in pending review ${review_id}"
         __cfp_exit=0
-        _comment_edit_graphql __cfp_resp gh api graphql \
+        _gh_graphql_request __cfp_resp gh api graphql \
             -f "query=query(\$reviewId: ID!, \$cursor: String!) { node(id: \$reviewId) { ... on PullRequestReview { comments(first: 100, after: \$cursor) { nodes { id fullDatabaseId } pageInfo { hasNextPage endCursor } } } } }" \
             -f "reviewId=${review_id}" -f "cursor=${value}" || __cfp_exit=$?
         if [[ ${__cfp_exit} -ne 0 ]]; then
@@ -380,7 +409,8 @@ _comment_edit_find_pending() {
 #   An "Error: ..." message on stdout when the node ID is missing, the query
 #   fails, or the answer is not exactly true.
 # Returns:
-#   0 when the caller wrote it; otherwise gh's exit status from the query, or 1.
+#   0 when the caller wrote it; otherwise 2 when the query's gh command failed,
+#   1 otherwise.
 #######################################
 _comment_edit_check_author() {
     local response="$1" endpoint="$2"
@@ -393,7 +423,7 @@ _comment_edit_check_author() {
 
     log "INFO" "comment_edit: asking whether you wrote ${node_id}"
     # shellcheck disable=SC2016  # GraphQL variable ($id), not a shell var
-    _comment_edit_graphql author_out gh api graphql \
+    _gh_graphql_request author_out gh api graphql \
         -f 'query=query($id: ID!) { node(id: $id) { ... on Comment { viewerDidAuthor } } }' \
         -f "id=${node_id}" || author_exit=$?
     if [[ ${author_exit} -ne 0 ]]; then
@@ -422,8 +452,8 @@ _comment_edit_check_author() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise gh's exit status, or 1 when the
-#   failure did not come from a gh exit.
+#   0 when the comment was edited; otherwise 2 when a gh command failed, 1
+#   otherwise.
 #######################################
 _comment_edit_pending_edit() {
     local repo="$1" number="$2" comment_id="$3" body="$4" not_found_note="$5"
@@ -437,7 +467,7 @@ _comment_edit_pending_edit() {
     fi
 
     log "INFO" "comment_edit: pending-review mutation for ${pending_node_id}"
-    _comment_edit_graphql mutation gh api graphql \
+    _gh_graphql_request mutation gh api graphql \
         -f "query=mutation(\$id: ID!, \$body: String!) { updatePullRequestReviewComment(input: {pullRequestReviewCommentId: \$id, body: \$body}) { pullRequestReviewComment { url } } }" \
         -f "id=${pending_node_id}" -f "body=${body}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
@@ -472,8 +502,9 @@ _comment_edit_pending_edit() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise gh's exit status, or 1 when the
-#   failure did not come from a gh exit.
+#   0 when the comment was edited; otherwise 2 when the author-check or a
+#   pending-review GraphQL command failed, the failed REST call's exit status,
+#   or 1 when the failure did not come from a gh exit.
 #######################################
 tool_comment_edit() {
     local args="$1"
@@ -548,14 +579,14 @@ tool_comment_edit() {
         return 1
     fi
 
-    local __out __err __exit=0
+    local __out __exit=0
 
     log "INFO" "comment_edit: GET ${endpoint}"
-    _comment_edit_gh __out __err gh api "${endpoint}" || __exit=$?
+    _gh_command_output __out gh api "${endpoint}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         # Only an inline comment can still be edited: REST answers 404 for a
         # comment inside the caller's unsubmitted review.
-        if [[ -n "${review_comment_id}" && "${__err}" == *"(HTTP 404)"* ]]; then
+        if [[ -n "${review_comment_id}" && "${__out}" == *"(HTTP 404)"* ]]; then
             _comment_edit_pending_edit "${repo}" "${number}" "${review_comment_id}" "${body}" \
                 "GET ${endpoint} returned 404 (not found, or no access to the repository)"
             return $?
@@ -580,7 +611,7 @@ tool_comment_edit() {
     fi
 
     log "INFO" "comment_edit: ${method} ${endpoint}"
-    _comment_edit_gh __out __err gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
+    _gh_command_output __out gh api "${endpoint}" -X "${method}" -f "body=${body}" --jq ".html_url // empty" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         echo "Error: comment_edit: ${method} ${endpoint} failed: ${__out}"
         return "${__exit}"

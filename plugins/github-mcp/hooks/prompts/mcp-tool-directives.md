@@ -7,7 +7,7 @@ Each tool's input schema is the contract. Read the schema for the tool you're ca
 Repository selection (PR / issue / search / commit / repo tools): pass `repo` (owner/repo), `repository` (owner/repo, alias of `repo`), or `owner`+`repo` (split form, `repo` is the bare name). Repo browsing tools also accept `url`. Inside a git clone, `repo` may be omitted; outside a git repo you must pass one explicitly.
 
 ## Read (gh-tooling)
-PRs: pr_view, pr_diff, pr_list, pr_checks, pr_comments, pr_reviews, pr_files, pr_commits
+PRs: pr_view, pr_diff, pr_list, pr_checks, pr_comments, pr_reviews, pr_review_view, pr_files, pr_commits, pr_review_validate, pr_threads
 Issues: issue_view, issue_list, issue_schema
 CI: run_view, run_list, run_logs, workflow_jobs, job_view, job_logs, job_annotations
 Commits: commit_pulls

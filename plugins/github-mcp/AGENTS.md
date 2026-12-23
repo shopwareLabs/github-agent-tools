@@ -52,14 +52,22 @@ plugins/github-mcp/
     ├── tools-empty.json               # Tools list the write server reports while enable_write_server is false
     ├── mcp-gh-tooling.schema.json     # JSON Schema for .mcp-gh-tooling.json
     └── lib/
-        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── common.sh                  # _load_gh_config(), _gh_validate_number/repo/sha(), _gh_resolve_repo(), _gh_require_issue(), _gh_capture_split(), _gh_run_split(), _gh_command_output(), _gh_validate_jq_filter(), _gh_post_process(), _gh_parse_github_url(), _gh_validate_path(), _gh_download_file(), _gh_resolve_owner_repo()
+        ├── graphql.sh                 # _gh_graphql_request() (GraphQL error detection for both servers)
+        ├── review_json.sh             # _gh_normalize_rest_review(), _gh_normalize_graphql_review(), _gh_normalize_rest_review_comment(), _gh_normalize_graphql_review_thread()
+        ├── pr_anchors.sh               # _gh_pr_anchor_fetch(), _gh_pr_anchor_validate(), _gh_pr_anchor_parse_patch()
+        ├── review_validate.sh          # tool_pr_review_validate()
+        ├── review_read.sh              # tool_pr_review_view()
+        ├── threads.sh                 # _gh_threads_fetch_raw(), _gh_threads_complete_comments(), tool_pr_threads()
+        ├── threads_write.sh           # tool_pr_thread_set_resolved(), _gh_review_reply_pending_thread()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
         ├── pr_write.sh                # tool_pr_create/edit/ready/merge/close/reopen()
         ├── issue.sh                   # tool_issue_view(), tool_issue_list()
         ├── issue_schema.sh            # tool_issue_schema() (org issue types + issue fields, name filters)
         ├── issue_write.sh             # tool_issue_create/edit/close/reopen/comment()
         ├── issue_schema_write.sh      # tool_issue_type_set(), tool_issue_field_set() (name-to-ID resolution, PUT replace)
-        ├── review_write.sh            # tool_pr_review_submit(), tool_pr_comment(), tool_pr_review_reply(), tool_comment_edit()
+        ├── review_write.sh            # tool_pr_review_submit() (one-shot and pending review_id paths), tool_pr_comment(), tool_pr_review_reply(), tool_comment_edit()
+        ├── review_draft.sh            # tool_pr_review_draft(), tool_pr_review_delete(), pending draft read and anchor validation helpers
         ├── run.sh                     # tool_run_view(), tool_run_list(), tool_run_logs(), tool_workflow_jobs()
         ├── job.sh                     # tool_job_view(), tool_job_logs(), tool_job_annotations()
         ├── commit.sh                  # tool_commit_pulls()
@@ -256,7 +264,12 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `write_tools_issue_schema.bats` | `issue_type_set` and `issue_field_set` name resolution and value checks, the pull request refusal, and a failed lookup |
 | `write_tools_pr.bats` | `pr_create`/`edit`/`ready`/`merge`/`close`/`reopen` parameter handling |
 | `write_tools_project.bats` | `project_item_add` and `project_status_set` project name resolution, including projects past gh's default limit of 30; the `gh project item-edit` arguments `project_status_set` passes; for both tools the pull request refusal and a failed lookup |
-| `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `comment_edit`'s URL forms and rejections |
+| `write_tools_review.bats` | `pr_review_submit`/`pr_comment`/`pr_review_reply`/`comment_edit` parameter handling and REST payloads, including `pr_review_submit` anchor validation and `comment_edit`'s URL forms and rejections |
+| `review_common.bats` | REST and GraphQL review/thread JSON normalizers: anchors, ids as strings, single-line `startLine` quirk, outdated threads, false state, and the shared review shape |
+| `review_validate.bats` | Anchor validation helper and `pr_review_validate`: file patch parsing, range checks, missing/unparsable patches, files pagination and cap, and tool fetch errors |
+| `review_read.bats` | `pr_review_view` pending GraphQL read with `PENDING` comment filtering, submitted REST read with paginated PR-wide comments, PR-scoped lookup failures, and the comment pagination cap |
+| `review_draft.bats` | `pr_review_draft` creation and update lifecycle, the draft state table, ownership and input preflights, mid-way and verification failures, `pr_review_delete`, and the pending-review `review_id` path of `pr_review_submit` |
+| `thread_tools.bats` | `pr_threads` pagination/normalization/caps, `pr_thread_set_resolved` response checks, and `pr_review_reply` pending-thread preflight and GraphQL path |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |
 | `pi/index.test.ts` | The extension's event handlers on a fake pi: the `github_mcp` section from session-start output (malformed output and non-zero exits add none), and which `bash` and `api_read` calls the gates block or let through |
 

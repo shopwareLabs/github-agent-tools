@@ -107,11 +107,14 @@ These settings apply to `.claude/settings.local.json` in Claude Code. Skip this 
 ### PR reviews and comments
 - **Recommended**: ask
 - **Optional**: Yes (skip if `enable_write_server` is `false` or the user declined to enable the write server in Phase 3)
-- **Description**: Posting PR reviews (with optional inline code comments), top-level PR comments, threaded replies to review comments, and editing an existing comment. Lower-risk than PR lifecycle changes but still visible to other contributors.
+- **Description**: Posting PR reviews (with optional inline code comments), managing pending review drafts, top-level PR comments, threaded replies to review comments, resolving review threads, and editing an existing comment. Lower-risk than PR lifecycle changes but still visible to other contributors.
 - **Patterns**:
   - `mcp__plugin_github-mcp_gh-tooling-write__pr_review_submit`
+  - `mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft`
+  - `mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete`
   - `mcp__plugin_github-mcp_gh-tooling-write__pr_comment`
   - `mcp__plugin_github-mcp_gh-tooling-write__pr_review_reply`
+  - `mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved`
   - `mcp__plugin_github-mcp_gh-tooling-write__comment_edit`
 
 ### Issue write tools

@@ -693,10 +693,12 @@ bats_test_function \
     -- gh_api_edit_blocks \
     "gh api -X PUT repos/shopware/shopware/pulls/14642/reviews/777 -f body=x"
 
+# Fails when the single-review read route falls through unblocked or suggests another tool.
 bats_test_function \
-    --description "allows gh api .../pulls/N/reviews/ID -X GET with block_api_commands (no dedicated single-review tool)" \
-    -- gh_api_hook_allows \
-    "gh api repos/shopware/shopware/pulls/14642/reviews/777 -X GET"
+    --description "blocks gh api .../pulls/N/reviews/ID -X GET → suggests pr_review_view" \
+    -- gh_api_hook_blocks \
+    "gh api repos/shopware/shopware/pulls/14642/reviews/777 -X GET" \
+    "pr_review_view"
 
 bats_test_function \
     --description "blocks gh api .../pulls/N/files → suggests pr_files" \
@@ -776,11 +778,13 @@ bats_test_function \
     assert_success
 }
 
-@test "allows gh api .../pulls/N/reviews/ID/comments with block_api_commands (no dedicated tool)" {
-    # Fails if the reviews pattern matches by prefix and blocks the comments of one review.
+@test "blocks gh api .../pulls/N/reviews/ID/comments with block_api_commands → suggests pr_review_view" {
+    # Fails when the review-scoped comments route falls through unblocked or routes to pr_reviews.
     setup_config "gh-tooling" '{"enforce_mcp_tools": true, "block_api_commands": true}'
     run_hook "check-gh-tools.sh" "gh api repos/shopware/shopware/pulls/14642/reviews/777/comments --paginate"
-    assert_success
+    assert_failure 2
+    assert_output --partial "pr_review_view"
+    refute_output --partial "pr_reviews"
 }
 
 bats_test_function \

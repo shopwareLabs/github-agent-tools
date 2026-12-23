@@ -60,6 +60,34 @@ setup() {
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' '{"fields":[{"id":"PVTF_title","name":"Title","type":"ProjectV2Field"}],"totalCount":1}'
                 return 0 ;;
+            "api repos/shopware/shopware/pulls/1 --jq .head.sha")
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' "${COMMIT_ID}"
+                return 0 ;;
+            *"/pulls/1/files?per_page=100&page=1"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '[{"filename":"a.txt","patch":"@@ -0,0 +1 @@\n+x"}]'
+                return 0 ;;
+            *"reviews(states: [PENDING]"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"data":{"repository":{"pullRequest":{"id":"PR_1","headRefOid":"0123456789abcdef0123456789abcdef01234567","reviews":{"nodes":[{"id":"PRR_pending","fullDatabaseId":"6462632635","state":"PENDING","body":"draft","commit":{"oid":"0123456789abcdef0123456789abcdef01234567"},"url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","author":{"login":"me"}}]}}}}}'
+                return 0 ;;
+            *"reviewThreads(first: 100"*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}'
+                return 0 ;;
+            "api repos/shopware/shopware/pulls/1/reviews/6462632635")
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft"}'
+                return 0 ;;
+            *"deletePullRequestReview("*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"data":{"deletePullRequestReview":{"pullRequestReview":{"id":"PRR_pending","state":"PENDING"}}}}'
+                return 0 ;;
+            *"resolveReviewThread("*)
+                printf '%s\n' "${GH_STUB_STDERR}" >&2
+                printf '%s\n' '{"data":{"resolveReviewThread":{"thread":{"id":"PRRT_1","isResolved":true}}}}'
+                return 0 ;;
         esac
         gh_stub_respond
     }
@@ -78,6 +106,15 @@ assert_read_leaves_out_stderr() {
     run "${fn}" "${args}"
     assert_success
     assert_output "${expected}"
+}
+
+assert_json_leaves_out_stderr() {
+    local fn="$1" args="$2" filter="$3"
+    GH_STUB_STDERR="${HINT}"
+    run "${fn}" "${args}"
+    assert_success
+    run jq -e "${filter}" <<< "${output}"
+    assert_success
 }
 
 _read_pr_view()            { assert_read_leaves_out_stderr tool_pr_view '{"number":1,"fields":"title","jq_filter":".title"}' '{"title":"t"}' '"t"'; }
@@ -118,6 +155,12 @@ _read_search_commits()     { assert_read_leaves_out_stderr tool_search_commits '
 _read_search_discussions() { assert_read_leaves_out_stderr tool_search_discussions '{"search":"x"}' '{"data":{"search":{"nodes":[]}}}' '[]'; }
 _read_commit_pulls()       { assert_read_leaves_out_stderr tool_commit_pulls '{"sha":"abcdef1"}' '[]' '[]'; }
 _read_api_read()           { assert_read_leaves_out_stderr tool_api_read '{"endpoint":"repos/shopware/shopware/pulls/1"}' '[]' '[]'; }
+# Fails when pr_threads includes gh's stderr notice in its successful output.
+_read_pr_threads()        { assert_read_leaves_out_stderr tool_pr_threads '{"number":1}' '' '[]'; }
+# Fails when pr_review_view includes gh's stderr notice in its successful output.
+_read_pr_review_view()    { assert_json_leaves_out_stderr tool_pr_review_view '{"number":1}' '.review_id == "6462632635" and .state == "PENDING" and .comments == []'; }
+# Fails when pr_review_validate includes gh's stderr notice in its successful output.
+_read_pr_review_validate() { assert_json_leaves_out_stderr tool_pr_review_validate '{"number":1,"comments":[{"path":"a.txt","line":1}]}' '.results[0].status == "valid"'; }
 
 bats_test_function --description "pr_view: fields and jq_filter apply to stdout while gh prints a stderr notice" -- _read_pr_view
 bats_test_function --description "pr_diff: success leaves gh's stderr out"                -- _read_pr_diff
@@ -151,6 +194,9 @@ bats_test_function --description "search_commits: success leaves gh's stderr out
 bats_test_function --description "search_discussions: success leaves gh's stderr out"     -- _read_search_discussions
 bats_test_function --description "commit_pulls: success leaves gh's stderr out"           -- _read_commit_pulls
 bats_test_function --description "api_read: success leaves gh's stderr out"               -- _read_api_read
+bats_test_function --description "pr_threads: success leaves gh's stderr out"               -- _read_pr_threads
+bats_test_function --description "pr_review_view: success leaves gh's stderr out"           -- _read_pr_review_view
+bats_test_function --description "pr_review_validate: success leaves gh's stderr out"        -- _read_pr_review_validate
 
 @test "api_read: success with empty stdout leaves gh's stderr out" {
     GH_STUB_STDERR="${HINT}"
@@ -233,6 +279,26 @@ _write_stdout_batched_review() { _write_batched_review assert_write_leaves_out_s
 _write_stderr_batched_review() { _write_batched_review assert_write_returns_stderr; }
 bats_test_function --description "pr_review_submit with comments: success with stdout leaves gh's stderr out" -- _write_stdout_batched_review
 bats_test_function --description "pr_review_submit with comments: success with empty stdout returns gh's stderr" -- _write_stderr_batched_review
+
+
+# Fails when pr_review_draft includes gh's stderr notice in its successful output.
+_write_stdout_pr_review_draft() {
+    assert_json_leaves_out_stderr tool_pr_review_draft '{"number":1,"body":"draft"}' '.review_id == "6462632635" and .body == "draft"'
+}
+
+# Fails when pr_review_delete includes gh's stderr notice in its successful output.
+_write_stdout_pr_review_delete() {
+    assert_json_leaves_out_stderr tool_pr_review_delete '{"number":1,"review_id":"6462632635"}' '.data.deletePullRequestReview.pullRequestReview.id == "PRR_pending"'
+}
+
+# Fails when pr_thread_set_resolved includes gh's stderr notice in its successful output.
+_write_stdout_pr_thread_set_resolved() {
+    assert_json_leaves_out_stderr tool_pr_thread_set_resolved '{"thread_id":"PRRT_1","resolved":true}' '.data.resolveReviewThread.thread.isResolved == true'
+}
+
+bats_test_function --description "pr_review_draft: success with stdout leaves gh's stderr out" -- _write_stdout_pr_review_draft
+bats_test_function --description "pr_review_delete: success with stdout leaves gh's stderr out" -- _write_stdout_pr_review_delete
+bats_test_function --description "pr_thread_set_resolved: success with stdout leaves gh's stderr out" -- _write_stdout_pr_thread_set_resolved
 
 @test "api: a GET request with empty stdout leaves gh's stderr out" {
     GH_STUB_STDERR="${HINT}"

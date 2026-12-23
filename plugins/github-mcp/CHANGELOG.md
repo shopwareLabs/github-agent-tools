@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `pr_review_validate` read tool and shared anchor validation helpers in
+  `mcp-server-gh/lib/pr_anchors.sh`. The tool reads the PR head and every files page
+  (100 per page, up to 30 pages) and returns one validation result per candidate comment.
+  Missing patches, unparsable hunks, absent paths at the 3000-file cap, and a `commit_id`
+  other than the PR head report `unknown`, so paths beyond the cap are not called invalid.
+  Multi-line ranges check endpoints only.
+- `pr_threads` read tool returning normalized review threads, including threads in the
+  viewer's pending review. Thread pages and each thread's comments page separately at
+  100 per page with a 50-page cap per connection; a connection that still reports more
+  at the cap fails instead of returning a truncated list. File-level threads carry null
+  line anchors.
+- `pr_thread_set_resolved` write tool resolving or unresolving a thread by GraphQL node ID.
+  It requires a non-null thread payload and an `isResolved` value matching the request,
+  and surfaces GitHub's `NOT_FOUND` error for an unknown thread. Pending review threads
+  resolve and unresolve through the same tool.
+- `pr_review_reply` accepts `thread_id` for a pending review thread. It preflights that the
+  thread belongs to the viewer's pending review for that pull request, then adds the reply
+  through GraphQL `addPullRequestReviewThreadReply` with the pending review ID; `comment_id`
+  keeps the REST path for submitted threads.
+- `pr_review_view` read tool returning one normalized review with its inline comments.
+  Without `review_id` it reads the viewer's pending review and fails when none exists.
+  Pending reviews read comments through GraphQL `reviewThreads` filtered to state
+  `PENDING`; submitted reviews read the review through the PR-scoped REST endpoint and
+  its comments from paginated PR-wide `GET /pulls/N/comments` (100 per page, 50-page
+  cap) filtered by `pull_request_review_id`. A review-scoped REST comments read is not
+  used because it returns null anchors. The opt-in `block_api_commands` gh hook and the
+  `api_read`/`api` rules route `pulls/N/reviews/ID` and `pulls/N/reviews/ID/comments` to
+  `pr_review_view`.
+- `pr_review_draft` write tool creating or updating the viewer's pending review draft
+  on a pull request. Without a pending review it creates one with its body and all new
+  threads in a single GraphQL `addPullRequestReview` mutation; a new draft requires a
+  non-empty body. With an existing draft, mutations run in order: body update, existing
+  comment updates, new threads, and deletions of comments missing from the input when
+  `delete_missing` is true. Preflight checks the PR-scoped draft, pending state, comment
+  ids, input shape, and new anchors before the first mutation. A failed mutation stops
+  without rollback; the re-read after writes is returned, and a failed re-read reports
+  that writes were applied. A pending review created without a body cannot receive a
+  body later; a body update reaches GitHub and fails with `Could not edit a review with
+  a missing body.` Clearing a draft body makes later body updates fail until the draft
+  is deleted and recreated. Orphan pending drafts are not cleaned up automatically;
+  `pr_review_delete` removes one.
+- `pr_review_delete` write tool deleting a pending review through GraphQL
+  `deletePullRequestReview`. It requires a pending review on the pull request and a
+  non-null deleted review payload with the requested node id; GitHub's refusal of a
+  submitted review is surfaced.
+- `pr_review_submit` accepts `review_id` to submit an existing pending review through
+  `POST /pulls/N/reviews/ID/events`, with an optional body override. `request_changes`
+  requires a non-empty effective body from the argument or the draft; the response must
+  carry the event's expected state. `review_id` cannot be combined with `comments`.
+  With `comments`, every new anchor is validated against the PR head before posting;
+  invalid or unknown anchors and a non-head `commit_id` are refused with the validation
+  report and no POST; previously a non-head `commit_id` was passed through.
+- The `api` tool blocking rules route `POST pulls/N/reviews/ID/events` and GraphQL
+  `submitPullRequestReview` to `pr_review_submit`, `DELETE pulls/N/reviews/ID` and
+  `deletePullRequestReview` to `pr_review_delete`, and GraphQL `addPullRequestReview` and
+  `addPullRequestReviewThread` to `pr_review_draft`; `POST pulls/N/reviews` routes to
+  `pr_review_draft` or `pr_review_submit`.
+
 ## [7.1.0] - 2026-12-22
 
 ### Added
