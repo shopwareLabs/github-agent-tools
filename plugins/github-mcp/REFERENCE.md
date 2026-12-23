@@ -13,7 +13,7 @@ All gh-tooling MCP tools accept these parameters:
 | `suppress_errors` | boolean | `false` | Hides gh's error text. A failed call still returns an error result.      |
 | `fallback`        | string  | --      | Return this text (successfully) when the gh command fails               |
 
-Use `fallback: ""` to return a successful result with no text when a `gh` call fails. A value such as `"-n"` is returned as text, not read as an option, and no newline is added. When both options apply to the same failure, `fallback` takes precedence. An invalid argument or a lookup that finds no match stays an error even when `fallback` is set, for example an unknown issue type, a project title that matches no project, or an invalid org argument.
+Use `fallback: ""` to return a successful result with no text when a `gh` call fails. A value such as `"-n"` is returned as text, not read as an option, and no newline is added. When both options apply to the same failure, `fallback` takes precedence. An invalid argument or a lookup that finds no match stays an error even when `fallback` is set, for example an unknown issue type, a project title that matches no project, or an invalid org argument. A GraphQL `errors` payload, malformed or empty output, and a pagination cap stay errors even when `fallback` is set; only a failed `gh` command uses `fallback`.
 
 A successful call builds its result from what `gh` prints on stdout. Notices `gh` prints on stderr, such as its hint to listen for pull request events instead of polling, are left out, so they never reach a `jq_filter`.
 
@@ -815,7 +815,7 @@ Preflight before the first mutation: a supplied `review_id` must belong to the p
 |---|---|---|---|---|
 | none | omitted or empty | empty | false | Error: no pending review and nothing to create |
 | none | omitted or empty | non-empty | any | Error: creating a draft requires a non-empty body |
-| none | non-empty | any | any | Creates the draft with body and new threads; an update item errors because no pending review holds the comment; `delete_missing` deletes nothing |
+| none | non-empty | any | any | An update item fails preflight because no pending review holds the comment and nothing is created; otherwise creates the draft with body and new threads (`delete_missing` deletes nothing) |
 | exists | omitted | none changed | false | No-op: no mutations, current draft returned |
 | exists | any | any | any | Updates body only when present and different (empty clears a non-empty body), updates changed comments, adds threads, and deletes comments missing from the input when `delete_missing` is true; a body update on a bodyless draft reaches GitHub and fails with `Could not edit a review with a missing body.` |
 
@@ -883,7 +883,7 @@ Use gh-tooling-write pr_review_reply with number 14642 and thread_id "PRRT_kwDO.
 - `body` (string, required): Reply body text.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
-When no pending review exists, `thread_id` fails with `thread_id requires a pending review thread; use comment_id for submitted threads`. A thread from another pull request, a submitted thread, or a thread outside the pending review fails before any mutation. A pending-thread reply returns the GraphQL mutation response after requiring a non-null comment payload; a null payload is an error.
+When `thread_id` resolves to a review thread but no pending review exists, it fails with `thread_id requires a pending review thread; use comment_id for submitted threads`. A thread from another pull request, a submitted thread, or a thread outside the pending review fails before any mutation. A pending-thread reply returns the GraphQL mutation response after requiring a non-null comment payload; a null payload is an error.
 
 #### `pr_thread_set_resolved`
 

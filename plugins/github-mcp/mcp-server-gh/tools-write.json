@@ -690,7 +690,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit)."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false
@@ -722,7 +722,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit)."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false
@@ -898,7 +898,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit)."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false
@@ -926,7 +926,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit)."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           }
         },
         "additionalProperties": false

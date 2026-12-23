@@ -548,7 +548,7 @@ assert_stdin_jq() {
 }
 
 @test "pr_review_draft with a matching review_id updates that draft" {
-    # Fails when a matching review_id is ignored or the wrong draft is mutated.
+    # Fails when the wrong draft is updated or the new body is not sent.
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
     GH_STUB_PENDING_FINAL_OUTPUT=$(pending_review_response "6462632635" "new body")
     GH_STUB_UPDATE_REVIEW_OUTPUT=$(update_review_success_output)

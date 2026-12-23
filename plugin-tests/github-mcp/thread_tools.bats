@@ -231,6 +231,11 @@ basic_thread() {
     run tool_pr_threads '{"number": 1}'
     assert_failure
     assert_output --partial "unexpected response from GitHub for a review thread"
+
+    GH_STUB_THREADS_FIRST_OUTPUT='{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"endCursor":null}}}}}}'
+    run tool_pr_threads '{"number": 1}'
+    assert_failure
+    assert_output --partial "unexpected response from GitHub for review threads page 1"
 }
 
 @test "pr_thread_set_resolved resolves a thread and returns the mutation response" {
@@ -377,6 +382,18 @@ basic_thread() {
     run tool_pr_threads '{"number": 1, "fallback": "threads unavailable"}'
     assert_success
     assert_output "threads unavailable"
+}
+
+@test "pr_threads ignores fallback when the thread query returns GraphQL errors with a nonzero gh exit" {
+    # Fails when a GraphQL errors payload from a failed gh command returns fallback text as success.
+    GH_STUB_THREADS_FIRST_OUTPUT='{"errors":[{"message":"Could not resolve to a Repository"}]}'
+    GH_STUB_GRAPHQL_EXIT=1
+    GH_STUB_GRAPHQL_STDERR="gh: GraphQL: Could not resolve to a Repository"
+
+    run tool_pr_threads '{"number": 1, "fallback": "threads unavailable"}'
+    assert_failure
+    assert_output --partial "review threads query failed: GraphQL errors"
+    refute_output --partial "threads unavailable"
 }
 
 @test "pr_thread_set_resolved ignores fallback when GitHub returns NOT_FOUND" {

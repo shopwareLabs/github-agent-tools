@@ -405,7 +405,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit). When provided, the tool always succeeds and the fallback text is returned instead of the error."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           },
           "owner": {
             "type": "string",
@@ -455,7 +455,7 @@
           },
           "fallback": {
             "type": "string",
-            "description": "Text to return if the gh command fails (non-zero exit). When provided, the tool always succeeds and the fallback text is returned instead of the error."
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
           },
           "owner": {
             "type": "string",

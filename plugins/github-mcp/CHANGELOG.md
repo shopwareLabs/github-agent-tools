@@ -60,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carry the event's expected state. `review_id` cannot be combined with `comments`.
   With `comments`, every new anchor is validated against the PR head before posting;
   invalid or unknown anchors and a non-head `commit_id` are refused with the validation
-  report and no POST.
+  report and no POST; previously a non-head `commit_id` was passed through.
 - The `api` tool blocking rules route `POST pulls/N/reviews/ID/events` and GraphQL
   `submitPullRequestReview` to `pr_review_submit`, `DELETE pulls/N/reviews/ID` and
   `deletePullRequestReview` to `pr_review_delete`, and GraphQL `addPullRequestReview` and
