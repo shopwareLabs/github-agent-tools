@@ -12,7 +12,7 @@
 #
 
 # Prevent direct execution
-if [ "${BASH_SOURCE[0]}" == "${0}" ]; then
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   echo "Error: This is a library file and should be sourced, not executed directly." >&2
   exit 1
 fi

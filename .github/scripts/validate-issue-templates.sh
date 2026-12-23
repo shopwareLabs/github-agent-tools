@@ -64,7 +64,7 @@ validate_dropdown() {
 
   # Sort expected options
   local sorted_expected=()
-  if [ ${#expected_options[@]} -gt 0 ]; then
+  if [[ ${#expected_options[@]} -gt 0 ]]; then
     while IFS= read -r line; do
       sorted_expected+=("$line")
     done < <(printf '%s\n' "${expected_options[@]}" | sort)
@@ -74,7 +74,7 @@ validate_dropdown() {
   local current_str="${current_options[*]-}"
   local expected_str="${sorted_expected[*]-}"
 
-  if [ "$current_str" == "$expected_str" ]; then
+  if [[ "$current_str" == "$expected_str" ]]; then
     log_success "$(basename "$file"):$dropdown_id is up-to-date"
     return 0
   else
@@ -82,7 +82,7 @@ validate_dropdown() {
     filename=$(basename "$file")
     log_error "$filename:$dropdown_id is outdated"
 
-    if [ "$GITHUB_ACTIONS_MODE" == true ]; then
+    if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
       # GitHub Actions: Show detailed diff as error annotation
       echo "::error file=$file,title=Outdated dropdown '$dropdown_id'::Found ${#current_options[@]} options, expected ${#sorted_expected[@]}. Run '.github/scripts/update-issue-templates.sh' to update."
 
@@ -94,12 +94,12 @@ validate_dropdown() {
       for opt in "${sorted_expected[@]}"; do
         local found=false
         for curr_opt in "${current_options[@]}"; do
-          if [ "$opt" == "$curr_opt" ]; then
+          if [[ "$opt" == "$curr_opt" ]]; then
             found=true
             break
           fi
         done
-        if [ "$found" == false ]; then
+        if [[ "$found" == false ]]; then
           missing_options+=("$opt")
         fi
       done
@@ -108,23 +108,23 @@ validate_dropdown() {
       for opt in "${current_options[@]}"; do
         local found=false
         for exp_opt in "${sorted_expected[@]}"; do
-          if [ "$opt" == "$exp_opt" ]; then
+          if [[ "$opt" == "$exp_opt" ]]; then
             found=true
             break
           fi
         done
-        if [ "$found" == false ]; then
+        if [[ "$found" == false ]]; then
           extra_options+=("$opt")
         fi
       done
 
       # Report missing options
-      if [ ${#missing_options[@]} -gt 0 ]; then
+      if [[ ${#missing_options[@]} -gt 0 ]]; then
         echo "::warning file=$file::Missing ${#missing_options[@]} option(s) in dropdown '$dropdown_id': ${missing_options[*]}"
       fi
 
       # Report extra options
-      if [ ${#extra_options[@]} -gt 0 ]; then
+      if [[ ${#extra_options[@]} -gt 0 ]]; then
         echo "::warning file=$file::Extra ${#extra_options[@]} option(s) in dropdown '$dropdown_id': ${extra_options[*]}"
       fi
     else
@@ -249,11 +249,11 @@ main() {
   validate_mcp_issue_template || ((failed++))
   validate_other_component_template || ((failed++))
 
-  if [ $failed -eq 0 ]; then
+  if [[ $failed -eq 0 ]]; then
     log_success "All issue template dropdowns are up-to-date!"
 
     # GitHub Actions: Set output for downstream jobs
-    if [ "$GITHUB_ACTIONS_MODE" == true ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
+    if [[ "$GITHUB_ACTIONS_MODE" == true ]] && [[ -n "${GITHUB_OUTPUT:-}" ]]; then
       echo "templates-status=up-to-date" >> "$GITHUB_OUTPUT"
       echo "templates-outdated=0" >> "$GITHUB_OUTPUT"
     fi
@@ -263,15 +263,15 @@ main() {
     log_info "Run '.github/scripts/update-issue-templates.sh' to update templates"
 
     # GitHub Actions: Set output and create job summary
-    if [ "$GITHUB_ACTIONS_MODE" == true ]; then
+    if [[ "$GITHUB_ACTIONS_MODE" == true ]]; then
       # Set output variables if available
-      if [ -n "${GITHUB_OUTPUT:-}" ]; then
+      if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
         echo "templates-status=outdated" >> "$GITHUB_OUTPUT"
         echo "templates-outdated=$failed" >> "$GITHUB_OUTPUT"
       fi
 
       # Create job summary if available
-      if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
         {
           echo "## ❌ Issue Template Validation Failed"
           echo ""

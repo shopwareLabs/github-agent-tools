@@ -74,8 +74,8 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     run tool_issue_type_set '{"number": 19952, "type": "Bogus"}'
     assert_failure
     assert_output --partial "Available types: Bug, Improvement"
-    [ ! -f "${GH_ARGS_FILE}" ]
-    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]]
 }
 
 @test "issue_type_set requires the type key" {
@@ -130,8 +130,8 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     run tool_issue_field_set '{"number": 19952, "values": {"Prioriti": "High"}}'
     assert_failure
     assert_output --partial "Available fields: Priority, Start date, Points, Owner"
-    [ ! -f "${GH_ARGS_FILE}" ]
-    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]]
 }
 
 @test "issue_field_set rejects an unknown single-select option" {
@@ -218,12 +218,12 @@ body() { jq -c "$1" "${GH_BODY_FILE}"; }
     run tool_issue_field_set '{"number": 19952, "values": null}'
     assert_failure
     assert_output --partial "must be an object"
-    [ ! -f "${GH_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
 
     run tool_issue_field_set '{"number": 19952, "values": []}'
     assert_failure
     assert_output --partial "must be an object"
-    [ ! -f "${GH_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
 }
 
 @test "issue_field_set rejects non-string elements in a multi-select array" {
@@ -314,8 +314,8 @@ _stub_gh_failing_org_lookup() {
     run tool_issue_field_set '{"number": 19952, "values": {"Priority": "High", "priority": "Low"}}'
     assert_failure
     assert_output --partial "name the same issue field"
-    [ ! -f "${GH_ARGS_FILE}" ]
-    [ ! -f "${GH_LOOKUP_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
+    [[ ! -f "${GH_LOOKUP_ARGS_FILE}" ]]
 }
 
 # ============================================================================

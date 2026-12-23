@@ -157,7 +157,7 @@ setup() {
     run tool_issue_schema '{"org": "../../repos/victim/private"}'
     assert_failure
     assert_output --partial "invalid organization"
-    [ ! -f "${GH_ARGS_FILE}" ]
+    [[ ! -f "${GH_ARGS_FILE}" ]]
 }
 
 @test "issue_schema says why the current repository could not supply the org" {
