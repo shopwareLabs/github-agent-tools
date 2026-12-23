@@ -239,4 +239,12 @@ export default tseslint.config(
       'unicorn/import-style': 'off', // Allow namespace imports for Node.js built-ins
     },
   },
+  // sonarjs/no-empty-test-file is off in the recommended config because it reports every file
+  // without test cases; enable it only for files that declare tests, not test fixtures.
+  {
+    files: ['plugin-tests/**/*.test.ts'],
+    rules: {
+      'sonarjs/no-empty-test-file': 'error',
+    },
+  },
 );
