@@ -136,7 +136,13 @@ jobs:
         run: |
           find plugins plugin-tests .github/scripts -type f \
             \( -name '*.sh' -o -name '*.bats' -o -name '*.bash' \) \
+            ! -path 'plugins/github-mcp/shared/mcpserver_core.sh' \
             -exec shellcheck --shell=bash --format=gcc {} +
+          # mcpserver_core.sh is vendored from bash-mcp-sdk and cannot be edited here;
+          # the optional checks its upstream copy trips are excluded.
+          shellcheck --shell=bash --format=gcc \
+            -e SC2154,SC2249,SC2250,SC2310,SC2311,SC2312 \
+            plugins/github-mcp/shared/mcpserver_core.sh
 
       - name: Vendored SDK matches the pinned release
         run: .github/scripts/vendor-mcp-sdk.sh --check
