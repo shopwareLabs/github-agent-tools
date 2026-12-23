@@ -19,6 +19,11 @@ setup() {
     : > "${GH_STDIN_FILE}"
 
     GH_STUB_FILES_OUTPUT='[{"filename":"x.php","patch":"@@ -0,0 +1 @@\n+x"},{"filename":"src/Foo.php","patch":"@@ -41,0 +42 @@\n+x"},{"filename":"src/Bar.php","patch":"@@ -9,0 +10 @@\n+x"}]'
+    GH_STUB_HEAD_OUTPUT=""
+    GH_STUB_HEAD_EXIT=0
+    GH_STUB_HEAD_STDERR=""
+    GH_STUB_FILES_EXIT=0
+    GH_STUB_FILES_STDERR=""
     # gh stub: appends each invocation's args on a new line, captures stdin for
     # --input calls, and dispatches a canned head.sha for the commit_id fetch.
     gh() {
@@ -38,12 +43,18 @@ setup() {
             cat > "${GH_STDIN_FILE}"
         fi
         if [[ "$*" == *"head.sha"* ]]; then
-            printf '%s\n' "${GH_STUB_HEAD_SHA:-0123456789abcdef0123456789abcdef01234567}"
-            return 0
+            [[ -z "${GH_STUB_HEAD_STDERR}" ]] || printf '%s\n' "${GH_STUB_HEAD_STDERR}" >&2
+            if [[ -n "${GH_STUB_HEAD_OUTPUT}" ]]; then
+                printf '%s\n' "${GH_STUB_HEAD_OUTPUT}"
+            else
+                printf '%s\n' "${GH_STUB_HEAD_SHA:-0123456789abcdef0123456789abcdef01234567}"
+            fi
+            return "${GH_STUB_HEAD_EXIT}"
         fi
         if [[ "$*" == *"/files?per_page=100&page="* ]]; then
+            [[ -z "${GH_STUB_FILES_STDERR}" ]] || printf '%s\n' "${GH_STUB_FILES_STDERR}" >&2
             printf '%s\n' "${GH_STUB_FILES_OUTPUT}"
-            return 0
+            return "${GH_STUB_FILES_EXIT}"
         fi
         # comment_edit's calls, told apart by what the argv names. Each kind has
         # its own stdout, stderr, and exit code: GH_STUB_<KIND>_OUTPUT/_STDERR/_EXIT.
@@ -192,6 +203,47 @@ assert_gh_stdin_contain() {
     assert_output ""
 }
 
+@test "pr_review_submit with comments reports a failed head fetch and posts nothing" {
+    # Fails when a failed head fetch with comments is reported as success or reaches the POST.
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "failed to fetch PR head or files for pull request 100"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed head fetch"
+}
+
+@test "pr_review_submit with comments reports a failed files page fetch and posts nothing" {
+    # Fails when a failed files-page fetch with comments is reported as success or reaches the POST.
+    GH_STUB_FILES_EXIT=1
+    GH_STUB_FILES_STDERR="gh: Server Error (HTTP 500)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "failed to fetch PR head or files for pull request 100"
+    assert_output --partial "failed to fetch files page 1 for pull request 100"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed files fetch"
+}
+
+@test "pr_review_submit with comments returns fallback when the anchor fetch fails" {
+    # Fails when a failed anchor fetch ignores fallback and returns an error instead.
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}],
+        "fallback": "fetch unavailable"
+    }'
+    assert_success
+    assert_output "fetch unavailable"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed anchor fetch"
+}
+
 @test "pr_review_submit with comments auto-fetches commit_id from PR head" {
     GH_STUB_HEAD_SHA="feedfacefeedfacefeedfacefeedfacefeedface"
     GH_STUB_OUTPUT='{"id": 99}'
@@ -204,8 +256,8 @@ assert_gh_stdin_contain() {
     assert_gh_stdin_contain '"commit_id": "feedfacefeedfacefeedfacefeedfacefeedface"'
 }
 
-@test "pr_review_submit with explicit head commit_id posts with it after validation" {
-    # Fails when the explicit commit_id is replaced by the fetched head or the head is not fetched for validation.
+@test "pr_review_submit with explicit head commit_id fetches the head for validation" {
+    # Fails when an explicit commit_id skips the head fetch or is not sent in the review body.
     GH_STUB_OUTPUT='{"id": 99}'
     run tool_pr_review_submit '{
         "number": 100,
@@ -692,6 +744,7 @@ assert_error_output() {
 }
 
 @test "comment_edit fails and sends no mutation when the second page of comments cannot be read" {
+    # Fails when the failed comment page reports gh's exit status instead of the GraphQL failure status, or still sends the mutation.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_OUTPUT="${PENDING_PAGED}"
@@ -787,6 +840,7 @@ assert_error_output() {
 }
 
 @test "comment_edit names the failed call and reports a failed gh command when the lookup fails with no output" {
+    # Fails when the failed lookup reports gh's exit status instead of the GraphQL failure status.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_EXIT=5
@@ -856,6 +910,7 @@ assert_error_output() {
 }
 
 @test "comment_edit names the failed call and reports a failed gh command when the mutation fails with no output" {
+    # Fails when the failed mutation reports gh's exit status instead of the GraphQL failure status.
     GH_STUB_GET_EXIT=1
     GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
     GH_STUB_LOOKUP_OUTPUT="${PENDING_MATCH}"

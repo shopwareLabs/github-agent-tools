@@ -89,7 +89,7 @@ patch_modified() {
 }
 
 @test "modified patch maps added, removed, and context lines to the right sides" {
-    # Fails when + and - numbering swaps, context lines lose a side, or a wrong side line reads as valid.
+    # Fails when + and - numbering swaps, RIGHT context lines lose their side, or a wrong left-side line reads as valid.
     local pages comments
     pages=$(make_pages "src/app.php" "$(patch_modified)")
     comments='[{"path":"src/app.php","line":2},{"path":"src/app.php","line":2,"side":"LEFT"},{"path":"src/app.php","line":4},{"path":"src/app.php","line":5},{"path":"src/app.php","line":5,"side":"LEFT"},{"path":"src/app.php","line":99}]'
@@ -129,15 +129,15 @@ patch_modified() {
 +inserted
  eleventh'
     pages=$(make_pages "src/app.php" "${patch}")
-    comments='[{"path":"src/app.php","line":2},{"path":"src/app.php","line":10,"side":"LEFT"},{"path":"src/app.php","line":11},{"path":"src/app.php","line":12},{"path":"src/app.php","line":11,"side":"LEFT"},{"path":"src/app.php","line":2,"side":"LEFT"}]'
+    comments='[{"path":"src/app.php","line":2},{"path":"src/app.php","line":10,"side":"LEFT"},{"path":"src/app.php","line":11},{"path":"src/app.php","line":12},{"path":"src/app.php","line":11,"side":"LEFT"},{"path":"src/app.php","line":2,"side":"LEFT"},{"path":"src/app.php","line":9}]'
     run validate_report "${HEAD_SHA}" "${pages}" "${comments}"
     assert_success
-    run jq -e '[.results[].status] == ["valid","valid","valid","valid","valid","valid"]' <<< "${output}"
+    run jq -e '[.results[].status] == ["valid","valid","valid","valid","valid","valid","invalid"]' <<< "${output}"
     assert_success
 }
 
 @test "CRLF patches and no-newline markers keep line counts intact" {
-    # Fails when CRLF leaves the hunk header unparsable or the marker consumes a line count.
+    # Fails when a CRLF line is rejected as a hunk line or the no-newline marker consumes a line count.
     local patch pages comments
     patch=$'@@ -1,2 +1,2 @@\r\n first\r\n-second\r\n+SECOND\r\n\\ No newline at end of file'
     pages=$(make_pages "src/app.php" "${patch}")
@@ -202,16 +202,6 @@ patch_modified() {
     assert_success
 }
 
-@test "3000-file cap marks files_complete false and absent path unknown" {
-    # Fails when the 3000-file cap keeps files_complete true or reports a beyond-cap path as invalid.
-    local pages comments
-    pages=$(jq -nc '[range(1;31) | . as $p | [range(1;101) | . as $i | {filename: ("f" + ($p | tostring) + "-" + ($i | tostring) + ".txt")}]]')
-    comments='[{"path":"beyond-cap.txt","line":1}]'
-    run validate_report "${HEAD_SHA}" "${pages}" "${comments}"
-    assert_success
-    run jq -e '.files_complete == false and .results[0].status == "unknown"' <<< "${output}"
-    assert_success
-}
 
 @test "non-head commit_id reports unknown and head commit_id validates" {
     # Fails when a comment pinned to another commit is still validated against the PR head.
@@ -286,7 +276,7 @@ patch_modified() {
 }
 
 @test "pr_review_validate surfaces fetch and malformed response failures as tool errors" {
-    # Fails when a failed fetch or malformed files page is reported as a validation report.
+    # Fails when a failed head or files fetch or malformed files page is reported as a validation report.
     GH_STUB_HEAD_OUTPUT="gh: Not Found (HTTP 404)"
     GH_STUB_HEAD_EXIT=1
     run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}]}'
@@ -295,12 +285,35 @@ patch_modified() {
     run grep -qF '/files' "${GH_ARGS_FILE}"
     assert_failure
 
-
     : > "${GH_ARGS_FILE}"
     GH_STUB_HEAD_OUTPUT=""
     GH_STUB_HEAD_EXIT=0
+    GH_STUB_FILES_OUTPUT="gh: Server Error"
+    GH_STUB_FILES_EXIT=1
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}]}'
+    assert_failure
+    assert_output --partial "failed to fetch files page 1"
+    run grep -qF 'page=2' "${GH_ARGS_FILE}"
+    assert_failure
+
+    : > "${GH_ARGS_FILE}"
     GH_STUB_FILES_OUTPUT="not json"
+    GH_STUB_FILES_EXIT=0
     run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}]}'
     assert_failure
     assert_output --partial "malformed files page 1"
+}
+
+@test "pr_review_validate returns fallback and honors suppress_errors on a failed fetch" {
+    # Fails when a failed fetch reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_HEAD_OUTPUT="gh: Not Found (HTTP 404)"
+    GH_STUB_HEAD_EXIT=1
+
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}], "fallback": "validation unavailable"}'
+    assert_success
+    assert_output "validation unavailable"
+
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}], "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }

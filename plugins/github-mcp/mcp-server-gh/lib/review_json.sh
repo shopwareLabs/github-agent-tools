@@ -24,7 +24,7 @@ _gh_normalize_rest_review() {
 #######################################
 _gh_normalize_graphql_review() {
     jq -c '{
-        review_id: ((.fullDatabaseId // .databaseId) | if . == null then null else tostring end),
+        review_id: (if .fullDatabaseId == null then null else (.fullDatabaseId | tostring) end),
         id: (.id // null),
         state: (.state // null),
         body: (.body // null),

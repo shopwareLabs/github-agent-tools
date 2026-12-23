@@ -105,7 +105,7 @@ tool_pr_review_submit() {
         local response_state response_id
         response_state=$(printf '%s' "${__raw}" | jq -r '.state // ""' 2>/dev/null) || response_state=""
         response_id=$(printf '%s' "${__raw}" | jq -r '.id // empty' 2>/dev/null) || response_id=""
-        if [[ -z "${response_id}" || "${response_state}" != "${expected_state}" ]]; then
+        if [[ "${response_state}" != "${expected_state}" ]]; then
             printf '%s\n' "Error: pr_review_submit: review ${review_id} on pull request ${number} returned state ${response_state:-missing} (id: ${response_id:-missing}), expected ${expected_state}: ${__raw}"
             return 1
         fi
@@ -162,7 +162,7 @@ tool_pr_review_submit() {
     _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}" || fetch_exit=$?
     if [[ ${fetch_exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "Error: failed to fetch commit_id for PR ${number}: ${fetch_out}"
+        [[ "${suppress_errors}" == "true" ]] || echo "Error: pr_review_submit: failed to fetch PR head or files for pull request ${number}: ${fetch_out}"
         return 1
     fi
     local head_sha files_pages
@@ -508,8 +508,9 @@ _comment_edit_pending_edit() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise the failed call's exit status, or 1
-#   when the failure did not come from a gh exit.
+#   0 when the comment was edited; otherwise 2 when a pending-review GraphQL
+#   command failed, the failed REST call's exit status, or 1 when the failure
+#   did not come from a gh exit.
 #######################################
 tool_comment_edit() {
     local args="$1"

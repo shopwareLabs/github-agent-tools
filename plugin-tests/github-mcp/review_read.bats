@@ -128,7 +128,7 @@ pending_thread_json() {
 }
 
 @test "pr_review_view reads the pending review from GraphQL with only PENDING comments" {
-    # Fails when the pending read drops the state filter, skips reviewThreads, loses anchor fields, or sends string ids as numbers.
+    # Fails when the pending read drops the state filter, skips reviewThreads, loses anchor fields, or keeps numeric ids as numbers.
     local submitted pending multi thread1 thread2
     submitted=$(pending_comment_json "PRRC_submitted" "5019260781" 8 null "submitted body" \
         | jq -c '.state = "SUBMITTED"')
@@ -178,7 +178,7 @@ pending_thread_json() {
 }
 
 @test "pr_review_view reports an empty body for a bodyless pending review without comments" {
-    # Fails when a missing body turns into null or a comment-free pending review errors.
+    # Fails when an empty body turns into null or a comment-free pending review errors.
     GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "")
     GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' false "TEND")
 
@@ -203,7 +203,7 @@ pending_thread_json() {
 }
 
 @test "pr_review_view fails on a malformed pending review response even with fallback" {
-    # Fails when a malformed pending-review response returns fallback text as success.
+    # Fails when a malformed pending-review response is not reported as an unexpected response.
     GH_STUB_PENDING_REVIEW_OUTPUT='{"data":{"repository":{"pullRequest":{"reviews":{"nodes":"nope"}}}}}'
 
     run tool_pr_review_view '{"number": 42, "fallback": "fallback text"}'
@@ -212,14 +212,18 @@ pending_thread_json() {
     refute_output --partial "fallback text"
 }
 
-@test "pr_review_view returns fallback text when the pending review lookup fails" {
-    # Fails when a failed gh command reports an error instead of the caller's fallback text.
+@test "pr_review_view returns fallback text and honors suppress_errors when the pending review lookup fails" {
+    # Fails when a failed gh command reports an error with fallback or prints error text with suppress_errors.
     GH_STUB_PENDING_REVIEW_EXIT=1
     GH_STUB_PENDING_REVIEW_OUTPUT="gh: Bad credentials"
 
     run tool_pr_review_view '{"number": 42, "fallback": "no review"}'
     assert_success
     assert_output "no review"
+
+    run tool_pr_review_view '{"number": 42, "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 @test "pr_review_view with review_id reads a submitted review and paginated PR-wide comments filtered by review id" {
@@ -232,14 +236,14 @@ pending_thread_json() {
         original_commit_id:"origsha", html_url:"https://github.com/O/R/pull/1#discussion_r1",
         user:{login:"someone"}, in_reply_to_id:null, pull_request_review_id:88}]')
     other2='{"id":999,"node_id":"PRRC_otherpage2","path":"other.txt","line":1,"start_line":null,"side":"RIGHT","start_side":null,"original_line":1,"original_start_line":null,"body":"other page 2","commit_id":"headsha","original_commit_id":"origsha","html_url":"https://github.com/O/R/pull/1#discussion_r1","user":{"login":"someone"},"in_reply_to_id":null,"pull_request_review_id":88}'
-    match1='{"id":5019271801,"node_id":"PRRC_match1","path":"src/app.php","line":8,"start_line":6,"side":"RIGHT","start_side":"RIGHT","original_line":8,"original_start_line":6,"body":"submitted comment","commit_id":"headsha","original_commit_id":"origsha","html_url":"https://github.com/O/R/pull/1#discussion_r5019271801","user":{"login":"me"},"in_reply_to_id":null,"pull_request_review_id":77}'
-    match2='{"id":5019297176,"node_id":"PRRC_match2","path":"src/app.php","line":null,"start_line":null,"side":"RIGHT","start_side":null,"original_line":2,"original_start_line":null,"body":"reply","commit_id":"origsha","original_commit_id":"origsha","html_url":"https://github.com/O/R/pull/1#discussion_r5019297176","user":{"login":"me"},"in_reply_to_id":5019271801,"pull_request_review_id":77}'
+    match1='{"id":5019271801,"node_id":"PRRC_match1","path":"src/app.php","line":8,"start_line":6,"side":"RIGHT","start_side":"RIGHT","original_line":8,"original_start_line":6,"body":"submitted comment","commit_id":"headsha","original_commit_id":"origsha","html_url":"https://github.com/O/R/pull/1#discussion_r5019271801","user":{"login":"me"},"in_reply_to_id":null,"pull_request_review_id":6462632635}'
+    match2='{"id":5019297176,"node_id":"PRRC_match2","path":"src/app.php","line":null,"start_line":null,"side":"RIGHT","start_side":null,"original_line":2,"original_start_line":null,"body":"reply","commit_id":"origsha","original_commit_id":"origsha","html_url":"https://github.com/O/R/pull/1#discussion_r5019297176","user":{"login":"me"},"in_reply_to_id":5019271801,"pull_request_review_id":6462632635}'
     page1=$(jq -cn --argjson match "${match1}" --argjson other "${other99}" '[ $match ] + $other')
     page2=$(jq -cn --argjson match "${match2}" --argjson other "${other2}" '[ $match, $other ]')
     GH_STUB_PAGES_JSON=$(jq -cn --argjson p1 "${page1}" --argjson p2 "${page2}" '[$p1, $p2]')
     GH_STUB_SINGLE_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_submitted","state":"COMMENTED","body":"submitted body","commit_id":"headsha","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"me"}}'
 
-    run tool_pr_review_view '{"number": 42, "review_id": 77}'
+    run tool_pr_review_view '{"number": 42, "review_id": 6462632635}'
     assert_success
     run jq -e '
         (keys == ["author","body","comments","commit_id","id","review_id","state","url"])
@@ -278,8 +282,8 @@ pending_thread_json() {
         and .comments[1].body == "reply"
     ' <<< "${output}"
     assert_success
-    grep -qF "api repos/shopware/shopware/pulls/42/reviews/77" "${GH_ARGS_FILE}" || fail "Expected PR-scoped review lookup"
-    ! grep -qF "reviews/77/comments" "${GH_ARGS_FILE}" || fail "Expected no review-scoped comments call"
+    grep -qF "api repos/shopware/shopware/pulls/42/reviews/6462632635" "${GH_ARGS_FILE}" || fail "Expected PR-scoped review lookup"
+    ! grep -qF "reviews/6462632635/comments" "${GH_ARGS_FILE}" || fail "Expected no review-scoped comments call"
     grep -qF "comments?per_page=100&page=2" "${GH_ARGS_FILE}" || fail "Expected second comments page"
     ! grep -qF "page=3" "${GH_ARGS_FILE}" || fail "Expected pagination to stop on a short page"
     ! grep -qF "reviews(states: [PENDING]" "${GH_ARGS_FILE}" || fail "Expected no GraphQL pending lookup"
@@ -305,7 +309,7 @@ pending_thread_json() {
 }
 
 @test "pr_review_view fails for an unknown or wrong-pull-request review_id" {
-    # Fails when the review lookup is not PR-scoped or a 404 is reported as a review.
+    # Fails when the review lookup is not PR-scoped, a 404 is reported as a review, a fallback is ignored, or suppress_errors leaks error text.
     GH_STUB_SINGLE_REVIEW_OUTPUT='{"message":"Not Found"}'
     GH_STUB_SINGLE_REVIEW_EXIT=1
 
@@ -315,6 +319,14 @@ pending_thread_json() {
     grep -qF "api repos/shopware/shopware/pulls/42/reviews/999" "${GH_ARGS_FILE}" || fail "Expected PR-scoped review lookup"
     ! grep -qF "comments?per_page=100" "${GH_ARGS_FILE}" || fail "Expected no comments call after a failed review lookup"
     ! grep -qF "reviewThreads" "${GH_ARGS_FILE}" || fail "Expected no GraphQL call after a failed review lookup"
+
+    run tool_pr_review_view '{"number": 42, "review_id": 999, "fallback": "no review"}'
+    assert_success
+    assert_output "no review"
+
+    run tool_pr_review_view '{"number": 42, "review_id": 999, "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 @test "pr_review_view fails when PR-wide review comment pagination reaches the 50-page cap" {
@@ -322,10 +334,10 @@ pending_thread_json() {
     GH_STUB_SINGLE_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_submitted","state":"COMMENTED","body":"submitted body","commit_id":"headsha","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"me"}}'
     GH_STUB_COMMENTS_MODE="full50"
 
-    run tool_pr_review_view '{"number": 42, "review_id": 77}'
+    run tool_pr_review_view '{"number": 42, "review_id": 6462632635}'
     assert_failure
     assert_output --partial "50-page limit"
-    run tool_pr_review_view '{"number": 42, "review_id": 77, "fallback": "fallback text"}'
+    run tool_pr_review_view '{"number": 42, "review_id": 6462632635, "fallback": "fallback text"}'
     assert_failure
     assert_output --partial "50-page limit"
     refute_output --partial "fallback text"
@@ -333,15 +345,19 @@ pending_thread_json() {
     ! grep -qF "page=51" "${GH_ARGS_FILE}" || fail "Expected no request beyond the 50-page cap"
 }
 
-@test "pr_review_view returns fallback text when a PR-wide comment page fetch fails" {
-    # Fails when a failed gh page fetch reports an error instead of the caller's fallback text.
+@test "pr_review_view returns fallback text and honors suppress_errors when a PR-wide comment page fetch fails" {
+    # Fails when a failed gh page fetch reports an error with fallback or prints error text with suppress_errors.
     GH_STUB_SINGLE_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_submitted","state":"COMMENTED","body":"submitted body","commit_id":"headsha","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"me"}}'
     GH_STUB_COMMENTS_EXIT=1
     GH_STUB_COMMENTS_OUTPUT="gh: Server Error"
 
-    run tool_pr_review_view '{"number": 42, "review_id": 77, "fallback": "comments unavailable"}'
+    run tool_pr_review_view '{"number": 42, "review_id": 6462632635, "fallback": "comments unavailable"}'
     assert_success
     assert_output "comments unavailable"
+
+    run tool_pr_review_view '{"number": 42, "review_id": 6462632635, "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 @test "pr_review_view rejects malformed input before fetching" {
@@ -359,17 +375,21 @@ pending_thread_json() {
     [[ ! -s "${GH_ARGS_FILE}" ]]
 }
 
-@test "pr_review_view returns fallback text when the pending review comment fetch command fails" {
-    # Fails when a failed gh command on the pending thread query reports an error instead of the caller's fallback text.
+@test "pr_review_view returns fallback text and honors suppress_errors when the pending review comment fetch command fails" {
+    # Fails when a failed gh command on the pending thread query reports an error with fallback or prints error text with suppress_errors.
     GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
     GH_STUB_THREADS_EXIT=1
 
     run tool_pr_review_view '{"number": 42, "fallback": "comments unavailable"}'
     assert_success
     assert_output "comments unavailable"
+
+    run tool_pr_review_view '{"number": 42, "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
-@test "pr_review_view ignores fallback when pending review comment pagination reaches the 50-page cap" {
+@test "pr_review_view ignores fallback when pending review thread pagination reaches the 50-page cap" {
     # Fails when a capped pending thread list returns fallback text as success instead of an error.
     GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
     GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' true "T1")

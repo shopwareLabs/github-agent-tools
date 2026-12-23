@@ -180,7 +180,8 @@ _gh_review_view_submitted_comments() {
 # Outputs:
 #   The normalized review object (after optional jq_filter/max_lines) on stdout.
 # Returns:
-#   0 on success; otherwise 1, or 2 when a fetch command failed.
+#   0 on success; otherwise the failed REST review lookup's exit status, or 1
+#   for any other failure.
 #######################################
 tool_pr_review_view() {
     local args="$1"

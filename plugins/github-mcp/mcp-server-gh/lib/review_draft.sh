@@ -208,11 +208,11 @@ _gh_review_draft_mutate() {
 # draft id and that writes were applied.
 # Arguments:
 #   $1 JSON arguments: number (required), review_id, body, comments,
-#      delete_missing, repo / repository / owner+repo, suppress_errors, fallback.
+#      delete_missing, repo, suppress_errors, fallback.
 # Outputs:
 #   The normalized draft review JSON on stdout, or an error message.
 # Returns:
-#   0 on success; otherwise 1, or the failed fetch's exit status.
+#   0 on success; otherwise 1, or the failed review_id lookup's exit status.
 #######################################
 tool_pr_review_draft() {
     local args="$1"
@@ -649,12 +649,13 @@ tool_pr_review_draft() {
 # must return a non-null deleted review payload with the requested node id;
 # GitHub's own refusal, including a submitted review's 422, is surfaced.
 # Arguments:
-#   $1 JSON arguments: number (required), review_id (required), repo /
-#      repository / owner+repo, suppress_errors, fallback.
+#   $1 JSON arguments: number (required), review_id (required), repo,
+#      suppress_errors, fallback.
 # Outputs:
 #   The GraphQL mutation response on stdout, or an error message.
 # Returns:
-#   0 on success; otherwise 1, or the failed fetch's exit status.
+#   0 on success; otherwise the failed review lookup's exit status, 2 when
+#   the delete mutation command failed, or 1 otherwise.
 #######################################
 tool_pr_review_delete() {
     local args="$1"

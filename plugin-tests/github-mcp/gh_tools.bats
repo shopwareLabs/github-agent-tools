@@ -693,6 +693,7 @@ bats_test_function \
     -- gh_api_edit_blocks \
     "gh api -X PUT repos/shopware/shopware/pulls/14642/reviews/777 -f body=x"
 
+# Fails when the single-review read route falls through unblocked or suggests another tool.
 bats_test_function \
     --description "blocks gh api .../pulls/N/reviews/ID -X GET → suggests pr_review_view" \
     -- gh_api_hook_blocks \

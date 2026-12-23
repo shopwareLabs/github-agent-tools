@@ -33,6 +33,11 @@ setup() {
 
     GH_STUB_HEAD_SHA="0123456789abcdef0123456789abcdef01234567"
     GH_STUB_FILES_OUTPUT='[{"filename":"notes.txt","patch":"@@ -1,10 +1,10 @@\n a\n b\n c\n d\n e\n f\n g\n h\n i\n j"}]'
+    GH_STUB_HEAD_OUTPUT=""
+    GH_STUB_HEAD_EXIT=0
+    GH_STUB_HEAD_STDERR=""
+    GH_STUB_FILES_EXIT=0
+    GH_STUB_FILES_STDERR=""
     GH_STUB_PENDING_EMPTY='{"data":{"repository":{"pullRequest":{"id":"PR_1","headRefOid":"0123456789abcdef0123456789abcdef01234567","reviews":{"nodes":[]}}}}}'
     GH_STUB_PENDING_OUTPUT=""
     GH_STUB_PENDING_FROM_CALL=1
@@ -119,13 +124,19 @@ setup() {
         fi
 
         if [[ "$*" == *"head.sha"* ]]; then
-            printf '%s\n' "${GH_STUB_HEAD_SHA}"
-            return 0
+            [[ -z "${GH_STUB_HEAD_STDERR}" ]] || printf '%s\n' "${GH_STUB_HEAD_STDERR}" >&2
+            if [[ -n "${GH_STUB_HEAD_OUTPUT}" ]]; then
+                printf '%s\n' "${GH_STUB_HEAD_OUTPUT}"
+            else
+                printf '%s\n' "${GH_STUB_HEAD_SHA}"
+            fi
+            return "${GH_STUB_HEAD_EXIT}"
         fi
 
         if [[ "$*" == *"/files?per_page=100&page="* ]]; then
+            [[ -z "${GH_STUB_FILES_STDERR}" ]] || printf '%s\n' "${GH_STUB_FILES_STDERR}" >&2
             printf '%s\n' "${GH_STUB_FILES_OUTPUT}"
-            return 0
+            return "${GH_STUB_FILES_EXIT}"
         fi
 
         local kind=""
@@ -551,6 +562,35 @@ assert_stdin_jq() {
     assert_output "could not update draft"
 }
 
+@test "pr_review_draft returns fallback and honors suppress_errors when the create anchor fetch fails" {
+    # Fails when a failed create anchor fetch reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_review_draft '{"number": 1, "body": "draft body", "comments": [{"path": "notes.txt", "line": 8, "body": "new"}], "fallback": "draft unavailable"}'
+    assert_success
+    assert_output "draft unavailable"
+
+    run tool_pr_review_draft '{"number": 1, "body": "draft body", "comments": [{"path": "notes.txt", "line": 8, "body": "new"}], "suppress_errors": true}'
+    assert_failure
+    assert_output ""
+}
+
+@test "pr_review_draft returns fallback and honors suppress_errors when the update anchor fetch fails" {
+    # Fails when a failed update anchor fetch reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
+    GH_STUB_HEAD_EXIT=1
+    GH_STUB_HEAD_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_review_draft '{"number": 1, "comments": [{"path": "notes.txt", "line": 8, "body": "new"}], "fallback": "draft unavailable"}'
+    assert_success
+    assert_output "draft unavailable"
+
+    run tool_pr_review_draft '{"number": 1, "comments": [{"path": "notes.txt", "line": 8, "body": "new"}], "suppress_errors": true}'
+    assert_failure
+    assert_output ""
+}
+
 @test "pr_review_draft with a matching review_id updates that draft" {
     # Fails when the PR-scoped ownership read is skipped or the wrong draft is mutated.
     GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"old body"}'
@@ -563,6 +603,7 @@ assert_stdin_jq() {
     assert_mutation_count "updatePullRequestReview(input:" 1
     assert_arg "reviewId=PRR_pending"
     assert_arg "body=new body"
+    grep -qF "api repos/shopware/shopware/pulls/1/reviews/6462632635" "${GH_ARGS_FILE}" || fail "Expected the PR-scoped ownership read"
 }
 
 # ============================================================================
@@ -607,13 +648,25 @@ assert_stdin_jq() {
 }
 
 @test "pr_review_draft rejects anchor fields on an update item before any read or mutation" {
-    # Fails when an update item can carry path or line fields.
+    # Fails when an update item can carry anchor fields such as side or start_line.
     run tool_pr_review_draft '{
         "number": 1,
-        "comments": [{"comment_id": "5019260782", "path": "notes.txt", "line": 8, "body": "new"}]
+        "comments": [{"comment_id": "5019260782", "side": "LEFT", "body": "new"}]
     }'
     assert_failure
     assert_output --partial "comment_id 5019260782 must not set anchor fields"
+    [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "pr_review_draft rejects a new comment start_line without start_side" {
+    # Fails when input validation accepts an unpaired start_line and starts the anchor fetch.
+    run tool_pr_review_draft '{
+        "number": 1,
+        "body": "draft body",
+        "comments": [{"path": "notes.txt", "line": 8, "start_line": 6, "body": "new"}]
+    }'
+    assert_failure
+    assert_output --partial "start_line and start_side must be passed together"
     [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
 }
 
@@ -730,6 +783,41 @@ assert_stdin_jq() {
     assert_output --partial "writes were applied to draft 6462632635 but verification failed"
 }
 
+@test "pr_review_draft fails when a create or update re-read returns no draft or another draft" {
+    # Fails when a re-read returning no draft or another draft is returned as the written draft.
+    GH_STUB_CREATE_OUTPUT=$(create_success_output)
+
+    run tool_pr_review_draft '{"number": 1, "body": "draft body"}'
+    assert_failure
+    assert_output --partial "writes were applied to draft 6462632635 but verification failed: no pending review found"
+
+    printf '0\n' > "${PENDING_COUNT_FILE}"
+    printf '0\n' > "${THREADS_COUNT_FILE}"
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "7777777777" "draft body")
+    GH_STUB_PENDING_FROM_CALL=2
+    run tool_pr_review_draft '{"number": 1, "body": "draft body"}'
+    assert_failure
+    assert_output --partial "writes were applied to draft 6462632635 but verification failed: re-read returned draft 7777777777"
+
+    printf '0\n' > "${PENDING_COUNT_FILE}"
+    printf '0\n' > "${THREADS_COUNT_FILE}"
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
+    GH_STUB_PENDING_FROM_CALL=1
+    GH_STUB_PENDING_FINAL_OUTPUT="${GH_STUB_PENDING_EMPTY}"
+    GH_STUB_PENDING_FINAL_FROM_CALL=2
+    GH_STUB_UPDATE_REVIEW_OUTPUT=$(update_review_success_output)
+    run tool_pr_review_draft '{"number": 1, "body": "new body"}'
+    assert_failure
+    assert_output --partial "writes were applied to draft 6462632635 but verification failed: no pending review found"
+
+    printf '0\n' > "${PENDING_COUNT_FILE}"
+    printf '0\n' > "${THREADS_COUNT_FILE}"
+    GH_STUB_PENDING_FINAL_OUTPUT=$(pending_review_response "7777777777" "new body")
+    run tool_pr_review_draft '{"number": 1, "body": "new body"}'
+    assert_failure
+    assert_output --partial "writes were applied to draft 6462632635 but verification failed: re-read returned draft 7777777777"
+}
+
 @test "pr_review_draft treats a null thread payload as a failure" {
     # Fails when addPullRequestReviewThread returning thread:null is treated as success.
     GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
@@ -806,7 +894,7 @@ assert_stdin_jq() {
 }
 
 @test "pr_review_delete fails when the PR-scoped review read fails" {
-    # Fails when a missing review or wrong PR reaches the delete mutation.
+    # Fails when a missing review or wrong PR reaches the delete mutation, a fallback is ignored, or suppress_errors leaks error text.
     GH_STUB_GET_REVIEW_EXIT=1
     GH_STUB_GET_REVIEW_STDERR="gh: Not Found (HTTP 404)"
 
@@ -814,6 +902,29 @@ assert_stdin_jq() {
     assert_failure
     assert_output --partial "reading review 6462632635 on pull request 1 failed"
     assert_no_mutations
+
+    run tool_pr_review_delete '{"number": 1, "review_id": "6462632635", "fallback": "delete unavailable"}'
+    assert_success
+    assert_output "delete unavailable"
+
+    run tool_pr_review_delete '{"number": 1, "review_id": "6462632635", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
+}
+
+@test "pr_review_delete returns fallback and honors suppress_errors when the delete mutation fails" {
+    # Fails when a failed delete gh command reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft"}'
+    GH_STUB_DELETE_REVIEW_EXIT=1
+    GH_STUB_DELETE_REVIEW_STDERR="gh: boom (HTTP 500)"
+
+    run tool_pr_review_delete '{"number": 1, "review_id": "6462632635", "fallback": "delete unavailable"}'
+    assert_success
+    assert_output "delete unavailable"
+
+    run tool_pr_review_delete '{"number": 1, "review_id": "6462632635", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 # ============================================================================
@@ -899,14 +1010,43 @@ assert_stdin_jq() {
     assert_output --partial "expected APPROVED"
 }
 
-@test "pr_review_submit with review_id fails when the response has no review id" {
-    # Fails when a submit response without an id is treated as success.
+@test "pr_review_submit with review_id approve posts the APPROVE event" {
+    # Fails when approve maps to another event or adds an empty body.
     GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft body"}'
-    GH_STUB_EVENTS_OUTPUT='{"state":"COMMENTED","body":"draft body"}'
+    GH_STUB_EVENTS_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"APPROVED","body":"draft body"}'
 
-    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "comment"}'
+    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "approve"}'
+    assert_success
+    assert_stdin_jq '.event == "APPROVE" and (has("body") | not)'
+}
+
+@test "pr_review_submit with review_id returns fallback and honors suppress_errors when the review read fails" {
+    # Fails when a failed review read reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_GET_REVIEW_EXIT=1
+    GH_STUB_GET_REVIEW_STDERR="gh: Not Found (HTTP 404)"
+
+    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "comment", "fallback": "submit unavailable"}'
+    assert_success
+    assert_output "submit unavailable"
+
+    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "comment", "suppress_errors": true}'
     assert_failure
-    assert_output --partial "id: missing"
+    assert_output ""
+}
+
+@test "pr_review_submit with review_id returns fallback and honors suppress_errors when the events POST fails" {
+    # Fails when a failed events POST reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_GET_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_pending","state":"PENDING","body":"draft body"}'
+    GH_STUB_EVENTS_EXIT=1
+    GH_STUB_EVENTS_STDERR="gh: boom (HTTP 500)"
+
+    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "comment", "fallback": "submit unavailable"}'
+    assert_success
+    assert_output "submit unavailable"
+
+    run tool_pr_review_submit '{"number": 1, "review_id": "6462632635", "event": "comment", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 @test "pr_review_draft ignores fallback when a draft mutation returns GraphQL errors" {

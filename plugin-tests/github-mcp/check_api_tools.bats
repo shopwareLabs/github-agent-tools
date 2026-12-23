@@ -423,7 +423,7 @@ setup_write_blocking() {
     body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
     run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
     assert_failure 2
-    assert_output --partial "pr_thread_set_resolved"
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
 }
 
 @test "write api: blocks a GraphQL unresolveReviewThread mutation → suggests pr_thread_set_resolved" {
@@ -434,20 +434,31 @@ setup_write_blocking() {
     body=$(jq -cn --arg query "${query}" '{query: $query, variables: {threadId: "PRRT_1"}}')
     run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
     assert_failure 2
-    assert_output --partial "pr_thread_set_resolved"
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_thread_set_resolved MCP tool instead."
 }
 
 @test "write api: blocks a GraphQL addPullRequestReview mutation → suggests pr_review_draft" {
-    # Fails when creating a draft through GraphQL is still routed to the submit tool.
+    # Fails when creating a draft through GraphQL is no longer routed to the draft tool or the suggestion stops naming both tools.
     setup_write_blocking
     local query body
     query="mutation(\$pr: ID!, \$body: String!) { addPullRequestReview(input: {pullRequestId: \$pr, body: \$body}) { pullRequestReview { id } } }"
     body=$(jq -cn --arg query "${query}" '{query: $query, variables: {pr: "PR_1", body: "draft"}}')
     run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
     assert_failure 2
-    assert_output --partial "pr_review_draft"
     assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
-    refute_output --partial "pr_review_submit"
+    assert_output --partial "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
+}
+
+@test "write api: blocks a GraphQL addPullRequestReview event mutation with the draft and submit distinction" {
+    # Fails when the event form loses the suggestion naming pr_review_submit for an event.
+    setup_write_blocking
+    local query body
+    query="mutation(\$pr: ID!, \$event: PullRequestReviewEvent!) { addPullRequestReview(input: {pullRequestId: \$pr, event: \$event}) { pullRequestReview { id } } }"
+    body=$(jq -cn --arg query "${query}" '{query: $query, variables: {pr: "PR_1", event: "APPROVE"}}')
+    run_api_hook_with_body "$WRITE_TOOL" "graphql" "POST" "${body}"
+    assert_failure 2
+    assert_output --partial "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
+    assert_output --partial "Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review."
 }
 
 @test "write api: blocks a GraphQL addPullRequestReviewThread mutation → suggests pr_review_draft" {

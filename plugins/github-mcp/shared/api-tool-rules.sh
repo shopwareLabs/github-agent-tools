@@ -137,7 +137,7 @@ markPullRequestReadyForReview:pr_ready:Use pr_ready with number.
 mergePullRequest:pr_merge:Use pr_merge with number and method (merge/squash/rebase).
 closePullRequest:pr_close:Use pr_close with number.
 reopenPullRequest:pr_reopen:Use pr_reopen with number.
-addPullRequestReview:pr_review_draft:Use pr_review_draft with number, body, and comments to create or update a pending review draft.
+addPullRequestReview:pr_review_draft:Use pr_review_draft without an event to create or update a pending review draft, or pr_review_submit with an event to submit a review.
 addPullRequestReviewThread:pr_review_draft:Use pr_review_draft with number, review_id, and new comments to add threads to a pending review.
 submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, review_id, event, and body to submit a pending review.
 deletePullRequestReview:pr_review_delete:Use pr_review_delete with number and review_id to delete a pending review.
@@ -183,7 +183,7 @@ github_mcp_api_tool_rule() {
 
     # Read rules. Only GET: POST/PATCH/PUT/DELETE to these paths are writes and
     # handled by the write rules below (e.g. POST pulls/N/reviews is
-    # pr_review_submit, not pr_reviews).
+    # pr_review_draft or pr_review_submit, not pr_reviews).
     if [[ "${method}" == "GET" ]]; then
         # PR data. A single review and its comments have the normalized review read.
         if _github_mcp_api_matches "${endpoint_path}" 'pulls/[0-9]+/comments/?$'; then

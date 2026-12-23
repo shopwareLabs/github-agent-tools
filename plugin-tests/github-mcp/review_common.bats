@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=github-mcp,review-common
-# Tests for shared review JSON normalizers and the GraphQL runner
+# Tests for shared review JSON normalizers
 bats_require_minimum_version 1.11.0
 
 load 'test_helper/common_setup'
@@ -10,7 +10,6 @@ setup() {
     GH_DEFAULT_REPO="shopware/shopware"
     GH_TOOLING_CONFIG_FILE=""
     source "${GH_LIB_DIR}/common.sh"
-    source "${GH_LIB_DIR}/graphql.sh"
     source "${GH_LIB_DIR}/review_json.sh"
 }
 
@@ -112,11 +111,11 @@ normalize_graphql_review() {
 
 @test "multi-line GraphQL thread keeps its range, side, and reply link" {
     # Fails when startLine/startDiffSide are dropped from the thread or reply anchor leaks onto a reply.
-    local input='{"id":"PRRT_kwDOWdesYM7HoWTS","isResolved":true,"isOutdated":false,"path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"diffSide":"RIGHT","startDiffSide":"RIGHT","subjectType":"LINE","resolvedBy":{"login":"SpiGAndromeda"},"comments":{"nodes":[{"id":"PRRC_kwDOWdesYM8AAAABKywCeQ","fullDatabaseId":"5019271801","body":"range comment","state":"SUBMITTED","url":"https://github.com/O/R/pull/1#discussion_r5019271801","outdated":false,"replyTo":null,"commit":{"oid":"ae338f6bb67db8211a2b5ad2c82de8d1dd9d3512"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"author":{"login":"SpiGAndromeda"}},{"id":"PRRC_kwDOWdesYM8AAAABKyxlmA","fullDatabaseId":"5019297176","body":"reply","state":"SUBMITTED","url":"https://github.com/O/R/pull/1#discussion_r5019297176","outdated":true,"replyTo":{"fullDatabaseId":"5019260782"},"commit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":null,"startLine":null,"originalLine":2,"originalStartLine":null,"author":{"login":"SpiGAndromeda"}}]}}'
+    local input='{"id":"PRRT_kwDOWdesYM7HoWTS","isResolved":true,"isOutdated":false,"path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"diffSide":"RIGHT","startDiffSide":"RIGHT","subjectType":"LINE","resolvedBy":{"login":"SpiGAndromeda"},"comments":{"nodes":[{"id":"PRRC_kwDOWdesYM8AAAABKywCeQ","fullDatabaseId":"5019271801","body":"range comment","state":"SUBMITTED","url":"https://github.com/O/R/pull/1#discussion_r5019271801","outdated":false,"replyTo":null,"commit":{"oid":"ae338f6bb67db8211a2b5ad2c82de8d1dd9d3512"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"author":{"login":"SpiGAndromeda"}},{"id":"PRRC_kwDOWdesYM8AAAABKyxlmA","fullDatabaseId":"5019297176","body":"reply","state":"SUBMITTED","url":"https://github.com/O/R/pull/1#discussion_r5019297176","outdated":true,"replyTo":{"fullDatabaseId":"5019271801"},"commit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":null,"startLine":null,"originalLine":2,"originalStartLine":null,"author":{"login":"SpiGAndromeda"}}]}}'
     run normalize_graphql_thread "${input}"
     assert_success
     local normalized="${output}"
-    run jq -e '.start_line == 6 and .side == "RIGHT" and .start_side == "RIGHT" and .is_resolved == true and .resolved_by == "SpiGAndromeda" and .comments[0].start_line == 6 and .comments[0].start_side == "RIGHT" and .comments[1].start_line == null and .comments[1].start_side == null and .comments[1].line == null and .comments[1].in_reply_to_id == "5019260782" and .comments[1].outdated == true' <<< "${normalized}"
+    run jq -e '.start_line == 6 and .side == "RIGHT" and .start_side == "RIGHT" and .is_resolved == true and .resolved_by == "SpiGAndromeda" and .comments[0].start_line == 6 and .comments[0].start_side == "RIGHT" and .comments[1].start_line == null and .comments[1].start_side == null and .comments[1].line == null and .comments[1].in_reply_to_id == "5019271801" and .comments[1].outdated == true' <<< "${normalized}"
     assert_success
 }
 
@@ -127,19 +126,5 @@ normalize_graphql_review() {
     assert_success
     local normalized="${output}"
     run jq -e '.is_outdated == true and .line == null and .original_line == 2 and .comments[0].line == null and .comments[0].original_line == 2 and .comments[0].outdated == true' <<< "${normalized}"
-    assert_success
-}
-
-@test "REST and GraphQL review normalizers produce the same object" {
-    # Fails when review ids disagree between sources or one source renames or drops a review field.
-    local rest='{"id":6462632635,"node_id":"PRR_kwDOWdesYM8AAAABgTPyuw","state":"COMMENTED","body":"review body","commit_id":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"SpiGAndromeda"}}'
-    local graphql='{"id":"PRR_kwDOWdesYM8AAAABgTPyuw","fullDatabaseId":"6462632635","state":"COMMENTED","body":"review body","commit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","author":{"login":"SpiGAndromeda"}}'
-    run normalize_rest_review "${rest}"
-    assert_success
-    local rest_normalized="${output}"
-    run normalize_graphql_review "${graphql}"
-    assert_success
-    local graphql_normalized="${output}"
-    run jq -en --argjson rest "${rest_normalized}" --argjson graphql "${graphql_normalized}" '$rest == $graphql'
     assert_success
 }

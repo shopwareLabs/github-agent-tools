@@ -31,7 +31,7 @@ setup() {
 
         if [[ "$*" == *"addPullRequestReviewThreadReply"* ]]; then
             [[ -n "${GH_STUB_REPLY_MUTATION_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_REPLY_MUTATION_OUTPUT}"
-            return "${GH_STUB_GRAPHQL_EXIT}"
+            return "${GH_STUB_REPLY_MUTATION_EXIT:-${GH_STUB_GRAPHQL_EXIT}}"
         fi
 
         if [[ "$*" == *"{ unresolveReviewThread("* ]]; then
@@ -117,7 +117,7 @@ basic_thread() {
 }
 
 @test "pr_threads returns normalized pending, multi-line, outdated, and file-level threads" {
-    # Fails when a thread field is dropped, a false boolean becomes null, a pending or file-level thread is omitted, or startLine normalization leaks into comments.
+    # Fails when a thread field is dropped, a false boolean becomes null, a pending or file-level thread is omitted, or a single-line thread's startLine leaks as start_line.
     local nodes='[
       {"id":"PRRT_pending","path":"notes.txt","line":8,"startLine":8,"originalLine":8,"originalStartLine":null,"diffSide":"RIGHT","startDiffSide":null,"isResolved":false,"isOutdated":false,"resolvedBy":null,"subjectType":"LINE","comments":{"nodes":[{"id":"PRRC_pending","fullDatabaseId":"5019260782","path":"notes.txt","line":8,"startLine":null,"originalLine":8,"originalStartLine":null,"body":"pending body","commit":{"oid":"headsha"},"originalCommit":{"oid":"headsha"},"url":"https://github.com/O/R/pull/1#discussion_r5019260782","author":{"login":"me"},"replyTo":null,"state":"PENDING","outdated":false}],"pageInfo":{"hasNextPage":false,"endCursor":"CEND"}}},
       {"id":"PRRT_multi","path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"diffSide":"RIGHT","startDiffSide":"RIGHT","isResolved":true,"isOutdated":false,"resolvedBy":{"login":"octocat"},"subjectType":"LINE","comments":{"nodes":[{"id":"PRRC_multi","fullDatabaseId":"5019271801","path":"notes.txt","line":8,"startLine":6,"originalLine":8,"originalStartLine":6,"body":"range","commit":{"oid":"headsha"},"originalCommit":{"oid":"origsha"},"url":"https://github.com/O/R/pull/1#discussion_r5019271801","author":{"login":"me"},"replyTo":null,"state":"SUBMITTED","outdated":false},{"id":"PRRC_reply","fullDatabaseId":"5019297176","path":"notes.txt","line":null,"startLine":null,"originalLine":2,"originalStartLine":null,"body":"reply","commit":{"oid":"headsha"},"originalCommit":{"oid":"origsha"},"url":"https://github.com/O/R/pull/1#discussion_r5019297176","author":{"login":"me"},"replyTo":{"fullDatabaseId":"5019271801"},"state":"SUBMITTED","outdated":true}],"pageInfo":{"hasNextPage":false,"endCursor":"CEND"}}},
@@ -219,6 +219,37 @@ basic_thread() {
     run tool_pr_threads '{"number": 1}'
     assert_failure
     assert_output --partial "50-page limit"
+}
+
+@test "pr_threads rejects malformed input before fetching" {
+    # Fails when a non-numeric number, invalid jq_filter, or missing repo reaches a gh call.
+    GH_DEFAULT_REPO=""
+    run tool_pr_threads '{}'
+    assert_failure
+    assert_output --partial "number is required"
+    run tool_pr_threads '{"number": 1}'
+    assert_failure
+    assert_output --partial "repo is required"
+    run tool_pr_threads '{"number": "abc", "repo": "shopware/shopware"}'
+    assert_failure
+    assert_output --partial "number must be a positive integer"
+    run tool_pr_threads '{"number": 1, "repo": "shopware/shopware", "jq_filter": "("}'
+    assert_failure
+    assert_output --partial "Invalid jq_filter"
+    [[ ! -s "${GH_ARGS_FILE}" ]]
+}
+
+@test "pr_threads reports malformed review thread responses as tool errors" {
+    # Fails when a malformed review-thread page or thread node is accepted as an empty list.
+    GH_STUB_THREADS_FIRST_OUTPUT='{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":null,"pageInfo":{"hasNextPage":false}}}}}}'
+    run tool_pr_threads '{"number": 1}'
+    assert_failure
+    assert_output --partial "unexpected response from GitHub for review threads page 1"
+
+    GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[{"id":"PRRT_bad"}]' false "TEND")
+    run tool_pr_threads '{"number": 1}'
+    assert_failure
+    assert_output --partial "unexpected response from GitHub for a review thread"
 }
 
 @test "pr_thread_set_resolved resolves a thread and returns the mutation response" {
@@ -328,7 +359,7 @@ basic_thread() {
 
 @test "pr_review_reply with thread_id refuses a thread from another pull request" {
     # Fails when a thread on a different pull request passes the pending-review membership check.
-    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","reviews":{"nodes":[{"id":"PRR_pending"}]}}},"node":{"id":"PRRT_other","pullRequest":{"id":"PR_2"},"comments":{"nodes":[{"state":"PENDING","pullRequestReview":{"id":"PRR_pending"}}]}}}}'
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","reviews":{"nodes":[{"id":"PRR_pending"}]}}},"node":{"id":"PRRT_other","pullRequest":{"id":"PR_2"},"comments":{"nodes":[{"state":"PENDING","pullRequestReview":{"id":"PRR_other"}}]}}}}'
 
     run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_other", "body": "reply text"}'
     assert_failure
@@ -397,13 +428,31 @@ basic_thread() {
     ! grep -qF "addPullRequestReviewThreadReply" "${GH_ARGS_FILE}" || fail "Expected no reply mutation"
 }
 
-@test "pr_review_reply with thread_id returns fallback text when the preflight command fails" {
-    # Fails when a failed gh command in the preflight reports an error instead of the caller's fallback text.
+@test "pr_review_reply with thread_id returns fallback text and honors suppress_errors when the preflight command fails" {
+    # Fails when a failed gh command in the preflight reports an error with fallback or prints error text with suppress_errors.
     GH_STUB_GRAPHQL_EXIT=1
 
     run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "fallback": "fb-text"}'
     assert_success
     assert_output "fb-text"
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
+}
+
+@test "pr_review_reply with thread_id returns fallback text and honors suppress_errors when the reply mutation fails" {
+    # Fails when a failed gh command in the reply mutation reports an error with fallback or prints error text with suppress_errors.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","reviews":{"nodes":[{"id":"PRR_pending"}]}}},"node":{"id":"PRRT_1","pullRequest":{"id":"PR_1"},"comments":{"nodes":[{"state":"PENDING","pullRequestReview":{"id":"PRR_pending"}}]}}}}'
+    GH_STUB_REPLY_MUTATION_EXIT=1
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "fallback": "fb-text"}'
+    assert_success
+    assert_output "fb-text"
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text", "suppress_errors": true}'
+    assert_failure
+    assert_output ""
 }
 
 @test "pr_review_reply with thread_id ignores fallback when the reply mutation returns GraphQL errors" {
