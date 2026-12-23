@@ -57,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr_review_submit` accepts `review_id` to submit an existing pending review through
   `POST /pulls/N/reviews/ID/events`, with an optional body override. `request_changes`
   requires a non-empty effective body from the argument or the draft; the response must
-  carry a review id and the event's expected state. `review_id` cannot be combined with
+  carry the event's expected state. `review_id` cannot be combined with
   `comments`.
 - The `api` tool blocking rules route `POST pulls/N/reviews/ID/events` and GraphQL
   `submitPullRequestReview` to `pr_review_submit`, `DELETE pulls/N/reviews/ID` and

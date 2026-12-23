@@ -779,7 +779,7 @@ Use gh-tooling-write pr_reopen with number 14642
 Submit a review on a pull request, optionally batching inline code comments in a single call. Mirrors the web UI flow: start a review, attach line comments, submit with an event.
 
 Three paths:
-- With `review_id`, submits that existing pending review through `POST /pulls/N/reviews/ID/events`. The tool reads the review on the pull request first and requires state `PENDING`; it sends the event and, when `body` is given, a body override. `request_changes` requires a non-empty effective body from `body` or the pending review's body. The response must carry a review id and the state expected for the event (`APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED`). `review_id` cannot be combined with `comments`.
+- With `review_id`, submits that existing pending review through `POST /pulls/N/reviews/ID/events`. The tool reads the review on the pull request first and requires state `PENDING`; it sends the event and, when `body` is given, a body override. `request_changes` requires a non-empty effective body from `body` or the pending review's body. The response must carry the state expected for the event (`APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED`). `review_id` cannot be combined with `comments`.
 - Without `review_id` and without `comments`, acts as a plain event-only review submission (uses `gh pr review`).
 - With `comments`, validates every new anchor against the PR head before posting to the REST reviews endpoint. `commit_id` defaults to the PR head; a `commit_id` other than the PR head is `unknown` and is refused together with invalid or unknown anchors, with no POST. Use ```suggestion blocks inside a comment body for one-click suggested changes.
 
