@@ -58,48 +58,6 @@ _gh_review_view_pending_review() {
     printf -v "${__gh_rvp_var}" '%s' "${__gh_rvp_review}"
 }
 
-#######################################
-# Normalize the PENDING comments of the viewer's pending review. Review threads
-# carry the diff sides and comment states; only comments in state PENDING
-# belong to the pending review. Pagination and its 50-page cap come from the
-# shared thread reader.
-# Globals:
-#   none
-# Arguments:
-#   $1 name of the caller's variable that receives the normalized comment array
-#      or a problem description,
-#   $2 repository in owner/repo format,
-#   $3 pull request number.
-# Outputs:
-#   Nothing on stdout; sets $1 to an array of normalized comments on success.
-# Returns:
-#   0 on success; 2 when a thread page fetch command failed; 1 otherwise.
-#######################################
-_gh_review_view_pending_comments() {
-    local __gh_rvc_var="$1" __gh_rvc_repo="$2" __gh_rvc_number="$3"
-    local __gh_rvc_raw __gh_rvc_exit=0
-
-    _gh_threads_fetch_raw __gh_rvc_raw "${__gh_rvc_repo}" "${__gh_rvc_number}" || __gh_rvc_exit=$?
-    if [[ ${__gh_rvc_exit} -ne 0 ]]; then
-        printf -v "${__gh_rvc_var}" '%s' "pending review comment lookup failed: ${__gh_rvc_raw}"
-        return "${__gh_rvc_exit}"
-    fi
-
-    local __gh_rvc_result='[]' __gh_rvc_count __gh_rvc_i=0
-    __gh_rvc_count=$(printf '%s' "${__gh_rvc_raw}" | jq 'length')
-    while [[ ${__gh_rvc_i} -lt ${__gh_rvc_count} ]]; do
-        local __gh_rvc_thread __gh_rvc_normalized
-        __gh_rvc_thread=$(printf '%s' "${__gh_rvc_raw}" | jq -c ".[${__gh_rvc_i}]")
-        if ! __gh_rvc_normalized=$(printf '%s' "${__gh_rvc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
-            printf -v "${__gh_rvc_var}" '%s' "unexpected response from GitHub for the pending review threads"
-            return 1
-        fi
-        __gh_rvc_result=$(jq -c --argjson thread "${__gh_rvc_normalized}" \
-            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rvc_result}")
-        __gh_rvc_i=$((__gh_rvc_i + 1))
-    done
-    printf -v "${__gh_rvc_var}" '%s' "${__gh_rvc_result}"
-}
 
 #######################################
 # Read the comments of one submitted review. The PR-wide comments endpoint
@@ -247,7 +205,7 @@ tool_pr_review_view() {
     local comments
     if [[ "${state}" == "PENDING" ]]; then
         local comments_exit=0
-        _gh_review_view_pending_comments comments "${effective_repo}" "${number}" || comments_exit=$?
+        _gh_threads_pending_comments comments "${effective_repo}" "${number}" || comments_exit=$?
         if [[ ${comments_exit} -ne 0 ]]; then
             if [[ ${comments_exit} -eq 2 ]]; then
                 _gh_print_fallback "${args}" && return 0

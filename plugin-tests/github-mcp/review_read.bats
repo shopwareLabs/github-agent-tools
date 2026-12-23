@@ -28,6 +28,7 @@ setup() {
     GH_STUB_COMMENTS_MODE=""
     GH_STUB_PENDING_REVIEW_OUTPUT=""
     GH_STUB_PENDING_REVIEW_EXIT=0
+    GH_STUB_PENDING_REVIEW_STDERR=""
     GH_STUB_THREADS_FIRST_OUTPUT=""
     GH_STUB_THREADS_EXIT=0
 
@@ -35,6 +36,7 @@ setup() {
         printf '%s\n' "$*" >> "${GH_ARGS_FILE}"
 
         if [[ "$*" == *"reviews(states: [PENDING]"* ]]; then
+            [[ -z "${GH_STUB_PENDING_REVIEW_STDERR}" ]] || printf '%s\n' "${GH_STUB_PENDING_REVIEW_STDERR}" >&2
             [[ -n "${GH_STUB_PENDING_REVIEW_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_PENDING_REVIEW_OUTPUT}"
             return "${GH_STUB_PENDING_REVIEW_EXIT}"
         fi
@@ -403,6 +405,20 @@ pending_thread_json() {
 @test "pr_review_view ignores fallback when the pending review query returns GraphQL errors" {
     # Fails when a GraphQL NOT_FOUND payload returns fallback text as success.
     GH_STUB_PENDING_REVIEW_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+
+    run tool_pr_review_view '{"number": 42, "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    refute_output --partial "fb-text"
+    ! grep -qF "reviewThreads" "${GH_ARGS_FILE}" || fail "Expected no reviewThreads query"
+}
+
+
+@test "pr_review_view ignores fallback when the pending review query returns GraphQL errors with a nonzero gh exit" {
+    # Fails when a GraphQL NOT_FOUND payload from gh on a nonzero exit returns fallback text as success.
+    GH_STUB_PENDING_REVIEW_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+    GH_STUB_PENDING_REVIEW_EXIT=1
+    GH_STUB_PENDING_REVIEW_STDERR="gh: GraphQL: Could not resolve to a node"
 
     run tool_pr_review_view '{"number": 42, "fallback": "fb-text"}'
     assert_failure

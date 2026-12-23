@@ -25,9 +25,11 @@ setup() {
     GH_STUB_RESOLVE_OUTPUT=""
     GH_STUB_UNRESOLVE_OUTPUT=""
     GH_STUB_GRAPHQL_EXIT=0
+    GH_STUB_GRAPHQL_STDERR=""
 
     gh() {
         printf '%s\n' "$*" >> "${GH_ARGS_FILE}"
+        [[ -z "${GH_STUB_GRAPHQL_STDERR}" ]] || printf '%s\n' "${GH_STUB_GRAPHQL_STDERR}" >&2
 
         if [[ "$*" == *"addPullRequestReviewThreadReply"* ]]; then
             [[ -n "${GH_STUB_REPLY_MUTATION_OUTPUT}" ]] && printf '%s\n' "${GH_STUB_REPLY_MUTATION_OUTPUT}"
@@ -464,4 +466,53 @@ basic_thread() {
     assert_failure
     assert_output --partial "pending-thread reply failed"
     refute_output --partial "fb-text"
+}
+
+
+@test "pr_thread_set_resolved ignores fallback when NOT_FOUND arrives with a nonzero gh exit" {
+    # Fails when a GraphQL NOT_FOUND on a failed gh command returns fallback text as success.
+    GH_STUB_RESOLVE_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node with the global id of '\''PRRT_missing'\''"}]}'
+    GH_STUB_GRAPHQL_EXIT=1
+    GH_STUB_GRAPHQL_STDERR="gh: GraphQL: Could not resolve to a node"
+
+    run tool_pr_thread_set_resolved '{"thread_id": "PRRT_missing", "resolved": true, "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    assert_output --partial "GraphQL errors"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_review_reply with thread_id ignores fallback when the preflight returns GraphQL errors with a nonzero gh exit" {
+    # Fails when a GraphQL error from gh on a nonzero exit in the preflight returns fallback text as success.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+    GH_STUB_GRAPHQL_EXIT=1
+    GH_STUB_GRAPHQL_STDERR="gh: GraphQL: Could not resolve to a node"
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_missing", "body": "reply text", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "NOT_FOUND"
+    assert_output --partial "GraphQL errors"
+    refute_output --partial "fb-text"
+    ! grep -qF "addPullRequestReviewThreadReply" "${GH_ARGS_FILE}" || fail "Expected no reply mutation"
+}
+
+@test "pr_review_reply with thread_id reports a missing pull request instead of a pending-review remedy" {
+    # Fails when a null pullRequest is reported as needing comment_id for submitted threads.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":null},"node":{"id":"PRRT_1","pullRequest":{"id":"PR_1"},"comments":{"nodes":[{"state":"PENDING","pullRequestReview":{"id":"PRR_pending"}}]}}}}'
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_1", "body": "reply text"}'
+    assert_failure
+    assert_output --partial "pull request 1 was not found in shopware/shopware"
+    refute_output --partial "comment_id"
+    ! grep -qF "addPullRequestReviewThreadReply" "${GH_ARGS_FILE}" || fail "Expected no reply mutation"
+}
+
+@test "pr_review_reply with thread_id reports an unknown thread id instead of an absent pending review" {
+    # Fails when an unknown thread node is reported as a missing pending review.
+    GH_STUB_REPLY_PREFLIGHT_OUTPUT='{"data":{"repository":{"pullRequest":{"id":"PR_1","reviews":{"nodes":[{"id":"PRR_pending"}]}}},"node":null}}'
+
+    run tool_pr_review_reply '{"number": 1, "thread_id": "PRRT_missing", "body": "reply text"}'
+    assert_failure
+    assert_output --partial "thread_id PRRT_missing was not found or is not a review thread"
+    ! grep -qF "addPullRequestReviewThreadReply" "${GH_ARGS_FILE}" || fail "Expected no reply mutation"
 }

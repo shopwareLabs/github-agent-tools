@@ -197,6 +197,48 @@ _gh_threads_fetch_raw() {
 }
 
 #######################################
+# Read the PENDING comments of the viewer's pending review through the shared
+# thread reader. Only comments in state PENDING belong to the pending review.
+# Globals:
+#   none
+# Arguments:
+#   $1 name of the caller's variable that receives the normalized comment array
+#      or a problem description,
+#   $2 repository in owner/repo format,
+#   $3 pull request number.
+# Outputs:
+#   Nothing on stdout; sets $1 to an array of normalized comments on success.
+# Returns:
+#   0 on success; 2 when a page fetch command failed; 1 on a malformed response
+#   or a 50-page cap.
+#######################################
+_gh_threads_pending_comments() {
+    local __gh_tpc_var="$1" __gh_tpc_repo="$2" __gh_tpc_number="$3"
+    local __gh_tpc_raw __gh_tpc_exit=0
+
+    _gh_threads_fetch_raw __gh_tpc_raw "${__gh_tpc_repo}" "${__gh_tpc_number}" || __gh_tpc_exit=$?
+    if [[ ${__gh_tpc_exit} -ne 0 ]]; then
+        printf -v "${__gh_tpc_var}" '%s' "pending review comment lookup failed: ${__gh_tpc_raw}"
+        return "${__gh_tpc_exit}"
+    fi
+
+    local __gh_tpc_result='[]' __gh_tpc_count __gh_tpc_i=0
+    __gh_tpc_count=$(printf '%s' "${__gh_tpc_raw}" | jq 'length')
+    while [[ ${__gh_tpc_i} -lt ${__gh_tpc_count} ]]; do
+        local __gh_tpc_thread __gh_tpc_normalized
+        __gh_tpc_thread=$(printf '%s' "${__gh_tpc_raw}" | jq -c ".[${__gh_tpc_i}]")
+        if ! __gh_tpc_normalized=$(printf '%s' "${__gh_tpc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
+            printf -v "${__gh_tpc_var}" '%s' "unexpected response from GitHub for the pending review threads"
+            return 1
+        fi
+        __gh_tpc_result=$(jq -c --argjson thread "${__gh_tpc_normalized}" \
+            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_tpc_result}")
+        __gh_tpc_i=$((__gh_tpc_i + 1))
+    done
+    printf -v "${__gh_tpc_var}" '%s' "${__gh_tpc_result}"
+}
+
+#######################################
 # Get all review threads of a pull request, including pending review threads.
 # Reads PullRequest.reviewThreads and returns one normalized thread object per
 # conversation, comments merged across pages.

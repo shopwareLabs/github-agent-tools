@@ -157,11 +157,17 @@ tool_pr_review_submit() {
         return 1
     fi
 
+    if [[ -n "${commit_id}" ]]; then
+        _gh_validate_sha "${commit_id}" || return 1
+    fi
+
     # Fetch the PR head and files pages for anchor validation.
     local fetch_out fetch_exit=0
     _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}" || fetch_exit=$?
     if [[ ${fetch_exit} -ne 0 ]]; then
-        _gh_print_fallback "${args}" && return 0
+        if [[ ${fetch_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ "${suppress_errors}" == "true" ]] || echo "Error: pr_review_submit: failed to fetch PR head or files for pull request ${number}: ${fetch_out}"
         return 1
     fi
@@ -172,8 +178,8 @@ tool_pr_review_submit() {
     # Auto-fetch head SHA if commit_id not provided.
     if [[ -z "${commit_id}" ]]; then
         commit_id="${head_sha}"
+        _gh_validate_sha "${commit_id}" || return 1
     fi
-    _gh_validate_sha "${commit_id}" || return 1
 
     local validation_comments
     validation_comments=$(printf '%s' "${comments_json}" | jq -c --arg commit_id "${commit_id}" '
@@ -508,9 +514,9 @@ _comment_edit_pending_edit() {
 # Outputs:
 #   The edited comment's URL on success, otherwise an "Error: ..." message.
 # Returns:
-#   0 when the comment was edited; otherwise 2 when a pending-review GraphQL
-#   command failed, the failed REST call's exit status, or 1 when the failure
-#   did not come from a gh exit.
+#   0 when the comment was edited; otherwise 2 when the author-check or a
+#   pending-review GraphQL command failed, the failed REST call's exit status,
+#   or 1 when the failure did not come from a gh exit.
 #######################################
 tool_comment_edit() {
     local args="$1"

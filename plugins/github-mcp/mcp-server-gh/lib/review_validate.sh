@@ -37,16 +37,7 @@ tool_pr_review_validate() {
         echo "Error: comments must be an array for pr_review_validate"
         return 1
     fi
-    if ! jq -e '
-        all(.[];
-            type == "object"
-            and (.path | type == "string" and length > 0)
-            and (.line | type == "number" and . == floor)
-            and ((.side // "RIGHT") == "LEFT" or (.side // "RIGHT") == "RIGHT")
-            and (if ((.start_line // null) == null and (.start_side // null) == null) then true
-                 else ((.start_line | type == "number" and . == floor) and (.start_side == "LEFT" or .start_side == "RIGHT")) end)
-            and (if .commit_id == null then true else (.commit_id | type == "string" and length > 0) end)
-        )' >/dev/null 2>&1 <<< "${comments_json}"; then
+    if ! _gh_pr_anchor_items_valid "${comments_json}"; then
         echo "Error: each item in comments requires path and line; side and start_side must be LEFT or RIGHT; start_line and start_side must be passed together"
         return 1
     fi
@@ -58,9 +49,12 @@ tool_pr_review_validate() {
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1
 
-    local fetch_out
-    if ! _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}"; then
-        _gh_print_fallback "${args}" && return 0
+    local fetch_out fetch_exit=0
+    _gh_pr_anchor_fetch fetch_out "${effective_repo}" "${number}" || fetch_exit=$?
+    if [[ ${fetch_exit} -ne 0 ]]; then
+        if [[ ${fetch_exit} -eq 2 ]]; then
+            _gh_print_fallback "${args}" && return 0
+        fi
         [[ "${suppress_errors}" == "true" ]] || echo "Error: pr_review_validate: ${fetch_out}"
         return 1
     fi

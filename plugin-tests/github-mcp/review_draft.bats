@@ -1090,3 +1090,58 @@ assert_stdin_jq() {
     assert_output --partial "pending review lookup failed"
     refute_output --partial "fb-text"
 }
+
+
+@test "pr_review_draft refuses a line 0 new comment through anchor validation" {
+    # Fails when line 0 is rejected as malformed input before anchor validation.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
+
+    run tool_pr_review_draft '{
+        "number": 1,
+        "comments": [{"path": "notes.txt", "line": 0, "body": "new"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "line not on the declared side"
+    assert_no_mutations
+}
+
+@test "pr_review_draft does not answer a malformed files page with fallback" {
+    # Fails when a malformed files response applies fallback text as success.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body")
+    GH_STUB_FILES_OUTPUT="not json"
+
+    run tool_pr_review_draft '{"number": 1, "comments": [{"path": "notes.txt", "line": 8, "body": "new"}], "fallback": "draft unavailable"}'
+    assert_failure
+    assert_output --partial "malformed files page 1"
+    refute_output --partial "draft unavailable"
+    assert_no_mutations
+}
+
+@test "pr_review_draft ignores fallback when a draft mutation returns GraphQL errors with a nonzero gh exit" {
+    # Fails when a GraphQL error from gh on a nonzero exit returns fallback text as success.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
+    GH_STUB_UPDATE_REVIEW_OUTPUT='{"errors":[{"message":"Could not update the review"}]}'
+    GH_STUB_UPDATE_REVIEW_EXIT=1
+    GH_STUB_UPDATE_REVIEW_STDERR="gh: GraphQL: Could not update the review"
+
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "body update failed for draft 6462632635"
+    assert_output --partial "GraphQL errors"
+    refute_output --partial "fb-text"
+}
+
+@test "pr_review_draft ignores fallback when the pending review lookup returns GraphQL NOT_FOUND with a nonzero gh exit" {
+    # Fails when a GraphQL NOT_FOUND from gh on a nonzero exit returns fallback text as success.
+    GH_STUB_PENDING_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a node"}]}'
+    GH_STUB_PENDING_EXIT=1
+    GH_STUB_PENDING_STDERR="gh: GraphQL: Could not resolve to a node"
+
+    run tool_pr_review_draft '{"number": 1, "body": "new body", "fallback": "fb-text"}'
+    assert_failure
+    assert_output --partial "pending review lookup failed"
+    assert_output --partial "NOT_FOUND"
+    refute_output --partial "fb-text"
+    assert_no_mutations
+}

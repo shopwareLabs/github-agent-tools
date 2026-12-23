@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr_threads` read tool returning normalized review threads, including threads in the
   viewer's pending review. Thread pages and each thread's comments page separately at
   100 per page with a 50-page cap per connection; a connection that still reports more
-  at the cap fails instead of returning a truncated list. File-level threads are returned
-  read-only.
+  at the cap fails instead of returning a truncated list. File-level threads carry null
+  line anchors.
 - `pr_thread_set_resolved` write tool resolving or unresolving a thread by GraphQL node ID.
   It requires a non-null thread payload and an `isResolved` value matching the request,
   and surfaces GitHub's `NOT_FOUND` error for an unknown thread. Pending review threads

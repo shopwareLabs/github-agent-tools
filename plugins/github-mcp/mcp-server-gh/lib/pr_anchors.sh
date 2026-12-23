@@ -16,7 +16,7 @@
 #   Nothing on stdout; sets $1 to {"head_sha":...,"files_pages":[...]} on
 #   success or a problem description on failure.
 # Returns:
-#   0 on success; otherwise 1, or gh's exit status when a fetch failed.
+#   0 on success; 2 when a gh fetch command failed; 1 when a files page is malformed.
 #######################################
 _gh_pr_anchor_fetch() {
     local __gh_paf_var="$1" __gh_paf_repo="$2" __gh_paf_number="$3"
@@ -26,7 +26,7 @@ _gh_pr_anchor_fetch() {
         gh api "repos/${__gh_paf_repo}/pulls/${__gh_paf_number}" --jq '.head.sha' || __gh_paf_exit=$?
     if [[ ${__gh_paf_exit} -ne 0 ]]; then
         printf -v "${__gh_paf_var}" '%s' "failed to fetch pull request ${__gh_paf_number}: ${__gh_paf_head}"
-        return "${__gh_paf_exit}"
+        return 2
     fi
 
     local __gh_paf_pages="[]" __gh_paf_page=1
@@ -36,7 +36,7 @@ _gh_pr_anchor_fetch() {
             gh api "repos/${__gh_paf_repo}/pulls/${__gh_paf_number}/files?per_page=100&page=${__gh_paf_page}" || __gh_paf_page_exit=$?
         if [[ ${__gh_paf_page_exit} -ne 0 ]]; then
             printf -v "${__gh_paf_var}" '%s' "failed to fetch files page ${__gh_paf_page} for pull request ${__gh_paf_number}: ${__gh_paf_page_out}"
-            return "${__gh_paf_page_exit}"
+            return 2
         fi
         if ! jq -e 'type == "array" and all(.[]; type == "object" and (.filename | type == "string") and (.filename | length > 0))' \
             >/dev/null 2>&1 <<< "${__gh_paf_page_out}"; then
@@ -160,6 +160,33 @@ _gh_pr_anchor_parse_patch() {
 }
 
 #######################################
+# Check that a JSON array holds well-formed anchor items: objects with a
+# non-empty path, an integer line, an optional LEFT|RIGHT side, paired integer
+# start_line/start_side, and an optional non-empty commit_id. Items without
+# path and line, such as an update carrying only comment_id, are rejected.
+# Globals:
+#   none
+# Arguments:
+#   $1 JSON text to check.
+# Outputs:
+#   Nothing on stdout.
+# Returns:
+#   0 when every item matches; 1 otherwise.
+#######################################
+_gh_pr_anchor_items_valid() {
+    jq -e '
+        type == "array" and all(.[];
+            type == "object"
+            and (.path | type == "string" and length > 0)
+            and (.line | type == "number" and . == floor)
+            and ((.side // "RIGHT") == "LEFT" or (.side // "RIGHT") == "RIGHT")
+            and (if ((.start_line // null) == null and (.start_side // null) == null) then true
+                 else ((.start_line | type == "number" and . == floor) and (.start_side == "LEFT" or .start_side == "RIGHT")) end)
+            and (if .commit_id == null then true else (.commit_id | type == "string" and length > 0) end)
+        )' >/dev/null 2>&1 <<< "$1"
+}
+
+#######################################
 # Validate comment anchors against the PR head SHA and its file pages.
 # A complete file list makes an absent path invalid; an incomplete list makes
 # it unknown. Missing patches and unparsable hunks stay unknown. The report
@@ -188,16 +215,7 @@ _gh_pr_anchor_validate() {
         printf -v "${__gh_pav_var}" '%s' "files pages must be a JSON array of page arrays"
         return 1
     fi
-    if ! jq -e '
-        type == "array" and all(.[];
-            type == "object"
-            and (.path | type == "string" and length > 0)
-            and (.line | type == "number" and . == floor)
-            and ((.side // "RIGHT") == "LEFT" or (.side // "RIGHT") == "RIGHT")
-            and (if ((.start_line // null) == null and (.start_side // null) == null) then true
-                 else ((.start_line | type == "number" and . == floor) and (.start_side == "LEFT" or .start_side == "RIGHT")) end)
-            and (if .commit_id == null then true else (.commit_id | type == "string" and length > 0) end)
-        )' >/dev/null 2>&1 <<< "${__gh_pav_comments}"; then
+    if ! _gh_pr_anchor_items_valid "${__gh_pav_comments}"; then
         printf -v "${__gh_pav_var}" '%s' "comments must be an array of objects with path, line, optional side, paired start_line/start_side, and optional commit_id"
         return 1
     fi

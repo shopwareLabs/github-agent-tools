@@ -81,31 +81,6 @@ _gh_review_draft_fetch_pending() {
 #   0 on success; 2 when a page fetch command failed; 1 on a malformed response
 #   or a 50-page cap.
 #######################################
-_gh_review_draft_pending_comments() {
-    local __gh_rdpc_var="$1" __gh_rdpc_repo="$2" __gh_rdpc_number="$3"
-    local __gh_rdpc_raw __gh_rdpc_exit=0
-
-    _gh_threads_fetch_raw __gh_rdpc_raw "${__gh_rdpc_repo}" "${__gh_rdpc_number}" || __gh_rdpc_exit=$?
-    if [[ ${__gh_rdpc_exit} -ne 0 ]]; then
-        printf -v "${__gh_rdpc_var}" '%s' "pending review comment lookup failed: ${__gh_rdpc_raw}"
-        return "${__gh_rdpc_exit}"
-    fi
-
-    local __gh_rdpc_result='[]' __gh_rdpc_count __gh_rdpc_i=0
-    __gh_rdpc_count=$(printf '%s' "${__gh_rdpc_raw}" | jq 'length')
-    while [[ ${__gh_rdpc_i} -lt ${__gh_rdpc_count} ]]; do
-        local __gh_rdpc_thread __gh_rdpc_normalized
-        __gh_rdpc_thread=$(printf '%s' "${__gh_rdpc_raw}" | jq -c ".[${__gh_rdpc_i}]")
-        if ! __gh_rdpc_normalized=$(printf '%s' "${__gh_rdpc_thread}" | _gh_normalize_graphql_review_thread 2>/dev/null); then
-            printf -v "${__gh_rdpc_var}" '%s' "unexpected response from GitHub for a pending review thread"
-            return 1
-        fi
-        __gh_rdpc_result=$(jq -c --argjson thread "${__gh_rdpc_normalized}" \
-            '. + ($thread.comments | map(select(.state == "PENDING")))' <<< "${__gh_rdpc_result}")
-        __gh_rdpc_i=$((__gh_rdpc_i + 1))
-    done
-    printf -v "${__gh_rdpc_var}" '%s' "${__gh_rdpc_result}"
-}
 
 #######################################
 # Validate new draft comment anchors against the PR head with the shared
@@ -121,8 +96,9 @@ _gh_review_draft_pending_comments() {
 # Outputs:
 #   Nothing on stdout; sets $1 to an error message on failure.
 # Returns:
-#   0 when every anchor is valid; 2 when the PR head or files fetch failed;
-#   1 when the input is malformed or any anchor is invalid or unknown.
+#   0 when every anchor is valid; 2 when the PR head or files fetch command
+#   failed; 1 when the input or a response is malformed or any anchor is
+#   invalid or unknown.
 #######################################
 _gh_review_draft_validate_new() {
     local __gh_rdv_var="$1" __gh_rdv_repo="$2" __gh_rdv_number="$3" __gh_rdv_comments="$4"
@@ -131,7 +107,7 @@ _gh_review_draft_validate_new() {
     _gh_pr_anchor_fetch __gh_rdv_fetch "${__gh_rdv_repo}" "${__gh_rdv_number}" || __gh_rdv_exit=$?
     if [[ ${__gh_rdv_exit} -ne 0 ]]; then
         printf -v "${__gh_rdv_var}" '%s' "${__gh_rdv_fetch}"
-        return 2
+        return "${__gh_rdv_exit}"
     fi
 
     local __gh_rdv_head __gh_rdv_pages
@@ -167,8 +143,8 @@ _gh_review_draft_validate_new() {
 #   Nothing on stdout; sets $1 to an error message on failure.
 # Returns:
 #   0 on success; 3 when a gh command failure was answered by fallback;
-#   2 when the mutation failed without a fallback; 1 when the payload check
-#   failed.
+#   2 when the mutation failed and fallback did not answer; 1 when the
+#   payload check failed.
 #######################################
 _gh_review_draft_mutate() {
     local __gh_rdm_var="$1" __gh_rdm_op="$2" __gh_rdm_draft="$3" __gh_rdm_payload="$4"
@@ -265,16 +241,14 @@ tool_pr_review_draft() {
         printf '%s\n' "Error: pr_review_draft: comment_id ${bad_update} must not set anchor fields (path, line, side, start_line, start_side)"
         return 1
     fi
-    if ! printf '%s' "${comments_json}" | jq -e '
-        all(.[] | select(has("comment_id") | not);
-            (.path | type == "string" and length > 0)
-            and (.line | type == "number" and . == floor and . > 0)
-            and ((has("side") | not) or .side == "LEFT" or .side == "RIGHT")
-            and (if ((has("start_line") or has("start_side")) | not) then true
-                 else (has("start_line") and has("start_side")
-                       and (.start_line | type == "number" and . == floor and . > 0)
-                       and (.start_side == "LEFT" or .start_side == "RIGHT")) end)
-        )' >/dev/null 2>&1 <<< "${comments_json}"; then
+    local updates_json new_json
+    updates_json=$(printf '%s' "${comments_json}" | jq -c '
+        [.[] | select(has("comment_id")) | {comment_id: (.comment_id | tostring), body: .body}]')
+    new_json=$(printf '%s' "${comments_json}" | jq -c '
+        [.[] | select(has("comment_id") | not)
+         | {path: .path, line: .line, side: (.side // "RIGHT"), body: .body,
+            start_line: (.start_line // null), start_side: (.start_side // null)}]')
+    if ! _gh_pr_anchor_items_valid "${new_json}"; then
         printf '%s\n' "Error: pr_review_draft: each new comment requires path, line, and body; start_line and start_side must be passed together"
         return 1
     fi
@@ -287,13 +261,6 @@ tool_pr_review_draft() {
         return 1
     fi
 
-    local updates_json new_json
-    updates_json=$(printf '%s' "${comments_json}" | jq -c '
-        [.[] | select(has("comment_id")) | {comment_id: (.comment_id | tostring), body: .body}]')
-    new_json=$(printf '%s' "${comments_json}" | jq -c '
-        [.[] | select(has("comment_id") | not)
-         | {path: .path, line: .line, side: (.side // "RIGHT"), body: .body,
-            start_line: (.start_line // null), start_side: (.start_side // null)}]')
 
     local effective_repo
     effective_repo=$(_gh_resolve_repo "${repo}")
@@ -426,7 +393,7 @@ tool_pr_review_draft() {
             return 1
         fi
         local reread_comments reread_comments_exit=0
-        _gh_review_draft_pending_comments reread_comments "${effective_repo}" "${number}" || reread_comments_exit=$?
+        _gh_threads_pending_comments reread_comments "${effective_repo}" "${number}" || reread_comments_exit=$?
         if [[ ${reread_comments_exit} -ne 0 ]]; then
             printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${created_id} but verification failed: ${reread_comments}"
             return 1
@@ -446,7 +413,7 @@ tool_pr_review_draft() {
     target_review_id=$(jq -r '.review_id // empty' <<< "${target_review}")
     target_node_id=$(jq -r '.id // empty' <<< "${target_review}")
     local target_comments target_comments_exit=0
-    _gh_review_draft_pending_comments target_comments "${effective_repo}" "${number}" || target_comments_exit=$?
+    _gh_threads_pending_comments target_comments "${effective_repo}" "${number}" || target_comments_exit=$?
     if [[ ${target_comments_exit} -ne 0 ]]; then
         if [[ ${target_comments_exit} -eq 2 ]]; then
             _gh_print_fallback "${args}" && return 0
@@ -487,8 +454,7 @@ tool_pr_review_draft() {
         fi
     fi
 
-    local existing_body body_update_needed
-    existing_body=$(jq -r '.body // ""' <<< "${target_review}")
+    local body_update_needed
     body_update_needed=$(jq -r --arg body "${body}" '(.body // "") != $body' <<< "${target_review}")
     local mutations_needed=false
 
@@ -591,10 +557,6 @@ tool_pr_review_draft() {
             delete_item=$(printf '%s' "${deletes_to_apply}" | jq -c ".[${delete_i}]")
             delete_cid=$(jq -r '.comment_id' <<< "${delete_item}")
             delete_node_id=$(jq -r '.id // empty' <<< "${delete_item}")
-            if [[ -z "${delete_node_id}" ]]; then
-                printf '%s\n' "Error: pr_review_draft: comment ${delete_cid} in the pending review draft has no node id; stopped without rollback"
-                return 1
-            fi
             # shellcheck disable=SC2016  # GraphQL variables, not shell vars
             _gh_review_draft_mutate delete_err "comment deletion ${delete_cid}" "${target_review_id}" ".data.deletePullRequestReviewComment.pullRequestReviewComment" "${suppress_errors}" "${args}" \
                 gh api graphql \
@@ -627,7 +589,7 @@ tool_pr_review_draft() {
         return 1
     fi
     local final_comments final_comments_exit=0
-    _gh_review_draft_pending_comments final_comments "${effective_repo}" "${number}" || final_comments_exit=$?
+    _gh_threads_pending_comments final_comments "${effective_repo}" "${number}" || final_comments_exit=$?
     if [[ ${final_comments_exit} -ne 0 ]]; then
         printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${target_review_id} but verification failed: ${final_comments}"
         return 1

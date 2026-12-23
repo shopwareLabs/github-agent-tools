@@ -68,8 +68,8 @@ normalize_graphql_review() {
 }
 
 @test "single-line GraphQL thread normalizes startLine quirk to null and keeps false state" {
-    # Fails when startLine equal to line leaks as start_line, a false boolean becomes null, or thread sides do not reach comments.
-    local input='{"id":"PRRT_kwDOWdesYM7HoakJ","isResolved":false,"isOutdated":false,"path":"notes.txt","line":2,"startLine":2,"originalLine":2,"originalStartLine":null,"diffSide":"RIGHT","startDiffSide":null,"subjectType":"LINE","resolvedBy":null,"comments":{"nodes":[{"id":"PRRC_kwDOWdesYM8AAAABKyvXbg","fullDatabaseId":"5019260782","body":"one comment","state":"PENDING","url":"https://github.com/O/R/pull/1#discussion_r5019260782","outdated":false,"replyTo":null,"commit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":2,"startLine":null,"originalLine":2,"originalStartLine":null,"author":{"login":"SpiGAndromeda"}}]}}'
+    # Fails when startLine equal to line leaks as start_line or startDiffSide leaks as start_side, a false boolean becomes null, or thread sides do not reach comments.
+    local input='{"id":"PRRT_kwDOWdesYM7HoakJ","isResolved":false,"isOutdated":false,"path":"notes.txt","line":2,"startLine":2,"originalLine":2,"originalStartLine":null,"diffSide":"RIGHT","startDiffSide":"RIGHT","subjectType":"LINE","resolvedBy":null,"comments":{"nodes":[{"id":"PRRC_kwDOWdesYM8AAAABKyvXbg","fullDatabaseId":"5019260782","body":"one comment","state":"PENDING","url":"https://github.com/O/R/pull/1#discussion_r5019260782","outdated":false,"replyTo":null,"commit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"originalCommit":{"oid":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e"},"path":"notes.txt","line":2,"startLine":null,"originalLine":2,"originalStartLine":null,"author":{"login":"SpiGAndromeda"}}]}}'
     run normalize_graphql_thread "${input}"
     assert_success
     local normalized="${output}"

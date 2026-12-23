@@ -169,11 +169,11 @@ Use gh-tooling pr_threads with number 14642 and jq_filter ".[] | select(.is_reso
 - `jq_filter` (string, optional): Transform the thread array.
 - `max_lines` (integer, optional): Return only the first N lines of output.
 
-Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. Thread sides apply to comments; a single-line thread (`startLine` equal to `line`) normalizes `start_line` and `start_side` to null.
+Each thread has `thread_id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `is_resolved`, `is_outdated`, `resolved_by`, `subject_type`, and `comments`. Each comment has `comment_id` (database id string), `id` (GraphQL node id), `path`, `line`, `start_line`, `original_line`, `original_start_line`, `side`, `start_side`, `body`, `commit_id`, `original_commit_id`, `url`, `author`, `in_reply_to_id`, `state`, and `outdated`. Identifiers are strings; `null` means the source lacks the field. Thread sides apply to comments; a null `start_line` normalizes `start_side` to null, and a single-line thread (`startLine` equal to `line`) normalizes both to null.
 
 Thread pages and each thread's comments page separately at 100 items per page. Each connection stops after 50 pages; a connection that still reports more at the cap is a tool error, never a truncated result. GraphQL `reviewThreads` includes pending draft threads.
 
-Limitations: file-level threads are returned read-only and excluded from anchor validation; they carry null line anchors.
+Limitations: file-level threads are excluded from anchor validation and carry null line anchors.
 
 ### `pr_files`
 
@@ -816,6 +816,7 @@ Preflight before the first mutation: a supplied `review_id` must belong to the p
 | none | omitted or empty | empty | false | Error: no pending review and nothing to create |
 | none | omitted or empty | non-empty | any | Error: creating a draft requires a non-empty body |
 | none | non-empty | any | any | Create pending review with body and new threads in one mutation; `delete_missing` deletes nothing |
+| none | non-empty | update item with `comment_id` | any | Error: comment_id is not in the pending review draft; nothing is created |
 | exists | omitted | none changed | false | No-op: no mutations, current draft returned |
 | exists | non-empty | any | any | Update body only if different; update changed comments; add threads; delete missing |
 | exists | empty string | any | any | Clears the body when the existing body is non-empty |

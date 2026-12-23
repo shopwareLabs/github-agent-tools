@@ -3,9 +3,11 @@
 
 #######################################
 # Run one gh api graphql command and classify the result. A failed gh command
-# returns 2 so callers can apply their fallback. When gh exits 0 but stdout is
-# empty, carries an `errors` field, or is not JSON, the call returns 1 so the
-# error surfaces regardless of fallback. stdout alone is parsed; stderr only
+# returns 2 so callers can apply their fallback. When gh exits nonzero but its
+# stdout carries a GraphQL `errors` payload (gh exits 1 with that JSON on stdout
+# and the message on stderr), the rejection returns 1 so it surfaces regardless
+# of fallback. When gh exits 0 but stdout is empty, carries an `errors` field,
+# or is not JSON, the call also returns 1. stdout alone is parsed; stderr only
 # explains a failed call, so a warning on a successful call never fails it.
 # Arguments:
 #   $1 name of the caller's variable that receives the result,
@@ -14,17 +16,24 @@
 #   Nothing on stdout; the result goes to the variable named by $1.
 # Returns:
 #   0 with the response JSON in the variable. 2 when the gh command failed, 1
-#   when gh exited 0 but stdout was empty, carried a GraphQL `errors` payload,
-#   or was not JSON, with the problem text in the variable.
+#   when stdout carried a GraphQL `errors` payload or, with gh exiting 0, was
+#   empty or not JSON, with the problem text in the variable.
 #######################################
 _gh_graphql_request() {
     local __gh_gq_var="$1"
     shift
     local __gh_gq_out __gh_gq_err __gh_gq_exit=0 __gh_gq_problem=""
 
-    _gh_command_output __gh_gq_out __gh_gq_err "$@" || __gh_gq_exit=$?
+    _gh_capture_split __gh_gq_out __gh_gq_err "$@" || __gh_gq_exit=$?
+
     if [[ ${__gh_gq_exit} -ne 0 ]]; then
-        printf -v "${__gh_gq_var}" '%s' "${__gh_gq_out}"
+        if [[ -n "${__gh_gq_out}" ]] \
+            && __gh_gq_problem=$(printf '%s' "${__gh_gq_out}" | jq -r 'if (.errors // empty) then "GraphQL errors: \(.errors | tostring)" else empty end' 2>/dev/null) \
+            && [[ -n "${__gh_gq_problem}" ]]; then
+            printf -v "${__gh_gq_var}" '%s' "${__gh_gq_problem}"
+            return 1
+        fi
+        printf -v "${__gh_gq_var}" '%s' "${__gh_gq_err:-${__gh_gq_out:-gh failed with exit ${__gh_gq_exit} and no output}}"
         return 2
     fi
 

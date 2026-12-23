@@ -20,15 +20,11 @@ tool_pr_thread_set_resolved() {
 
     local thread_id resolved suppress_errors
     thread_id=$(printf '%s' "${args}" | jq -r '.thread_id // empty')
-    resolved=$(printf '%s' "${args}" | jq -r 'if has("resolved") then (.resolved | tostring) else "" end')
+    resolved=$(printf '%s' "${args}" | jq -r '.resolved | tostring')
     suppress_errors=$(printf '%s' "${args}" | jq -r '.suppress_errors // false')
 
     if [[ -z "${thread_id}" ]]; then
         printf '%s\n' "Error: thread_id is required for pr_thread_set_resolved"
-        return 1
-    fi
-    if [[ "${resolved}" != "true" && "${resolved}" != "false" ]]; then
-        printf '%s\n' "Error: resolved must be true or false for pr_thread_set_resolved"
         return 1
     fi
 
@@ -122,6 +118,14 @@ _gh_review_reply_pending_thread() {
     thread_pr_id=$(printf '%s' "${preflight}" | jq -r '.data.node.pullRequest.id // empty' 2>/dev/null)
     comment_review_id=$(printf '%s' "${preflight}" | jq -r '.data.node.comments.nodes[0].pullRequestReview.id // empty' 2>/dev/null)
 
+    if [[ -z "${pr_id}" ]]; then
+        printf '%s\n' "Error: pr_review_reply: pull request ${number} was not found in ${repo}; check the repository and pull request number"
+        return 1
+    fi
+    if [[ -z "${thread_pr_id}" ]]; then
+        printf '%s\n' "Error: pr_review_reply: thread_id ${thread_id} was not found or is not a review thread; use comment_id for submitted threads"
+        return 1
+    fi
     if [[ -z "${pending_review_id}" ]]; then
         printf '%s\n' "Error: pr_review_reply: thread_id requires a pending review thread; use comment_id for submitted threads"
         return 1

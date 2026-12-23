@@ -244,6 +244,35 @@ assert_gh_stdin_contain() {
     ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a failed anchor fetch"
 }
 
+
+@test "pr_review_submit with comments does not answer a malformed files page with fallback" {
+    # Fails when a malformed files response applies fallback text as success.
+    GH_STUB_FILES_OUTPUT="not json"
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}],
+        "fallback": "fetch unavailable"
+    }'
+    assert_failure
+    assert_output --partial "malformed files page 1"
+    refute_output --partial "fetch unavailable"
+    ! grep -qF "api repos/shopware/shopware/pulls/100/reviews" "${GH_ARGS_FILE}" || fail "Expected no POST after a malformed files page"
+}
+
+@test "pr_review_submit with comments rejects an invalid commit_id before fetching the PR head or files" {
+    # Fails when an invalid commit_id reaches the PR head or files fetch before failing.
+    GH_STUB_OUTPUT='{"id": 99}'
+    run tool_pr_review_submit '{
+        "number": 100,
+        "commit_id": "not-a-sha",
+        "comments": [{"path": "x.php", "line": 1, "body": "n"}]
+    }'
+    assert_failure
+    assert_output --partial "sha must be a valid git commit hash"
+    [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
+}
+
 @test "pr_review_submit with comments auto-fetches commit_id from PR head" {
     GH_STUB_HEAD_SHA="feedfacefeedfacefeedfacefeedfacefeedface"
     GH_STUB_OUTPUT='{"id": 99}'
@@ -823,6 +852,24 @@ assert_error_output() {
     assert_failure
     assert_error_output
     assert_output --partial "returned 404 (not found, or no access to the repository)"
+    assert_output --partial "Could not resolve to a Repository"
+    assert_gh_call_count 2
+    assert_no_mutation
+}
+
+
+@test "comment_edit surfaces the GraphQL lookup error when gh exits nonzero with errors JSON on stdout" {
+    # Fails when a GraphQL error from gh on a nonzero exit is classified as a failed command.
+    GH_STUB_GET_EXIT=1
+    GH_STUB_GET_STDERR="${NOT_FOUND_STDERR}"
+    GH_STUB_LOOKUP_OUTPUT='{"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a Repository with the name shopware/shopware."}],"data":{"repository":null}}'
+    GH_STUB_LOOKUP_EXIT=1
+    GH_STUB_LOOKUP_STDERR="gh: GraphQL: Could not resolve to a Repository with the name shopware/shopware."
+
+    run tool_comment_edit '{"url": "https://github.com/shopware/shopware/pull/100#discussion_r5551", "body": "x"}'
+    assert_failure 1
+    assert_error_output
+    assert_output --partial "pending-review lookup on PR 100: GraphQL errors"
     assert_output --partial "Could not resolve to a Repository"
     assert_gh_call_count 2
     assert_no_mutation

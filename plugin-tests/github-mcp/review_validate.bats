@@ -304,6 +304,33 @@ patch_modified() {
     assert_output --partial "malformed files page 1"
 }
 
+@test "pr_review_validate reports line 0 as an invalid anchor" {
+    # Fails when line 0 is rejected as malformed input or reported valid.
+    GH_STUB_PAGES_JSON=$(make_pages "src/app.php" $'@@ -0,0 +1 @@\n+line')
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"src/app.php","line":0}]}'
+    assert_success
+    run jq -e '.results[0].status == "invalid"' <<< "${output}"
+    assert_success
+}
+
+@test "pr_review_validate rejects a comment_id-only item before fetching" {
+    # Fails when an update item without path and line is accepted as an anchor candidate.
+    run tool_pr_review_validate '{"number": 42, "comments": [{"comment_id": "5019260782"}]}'
+    assert_failure
+    assert_output --partial "each item in comments requires path and line"
+    [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
+}
+
+@test "pr_review_validate does not answer a malformed files page with fallback" {
+    # Fails when a malformed files response applies fallback text as success.
+    GH_STUB_FILES_OUTPUT="not json"
+
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path":"a","line":1}], "fallback": "validation unavailable"}'
+    assert_failure
+    assert_output --partial "malformed files page 1"
+    refute_output --partial "validation unavailable"
+}
+
 @test "pr_review_validate returns fallback and honors suppress_errors on a failed fetch" {
     # Fails when a failed fetch reports an error with fallback or prints error text with suppress_errors.
     GH_STUB_HEAD_OUTPUT="gh: Not Found (HTTP 404)"
