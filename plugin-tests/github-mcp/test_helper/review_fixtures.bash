@@ -15,14 +15,15 @@ threads_page() {
 }
 
 pending_review_response() {
-    local review_id="$1" body="$2"
+    local review_id="$1" body="$2" commit_oid="${3:-${PENDING_HEAD_OID}}"
     jq -cn --arg id "$review_id" --arg body "$body" \
+        --arg commit_oid "${commit_oid}" \
         --arg pr_id "${PENDING_PR_ID}" --arg head_oid "${PENDING_HEAD_OID}" '
         {data:{repository:{pullRequest:{
             id:$pr_id, headRefOid:$head_oid,
             reviews:{nodes:[{
                 id:"PRR_pending", fullDatabaseId:$id, state:"PENDING", body:$body,
-                commit:{oid:"headsha"},
+                commit:{oid:$commit_oid},
                 url:("https://github.com/O/R/pull/1#pullrequestreview-" + $id),
                 author:{login:"me"}
             }]}

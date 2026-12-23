@@ -809,7 +809,7 @@ Without a pending review, a non-empty `body` creates the draft with all new comm
 
 Draft identifiers: `review_id` is the review database id as a string; `comment_id` is the comment database id as a string; normalized `id` is the GraphQL node id; `thread_id` is the GraphQL thread node id.
 
-Preflight before the first mutation: a supplied `review_id` must belong to the pull request, be `PENDING`, and be the viewer's pending review; every update `comment_id` must appear once and be a comment of that draft; update items must not carry anchor fields; new items need `path`, `line`, non-empty `body`, `side` (`LEFT`|`RIGHT`, default `RIGHT`) and `start_line`/`start_side` together; new anchors are validated against the PR head with the validation report and refused when any result is invalid or unknown.
+Preflight before the first mutation: a supplied `review_id` must belong to the pull request, be `PENDING`, and be the viewer's pending review; every update `comment_id` must appear once and be a comment of that draft; update items must not carry anchor fields; new items need `path`, `line`, non-empty `body`, `side` (`LEFT`|`RIGHT`, default `RIGHT`) and `start_line`/`start_side` together; new anchors are validated against the commit the draft targets — the pending review's commit when updating an existing draft, or the PR head when creating one. A target commit other than the current PR head is reported `unknown`, because the files endpoint describes only the base-to-head diff; invalid or unknown anchors refuse the write with the validation report.
 
 | Target pending review | `body` | `comments` | `delete_missing` | Result |
 |---|---|---|---|---|
@@ -835,7 +835,7 @@ Use gh-tooling-write pr_review_draft with number 14642 and review_id 6462632635 
 - `delete_missing` (boolean, optional): When `true`, delete draft comments not named by `comment_id` in `comments`. Ignored when creating a new draft. Default: `false`.
 - `repo` (string, optional): Repository in `owner/repo` format.
 
-Limitations: A pending review created without a body cannot receive a body later; creating a draft requires a non-empty body. Clearing a draft body makes later body updates fail until the draft is deleted and recreated. Orphan pending drafts are not cleaned up automatically; a failed later call can leave one, and `pr_review_delete` removes it. Anchor validation covers the PR head only, and file-level threads are not created or validated here.
+Limitations: A pending review created without a body cannot receive a body later; creating a draft requires a non-empty body. Clearing a draft body makes later body updates fail until the draft is deleted and recreated. Orphan pending drafts are not cleaned up automatically; a failed later call can leave one, and `pr_review_delete` removes it. Anchor validation covers the current PR head only, so a pending draft on another commit refuses new anchors; file-level threads are not created or validated here.
 
 #### `pr_review_delete`
 
