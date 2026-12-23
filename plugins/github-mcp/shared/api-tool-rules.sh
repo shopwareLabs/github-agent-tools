@@ -141,6 +141,7 @@ addPullRequestReview:pr_review_draft:Use pr_review_draft without an event to cre
 addPullRequestReviewThread:pr_review_draft:Use pr_review_draft with number, review_id, and new comments to add threads to a pending review.
 submitPullRequestReview:pr_review_submit:Use pr_review_submit with number, review_id, event, and body to submit a pending review.
 deletePullRequestReview:pr_review_delete:Use pr_review_delete with number and review_id to delete a pending review.
+deletePullRequestReviewComment:pr_review_draft:Use pr_review_draft with number, review_id, comments, and delete_missing true to delete pending draft comments not named by comment_id.
 addPullRequestReviewComment:pr_review_submit or pr_review_reply:Use pr_review_submit for new inline review comments or pr_review_reply for thread replies.
 addPullRequestReviewThreadReply:pr_review_reply:Use pr_review_reply with number, comment_id or thread_id, and body.
 resolveReviewThread|unresolveReviewThread:pr_thread_set_resolved:Use pr_thread_set_resolved with thread_id and resolved.

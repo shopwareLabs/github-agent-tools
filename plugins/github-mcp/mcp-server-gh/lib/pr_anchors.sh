@@ -6,12 +6,16 @@
 # Pages are fetched 100 files at a time, up to 30 pages (3000 files). The
 # result stays complete only when the final page is short, so a path absent at
 # the API cap stays unknown instead of reading as invalid.
+# When a target commit is given and differs from the PR head, files pages are
+# skipped and the result carries an empty list because the files endpoint
+# describes only the base-to-head diff.
 # Globals:
 #   none
 # Arguments:
 #   $1 name of the caller's variable that receives the JSON result or problem,
 #   $2 repository in owner/repo format,
-#   $3 pull request number.
+#   $3 pull request number,
+#   $4 target commit SHA (optional).
 # Outputs:
 #   Nothing on stdout; sets $1 to {"head_sha":...,"files_pages":[...]} on
 #   success or a problem description on failure.
@@ -19,7 +23,7 @@
 #   0 on success; 2 when a gh fetch command failed; 1 when a files page is malformed.
 #######################################
 _gh_pr_anchor_fetch() {
-    local __gh_paf_var="$1" __gh_paf_repo="$2" __gh_paf_number="$3"
+    local __gh_paf_var="$1" __gh_paf_repo="$2" __gh_paf_number="$3" __gh_paf_target="${4:-}"
     local __gh_paf_head __gh_paf_exit=0
 
     _gh_command_output __gh_paf_head \
@@ -27,6 +31,13 @@ _gh_pr_anchor_fetch() {
     if [[ ${__gh_paf_exit} -ne 0 ]]; then
         printf -v "${__gh_paf_var}" '%s' "failed to fetch pull request ${__gh_paf_number}: ${__gh_paf_head}"
         return 2
+    fi
+
+    if [[ -n "${__gh_paf_target}" && "${__gh_paf_target}" != "${__gh_paf_head}" ]]; then
+        local __gh_paf_mismatch
+        __gh_paf_mismatch=$(jq -nc --arg head_sha "${__gh_paf_head}" '{head_sha: $head_sha, files_pages: []}')
+        printf -v "${__gh_paf_var}" '%s' "${__gh_paf_mismatch}"
+        return 0
     fi
 
     local __gh_paf_pages="[]" __gh_paf_page=1

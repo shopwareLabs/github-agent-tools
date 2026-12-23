@@ -487,6 +487,15 @@ setup_write_blocking() {
         "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_delete MCP tool instead."
 }
 
+@test "write api: blocks a GraphQL deletePullRequestReviewComment mutation → suggests pr_review_draft" {
+    # Fails when deleting a draft comment through GraphQL has no dedicated-tool rule.
+    setup_write_blocking
+    assert_graphql_mutation_blocked \
+        "mutation(\$id: ID!) { deletePullRequestReviewComment(input: {id: \$id}) { pullRequestReviewComment { id } } }" \
+        '{"id":"PRRC_1"}' \
+        "Use the mcp__plugin_github-mcp_gh-tooling-write__pr_review_draft MCP tool instead."
+}
+
 @test "write api: blocks POST issues/N/comments → suggests issue_comment" {
     setup_write_blocking
     run_api_hook "$WRITE_TOOL" "repos/shopware/shopware/issues/123/comments" "POST"

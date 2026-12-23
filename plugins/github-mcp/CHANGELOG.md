@@ -67,6 +67,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `addPullRequestReviewThread` to `pr_review_draft`; `POST pulls/N/reviews` routes to
   `pr_review_draft` or `pr_review_submit`.
 
+### Fixed
+
+- `pr_review_draft` now validates new anchors against the commit the draft
+  targets: the pending review's commit for updates and the PR head for creation.
+  A target commit other than the current PR head is reported `unknown` and
+  refused before any mutation.
+- GraphQL `deletePullRequestReviewComment` is now routed by the `api` blocking
+  rules to `pr_review_draft` when `block_api_tool_write` is enabled.
+
 ## [7.1.0] - 2026-12-22
 
 ### Added

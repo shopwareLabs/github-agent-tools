@@ -323,6 +323,20 @@ assert_stdin_jq() {
     assert_no_mutations
 }
 
+@test "pr_review_draft rejects a new anchor when the PR head moved after the pending preflight" {
+    # Fails when creation validates anchors against a head fetched separately from headRefOid used for commitOID.
+    GH_STUB_HEAD_OUTPUT="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    run tool_pr_review_draft '{
+        "number": 1,
+        "body": "draft body",
+        "comments": [{"path": "notes.txt", "line": 8, "body": "new"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "commit_id does not match the PR head"
+    assert_no_mutations
+}
+
 @test "pr_review_draft fails when the create mutation returns no review payload" {
     # Fails when a null create payload is treated as success.
     GH_STUB_CREATE_OUTPUT='{"data":{"addPullRequestReview":{"pullRequestReview":null}}}'
@@ -639,6 +653,32 @@ assert_stdin_jq() {
     assert_failure
     assert_output --partial "anchor validation refused"
     assert_output --partial "missing patch"
+    assert_no_mutations
+}
+
+@test "pr_review_draft rejects a new anchor when the pending review is on another commit" {
+    # Fails when update validation validates anchors against the current PR head instead of the pending review commit.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    run tool_pr_review_draft '{
+        "number": 1,
+        "comments": [{"path": "notes.txt", "line": 8, "body": "new"}]
+    }'
+    assert_failure
+    assert_output --partial "anchor validation refused"
+    assert_output --partial "commit_id does not match the PR head"
+    assert_no_mutations
+}
+
+@test "pr_review_draft refuses new anchors when the pending review has no commit id" {
+    # Fails when a missing draft commit falls back to validating anchors against the current PR head.
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "draft body" \
+        | jq -c 'del(.data.repository.pullRequest.reviews.nodes[0].commit)')
+    run tool_pr_review_draft '{
+        "number": 1,
+        "comments": [{"path": "notes.txt", "line": 8, "body": "new"}]
+    }'
+    assert_failure
+    assert_output --partial "the pending review commit is unknown"
     assert_no_mutations
 }
 

@@ -4,28 +4,35 @@
 
 
 #######################################
-# Validate new draft comment anchors against the PR head with the shared
-# anchor helper. The report keeps one result per comment; any invalid or
-# unknown result refuses the write with that report.
+# Validate new draft comment anchors against the commit the draft targets,
+# using the shared anchor helper. A target commit other than the PR head
+# cannot be validated from the files endpoint and refuses as unknown. The
+# report keeps one result per comment; any invalid or unknown result refuses
+# the write with that report.
 # Globals:
 #   none
 # Arguments:
 #   $1 name of the caller's variable that receives an error message,
 #   $2 repository in owner/repo format,
 #   $3 pull request number,
-#   $4 new comments as a JSON array.
+#   $4 new comments as a JSON array,
+#   $5 target commit SHA the draft is anchored to.
 # Outputs:
 #   Nothing on stdout; sets $1 to an error message on failure.
 # Returns:
 #   0 when every anchor is valid; 2 when the PR head or files fetch command
-#   failed; 1 when the input or a response is malformed or any anchor is
-#   invalid or unknown.
+#   failed; 1 when the target commit is missing, the input or a response is
+#   malformed, or any anchor is invalid or unknown.
 #######################################
 _gh_review_draft_validate_new() {
-    local __gh_rdv_var="$1" __gh_rdv_repo="$2" __gh_rdv_number="$3" __gh_rdv_comments="$4"
+    local __gh_rdv_var="$1" __gh_rdv_repo="$2" __gh_rdv_number="$3" __gh_rdv_comments="$4" __gh_rdv_target="$5"
     local __gh_rdv_fetch __gh_rdv_exit=0
 
-    _gh_pr_anchor_fetch __gh_rdv_fetch "${__gh_rdv_repo}" "${__gh_rdv_number}" || __gh_rdv_exit=$?
+    if [[ -z "${__gh_rdv_target}" ]]; then
+        printf -v "${__gh_rdv_var}" '%s' "the pending review commit is unknown; new anchors cannot be validated; nothing was written"
+        return 1
+    fi
+    _gh_pr_anchor_fetch __gh_rdv_fetch "${__gh_rdv_repo}" "${__gh_rdv_number}" "${__gh_rdv_target}" || __gh_rdv_exit=$?
     if [[ ${__gh_rdv_exit} -ne 0 ]]; then
         printf -v "${__gh_rdv_var}" '%s' "${__gh_rdv_fetch}"
         return "${__gh_rdv_exit}"
@@ -35,8 +42,9 @@ _gh_review_draft_validate_new() {
     __gh_rdv_head=$(printf '%s' "${__gh_rdv_fetch}" | jq -r '.head_sha // empty')
     __gh_rdv_pages=$(printf '%s' "${__gh_rdv_fetch}" | jq -c '.files_pages // empty')
 
-    local __gh_rdv_report
-    if ! _gh_pr_anchor_validate __gh_rdv_report "${__gh_rdv_head}" "${__gh_rdv_pages}" "${__gh_rdv_comments}"; then
+    local __gh_rdv_comments_with_commit __gh_rdv_report
+    __gh_rdv_comments_with_commit=$(printf '%s' "${__gh_rdv_comments}" | jq -c --arg commit "${__gh_rdv_target}" '[.[] + {commit_id: $commit}]')
+    if ! _gh_pr_anchor_validate __gh_rdv_report "${__gh_rdv_head}" "${__gh_rdv_pages}" "${__gh_rdv_comments_with_commit}"; then
         printf -v "${__gh_rdv_var}" '%s' "${__gh_rdv_report}"
         return 1
     fi
@@ -143,9 +151,9 @@ _gh_review_draft_reread() {
 # mutations run in this order: body update, existing comment updates, new
 # threads, deletions of comments missing from the input when delete_missing is
 # true. Preflight validates the draft ownership, pending state, comment ids,
-# input shapes, and new anchors before the first mutation. After mutations the
-# normalized draft is re-read once and returned; a failed re-read reports the
-# draft id and that writes were applied.
+# input shapes, and new anchors against the commit the draft targets before the
+# first mutation. After mutations the normalized draft is re-read once and
+# returned; a failed re-read reports the draft id and that writes were applied.
 # Arguments:
 #   $1 JSON arguments: number (required), review_id, body, comments,
 #      delete_missing, repo, suppress_errors, fallback.
@@ -267,7 +275,7 @@ tool_pr_review_draft() {
         fi
         if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
             local create_val create_val_exit=0
-            _gh_review_draft_validate_new create_val "${effective_repo}" "${number}" "${new_json}" || create_val_exit=$?
+            _gh_review_draft_validate_new create_val "${effective_repo}" "${number}" "${new_json}" "${head_oid}" || create_val_exit=$?
             if [[ ${create_val_exit} -ne 0 ]]; then
                 if [[ ${create_val_exit} -eq 2 ]]; then
                     _gh_print_fallback "${args}" && return 0
@@ -357,8 +365,9 @@ tool_pr_review_draft() {
     updates_to_apply=$(printf '%s' "${resolved_updates}" | jq -c '[.[] | select(.body != .existing_body)]')
 
     if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
-        local draft_val draft_val_exit=0
-        _gh_review_draft_validate_new draft_val "${effective_repo}" "${number}" "${new_json}" || draft_val_exit=$?
+        local draft_val draft_val_exit=0 draft_commit
+        draft_commit=$(jq -r '.commit_id // empty' <<< "${target_review}")
+        _gh_review_draft_validate_new draft_val "${effective_repo}" "${number}" "${new_json}" "${draft_commit}" || draft_val_exit=$?
         if [[ ${draft_val_exit} -ne 0 ]]; then
             if [[ ${draft_val_exit} -eq 2 ]]; then
                 _gh_print_fallback "${args}" && return 0
