@@ -13,6 +13,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 INPUT=$(cat)
 resolve_hook_context "${INPUT}"
+# shellcheck disable=SC2310  # load_mcp_config returns its status explicitly
 load_mcp_config "gh-tooling" || exit 1
 config_file="${CONFIG_FILE}"
 

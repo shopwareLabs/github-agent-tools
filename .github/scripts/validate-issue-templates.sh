@@ -217,6 +217,7 @@ validate_mcp_issue_template() {
     plugins+=("${line}")
   done < <(discover_plugins_with_mcp)
 
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_dropdown "${template}" "plugin" ${plugins[@]+"${plugins[@]}"} || ((failed++))
 
   # Validate mcp-server dropdown
@@ -225,6 +226,7 @@ validate_mcp_issue_template() {
     servers+=("${line}")
   done < <(discover_mcp_servers)
 
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_dropdown "${template}" "mcp-server" ${servers[@]+"${servers[@]}"} || ((failed++))
 
   return "${failed}"
@@ -242,11 +244,17 @@ main() {
   local failed=0
 
   # Validate all templates
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_command_issue_template || ((failed++))
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_skill_issue_template || ((failed++))
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_agent_issue_template || ((failed++))
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_hook_issue_template || ((failed++))
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_mcp_issue_template || ((failed++))
+  # shellcheck disable=SC2310  # validation failure is collected in failed
   validate_other_component_template || ((failed++))
 
   if [[ ${failed} -eq 0 ]]; then

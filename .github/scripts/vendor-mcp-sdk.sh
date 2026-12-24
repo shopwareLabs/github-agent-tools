@@ -146,6 +146,7 @@ download_sdk() {
         return 1
     fi
 
+    # shellcheck disable=SC2310,SC2311  # failure is checked by the || handler
     actual_sha256=$(sha256_file "${destination}") || return 1
     if [[ "${actual_sha256}" != "${expected_sha256}" ]]; then
         printf 'Downloaded file hash mismatch: expected %s, got %s: %s\n' \
@@ -164,11 +165,14 @@ main() {
     fi
 
     local version expected_sha256
+    # shellcheck disable=SC2310,SC2311  # failure is checked by the || handler
     version=$(read_pinned_version) || exit 1
+    # shellcheck disable=SC2310,SC2311  # failure is checked by the || handler
     expected_sha256=$(read_pinned_sha256) || exit 1
 
     TMPFILE=$(mktemp "${TMPDIR:-/tmp}/mcpserver_core.XXXXXX")
 
+    # shellcheck disable=SC2310  # failure is checked by the || handler
     download_sdk "${version}" "${TMPFILE}" "${expected_sha256}" || exit 1
 
     printf '%s %s at %s\n' \
