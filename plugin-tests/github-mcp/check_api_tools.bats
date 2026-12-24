@@ -130,6 +130,17 @@ bats_test_function --description "read api: blocks pulls/N/files with a trailing
     assert_output --partial "issue_view"
 }
 
+@test "read api: blocks GET issues/N/comments → suggests pr_review_snapshot or issue_view" {
+    # Fails when the conversation comments route falls through, or suggests
+    # with_comments, which leaves hidden comments out.
+    setup_read_blocking
+    run_api_hook "${READ_TOOL}" "repos/shopware/shopware/issues/123/comments?per_page=100"
+    assert_failure 2
+    assert_output --partial 'pr_review_snapshot with number and sections ["issue_comments"]'
+    assert_output --partial 'issue_view with number and fields "comments"'
+    refute_output --partial "with_comments"
+}
+
 # Spellings that fetch the same issue: a leading slash, a query string, a
 # fragment gh drops before sending, a trailing slash, and gh's placeholders.
 _test_issue_spelling_blocked() {

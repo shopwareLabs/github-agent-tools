@@ -67,6 +67,11 @@ undeclared_tools() {
     assert_success
     refute_output --partial "Tool not found"
     assert_output --partial "endpoint"
+
+    run call_tool "server-read.sh" "pr_review_snapshot" "${PROJECT_DIR}"
+    assert_success
+    refute_output --partial "Tool not found"
+    assert_output --partial "Missing required parameter(s): number"
 }
 
 @test "write server dispatches nothing while it is disabled" {

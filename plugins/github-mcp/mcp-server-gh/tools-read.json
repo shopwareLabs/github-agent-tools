@@ -470,6 +470,76 @@
       }
     },
     {
+      "name": "pr_review_snapshot",
+      "description": "Get the data needed to assess a pull request as one JSON object with a key per section. A failed section fails the whole call, unless `fallback` answers a failed gh command. Repository: pass `repo`, `repository`, or `owner`+`repo`.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pull request number."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pull_request",
+                "issue_comments",
+                "reviews",
+                "pending_review",
+                "threads",
+                "commits",
+                "files"
+              ]
+            },
+            "default": [
+              "pull_request",
+              "issue_comments",
+              "reviews",
+              "pending_review",
+              "threads",
+              "commits",
+              "files"
+            ],
+            "description": "Parts to fetch; only these appear as keys of the result. Omit for all."
+          },
+          "repo": {
+            "type": "string",
+            "description": "GitHub repository in 'owner/repo' format. Required if no default repo configured."
+          },
+          "jq_filter": {
+            "type": "string",
+            "description": "jq expression to filter/transform the result object. Syntax is validated before execution."
+          },
+          "suppress_errors": {
+            "type": "boolean",
+            "description": "When true, the error text of a failed gh command is hidden; the call still fails.",
+            "default": false
+          },
+          "fallback": {
+            "type": "string",
+            "description": "Text to return successfully when a gh command fails. GraphQL errors, malformed responses, and page caps stay errors."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Repository owner. Used with `repo` (the bare repository name) as a split form. Alternative to `repository`."
+          },
+          "repository": {
+            "type": "string",
+            "description": "GitHub repository in `owner/repo` format. Alias of `repo`; choose whichever shape matches your data."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "pr_files",
       "description": "Get the list of files changed in a pull request with patch content. Default output shows filename, status, additions, and deletions. Use 'jq_filter' to extract patch content for specific files (e.g. filter by filename to get the actual code diff). Repository: pass `repo`, `repository`, or `owner`+`repo`.",
       "inputSchema": {

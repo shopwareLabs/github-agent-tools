@@ -500,6 +500,13 @@ if [[ "${BLOCK_API_COMMANDS}" == "true" ]]; then
             "Use pr_commits with number and optional jq_filter."
     fi
 
+    # Conversation comments of an issue or a pull request share one endpoint.
+    # shellcheck disable=SC2310  # gh_api_read returns match status
+    if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/issues/[0-9]+/comments/?([^A-Za-z0-9_/]|$)'; then
+        block_tool "mcp__gh-tooling__pr_review_snapshot or mcp__gh-tooling__issue_view" \
+            "For a pull request use pr_review_snapshot with number and sections [\"issue_comments\"]; for an issue use issue_view with number and fields \"comments\"."
+    fi
+
     # Job raw logs — check before bare job ID to avoid false match → job_logs
     # shellcheck disable=SC2310  # gh_api_read returns match status
     if gh_api_read 'repos/[^/[:space:]]+/[^/[:space:]]+/actions/jobs/[0-9]+/logs/?([^A-Za-z0-9_/]|$)'; then

@@ -267,6 +267,12 @@ github_mcp_api_tool_rule() {
             printf '%s\n' "mcp__gh-tooling__issue_schema" "Use issue_schema with optional org and type/field name filters. It returns both collections in one call."
             return 0
         fi
+
+        # Conversation comments of an issue or a pull request share one endpoint.
+        if _github_mcp_api_matches "${endpoint_path}" 'issues/[0-9]+/comments/?$'; then
+            printf '%s\n' "mcp__gh-tooling__pr_review_snapshot or mcp__gh-tooling__issue_view" "For a pull request use pr_review_snapshot with number and sections [\"issue_comments\"]; for an issue use issue_view with number and fields \"comments\"."
+            return 0
+        fi
     fi
 
     # Write rules (POST/PATCH/PUT/DELETE with dedicated write tools), for the
