@@ -75,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused before any mutation.
 - GraphQL `deletePullRequestReviewComment` is now routed by the `api` blocking
   rules to `pr_review_draft` when `block_api_tool_write` is enabled.
-- `pr_threads`, `pr_review_view`, and the pending review reads of `pr_review_draft` no longer
+- `pr_threads`, `pr_review_view`, `pr_review_validate`, and `pr_review_draft` no longer
   fail when accumulated JSON exceeds the system's size limit for a command argument.
 
 ## [7.1.0] - 2026-12-22

@@ -363,3 +363,58 @@ setup() {
     refute_output --partial "fb-text"
     ! grep -qF "reviewThreads" "${GH_ARGS_FILE}" || fail "Expected no reviewThreads query"
 }
+
+@test "pr_review_view returns a pending review larger than the argument size limit complete" {
+    # Fails when the normalized pending review is passed to jq as a command argument: jq never runs and the review disappears.
+    GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "" \
+        | jq -c '.data.repository.pullRequest.reviews.nodes[0].body = "x" * 1200000')
+    GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' false "TEND")
+
+    # Not through run: output carries the oversized review body.
+    local review="${BATS_TEST_TMPDIR}/review.json"
+    tool_pr_review_view '{"number": 42}' > "${review}"
+
+    run jq -c '[.review_id, (.body | length), .comments]' "${review}"
+    assert_output '["6462632635",1200000,[]]'
+}
+
+@test "pr_review_view returns a pending comment larger than the argument size limit complete" {
+    # Fails when accumulated pending comments are passed to jq as a command argument: jq never runs and the review comes back empty.
+    local comment thread
+    comment=$(pending_comment_json "PRRC_big" "5019260782" 8 "" | jq -c '.body = "x" * 1200000')
+    thread=$(pending_thread_json "PRRT_big" "[]" 8 null "")
+    GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "6462632635" "pending body")
+    GH_STUB_THREADS_FIRST_OUTPUT=$(jq -cs '
+        .[0] + {comments: {nodes: [.[1]], pageInfo: {hasNextPage: false, endCursor: null}}}
+        | {data: {repository: {pullRequest: {reviewThreads: {nodes: [.], pageInfo: {hasNextPage: false, endCursor: "TEND"}}}}}}
+    ' <<< "${thread}"$'\n'"${comment}")
+
+    # Not through run: output carries the oversized comment body.
+    local review="${BATS_TEST_TMPDIR}/review.json"
+    tool_pr_review_view '{"number": 42}' > "${review}"
+
+    run jq -c '[.review_id, (.comments | map(.body | length))]' "${review}"
+    assert_output '["6462632635",[1200000]]'
+}
+
+@test "pr_review_view returns a submitted comments page larger than the argument size limit complete" {
+    # Fails when one comments page is passed to jq as a command argument: jq never runs and the comments come back empty.
+    GH_STUB_SINGLE_REVIEW_OUTPUT='{"id":6462632635,"node_id":"PRR_submitted","state":"COMMENTED","body":"submitted body","commit_id":"headsha","html_url":"https://github.com/O/R/pull/1#pullrequestreview-6462632635","user":{"login":"me"}}'
+    GH_STUB_PAGES_JSON=$(jq -cn '
+        [[range(1; 41) | . as $i | {
+            id: $i, node_id: ("PRRC_" + ($i | tostring)), path: "src/app.php",
+            line: 1, start_line: null, side: "RIGHT", start_side: null,
+            original_line: 1, original_start_line: null,
+            body: ("x" * 32000), commit_id: "headsha", original_commit_id: "origsha",
+            html_url: "https://github.com/O/R/pull/1#discussion_r1",
+            user: {login: "me"}, in_reply_to_id: null,
+            pull_request_review_id: 6462632635
+        }]]')
+
+    # Not through run: output carries the oversized comments.
+    local review="${BATS_TEST_TMPDIR}/review.json"
+    tool_pr_review_view '{"number": 42, "review_id": 6462632635}' > "${review}"
+
+    run jq -c '[.review_id, (.comments | length), (.comments | map(.body | length) | unique)]' "${review}"
+    assert_output '["6462632635",40,[32000]]'
+}

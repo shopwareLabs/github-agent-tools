@@ -39,8 +39,9 @@ _gh_review_view_submitted_comments() {
             printf -v "${__gh_rvs_var}" '%s' "malformed review comments page ${__gh_rvs_page} for pull request ${__gh_rvs_number}"
             return 1
         fi
-        __gh_rvs_raw=$(jq -c --arg rid "${__gh_rvs_id}" --argjson page "${__gh_rvs_page_out}" \
-            '. + [$page[] | select((.pull_request_review_id | tostring) == $rid)]' <<< "${__gh_rvs_raw}")
+        __gh_rvs_raw=$(jq -cs --arg rid "${__gh_rvs_id}" \
+            '.[0] + [.[1][] | select((.pull_request_review_id | tostring) == $rid)]' \
+            <<< "${__gh_rvs_raw}"$'\n'"${__gh_rvs_page_out}")
         local __gh_rvs_page_count
         __gh_rvs_page_count=$(jq 'length' <<< "${__gh_rvs_page_out}")
         [[ ${__gh_rvs_page_count} -lt 100 ]] && break
@@ -179,6 +180,6 @@ tool_pr_review_view() {
     fi
 
     local result
-    result=$(jq -c --argjson comments "${comments}" '. + {comments: $comments}' <<< "${review_json}")
+    result=$(jq -cs '.[0] + {comments: .[1]}' <<< "${review_json}"$'\n'"${comments}")
     _gh_post_process "${result}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }

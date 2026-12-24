@@ -132,25 +132,3 @@ normalize_graphql_thread() {
     run jq -e '.is_outdated == true and .line == null and .original_line == 2 and .comments[0].line == null and .comments[0].original_line == 2 and .comments[0].outdated == true' <<< "${normalized}"
     assert_success
 }
-
-@test "reviews larger than the argument size limit normalize complete" {
-    # Fails when accumulated JSON is passed to jq as a command argument: jq then never runs and the list disappears.
-    local raw
-    raw=$(jq -cn '[
-        {id: 201, node_id: "PRR_1", state: "APPROVED", body: ("x" * 1200000), commit_id: "c1", html_url: "https://github.com/O/R/pull/1#pullrequestreview-201", user: {login: "a"}},
-        {id: 203, node_id: "PRR_3", state: "COMMENTED", body: "ship it", commit_id: "c2", html_url: "https://github.com/O/R/pull/1#pullrequestreview-203", user: {login: "b"}}
-    ]')
-    local normalized_reviews
-    _gh_normalize_array normalized_reviews "${raw}" _gh_normalize_rest_review
-    run jq -c 'map(.body | length)' <<< "${normalized_reviews}"
-    assert_output '[1200000,7]'
-}
-
-@test "pending review lookup larger than the argument size limit keeps its review complete" {
-    # Fails when the normalized review is passed to jq as a command argument: jq then never runs and the lookup disappears.
-    GH_STUB_PENDING_REVIEW_OUTPUT=$(pending_review_response "1" "" | jq -c '.data.repository.pullRequest.reviews.nodes[0].body = "x" * 1200000')
-    local lookup
-    _gh_pending_review_fetch lookup "shopware/shopware" 42
-    run jq -c '[.pull_request_id, .head_ref_oid, .review.review_id, (.review.body | length)]' <<< "${lookup}"
-    assert_output '["PR_1","0123456789abcdef0123456789abcdef01234567","1",1200000]'
-}

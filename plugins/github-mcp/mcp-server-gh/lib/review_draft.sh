@@ -135,7 +135,7 @@ _gh_review_draft_reread() {
         return 1
     fi
     local __gh_rdr_final __gh_rdr_db_id
-    __gh_rdr_final=$(jq -c --argjson comments "${__gh_rdr_comments}" '. + {comments: $comments}' <<< "${__gh_rdr_review}")
+    __gh_rdr_final=$(jq -cs '.[0] + {comments: .[1]}' <<< "${__gh_rdr_review}"$'\n'"${__gh_rdr_comments}")
     __gh_rdr_db_id=$(jq -r '.review_id // empty' <<< "${__gh_rdr_final}")
     if [[ "${__gh_rdr_db_id}" != "${__gh_rdr_id}" ]]; then
         printf '%s\n' "Error: pr_review_draft: writes were applied to draft ${__gh_rdr_id} but verification failed: re-read returned draft ${__gh_rdr_db_id:-none}"
@@ -350,14 +350,15 @@ tool_pr_review_draft() {
         printf '%s\n' "Error: pr_review_draft: ${target_comments}"
         return 1
     fi
-    target_review=$(jq -c --argjson comments "${target_comments}" '. + {comments: $comments}' <<< "${target_review}")
+    target_review=$(jq -cs '.[0] + {comments: .[1]}' <<< "${target_review}"$'\n'"${target_comments}")
 
     local resolved_updates
-    resolved_updates=$(jq -c --argjson existing "${target_review}" '
-        [.[] | . as $u
+    resolved_updates=$(jq -cs '
+        . as [$updates, $existing]
+        | [$updates[] | . as $u
          | ([$existing.comments[] | select(.comment_id == $u.comment_id)][0] // null) as $c
          | {comment_id: $u.comment_id, node_id: ($c.id // null), body: $u.body, existing_body: ($c.body // "")}]
-    ' <<< "${updates_json}")
+    ' <<< "${updates_json}"$'\n'"${target_review}")
     local missing_update_id
     missing_update_id=$(printf '%s' "${resolved_updates}" | jq -r '[.[] | select(.node_id == null) | .comment_id][0] // empty')
     if [[ -n "${missing_update_id}" ]]; then

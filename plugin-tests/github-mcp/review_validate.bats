@@ -341,3 +341,33 @@ patch_modified() {
     assert_failure
     assert_output ""
 }
+
+@test "pr_review_validate returns a report for a files page larger than the argument size limit" {
+    # Fails when an accumulated files page is passed to jq as a command argument: jq never runs and the tool fails with a missing head SHA.
+    GH_STUB_FILES_OUTPUT=$(jq -cn '
+        [range(1; 61) | . as $i | {
+            filename: ("file-" + ($i | tostring) + ".txt"),
+            patch: ("@@ -0,0 +1 @@\n+" + ("x" * 20000))
+        }]
+    ')
+
+    run tool_pr_review_validate '{"number": 42, "comments": [{"path": "file-1.txt", "line": 1}]}'
+    assert_success
+    run jq -e '.files_complete == true and ([.results[].status] == ["valid"]) and .results[0].path == "file-1.txt"' <<< "${output}"
+    assert_success
+}
+
+@test "pr_review_validate returns accumulated results larger than the argument size limit" {
+    # Fails when accumulated per-comment results are passed to jq as a command argument: jq never runs and the report comes back empty.
+    local args="${BATS_TEST_TMPDIR}/validate_args.json"
+    jq -cn '[
+        range(1; 13) | . as $i | {path: ("p" + ($i | tostring) + ("x" * 100000)), line: 1}
+    ] | {number: 42, comments: .}' > "${args}"
+
+    # Not through run: output carries the oversized paths.
+    local report="${BATS_TEST_TMPDIR}/report.json"
+    tool_pr_review_validate "$(cat "${args}")" > "${report}"
+
+    run jq -c '[.files_complete, (.results | length), (.results | map(.status) | unique)]' "${report}"
+    assert_output '[true,12,["invalid"]]'
+}
