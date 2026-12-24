@@ -88,6 +88,7 @@ setup() {
                 printf '%s\n' "${GH_STUB_STDERR}" >&2
                 printf '%s\n' '{"data":{"resolveReviewThread":{"thread":{"id":"PRRT_1","isResolved":true}}}}'
                 return 0 ;;
+            *) ;;
         esac
         gh_stub_respond
     }

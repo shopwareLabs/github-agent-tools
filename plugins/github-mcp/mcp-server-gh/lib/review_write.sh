@@ -39,6 +39,7 @@ tool_pr_review_submit() {
         approve)         event_upper="APPROVE"; expected_state="APPROVED" ;;
         request_changes) event_upper="REQUEST_CHANGES"; expected_state="CHANGES_REQUESTED" ;;
         comment)         event_upper="COMMENT"; expected_state="COMMENTED" ;;
+        *) ;;
     esac
 
     local comments_count
@@ -119,6 +120,7 @@ tool_pr_review_submit() {
             approve)         cmd+=("--approve") ;;
             request_changes) cmd+=("--request-changes") ;;
             comment)         cmd+=("--comment") ;;
+            *) ;;
         esac
         [[ -n "${body}" ]] && cmd+=("--body" "${body}")
         if [[ -n "${effective_repo}" ]]; then

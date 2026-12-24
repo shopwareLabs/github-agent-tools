@@ -26,6 +26,7 @@ setup() {
         case "$*" in
             *orgs/*/issue-types*) printf '%s\n' "${TYPES_JSON}"; return 0 ;;
             *orgs/*/issue-fields*) printf '%s\n' "${FIELDS_JSON}"; return 0 ;;
+            *) ;;
         esac
         printf '%s\n' "$@" > "${GH_ARGS_FILE}"
         cat > "${GH_BODY_FILE}"
@@ -265,6 +266,7 @@ _stub_gh_failing_org_lookup() {
         # shellcheck disable=SC2254
         case "$*" in
             ${ORG_LOOKUP_FAIL_GLOB}) printf '%s\n' "gh: Not Found (HTTP 404)" >&2; return 1 ;;
+            *) ;;
         esac
         printf '%s\n' "$@" > "${GH_ARGS_FILE}"
         cat > "${GH_BODY_FILE}"
