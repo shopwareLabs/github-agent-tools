@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `pr_review_snapshot` read tool returning a pull request's review data as one object:
+  `pull_request`, `issue_comments`, `reviews` (without pending ones), `pending_review`,
+  `threads`, `commits`, and `files` with patches. `sections` limits what is fetched. A
+  section that fails for a malformed response, a GraphQL error or a page limit fails the
+  whole call; a failed `gh` command is answered by `fallback`. `files` fails at the
+  3000-file limit and `commits` at the 250-commit limit instead of returning a list that
+  may be truncated.
+- A `GET` of `issues/N/comments` is now blocked by `block_api_tool_read` and
+  `block_api_commands`, routing to `pr_review_snapshot` or `issue_view`.
 - `pr_review_validate` read tool and shared anchor validation helpers in
   `mcp-server-gh/lib/pr_anchors.sh`. The tool reads the PR head and every files page
   (100 per page, up to 30 pages) and returns one validation result per candidate comment.

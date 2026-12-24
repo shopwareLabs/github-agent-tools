@@ -754,6 +754,25 @@ bats_test_function \
     "gh api repos/shopware/shopware/contents/src/Core" \
     "mcp__plugin_github-mcp_gh-tooling__repo_tree or mcp__plugin_github-mcp_gh-tooling__repo_file"
 
+# Fails when the conversation comments route falls through unblocked, or the
+# message drops one of the two calls or suggests with_comments, which leaves
+# hidden comments out.
+gh_api_conversation_blocks() {
+    gh_api_hook_blocks "$1" 'pr_review_snapshot with number and sections ["issue_comments"]'
+    assert_output --partial 'issue_view with number and fields "comments"'
+    refute_output --partial "with_comments"
+}
+
+bats_test_function \
+    --description "blocks gh api .../issues/N/comments → suggests pr_review_snapshot or issue_view" \
+    -- gh_api_conversation_blocks \
+    "gh api repos/shopware/shopware/issues/1/comments"
+
+bats_test_function \
+    --description "blocks gh api .../issues/N/comments with a query string" \
+    -- gh_api_conversation_blocks \
+    "gh api repos/shopware/shopware/issues/1/comments?per_page=100"
+
 # ============================================================================
 # block_api_commands: true — gh api endpoints without a dedicated MCP tool
 # are NOT blocked (covered only by the api escape-hatch tool)

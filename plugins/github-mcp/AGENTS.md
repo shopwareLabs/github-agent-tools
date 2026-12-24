@@ -58,6 +58,7 @@ plugins/github-mcp/
         ├── pr_anchors.sh               # _gh_pr_anchor_fetch(), _gh_pr_anchor_validate(), _gh_pr_anchor_parse_patch()
         ├── review_validate.sh          # tool_pr_review_validate()
         ├── review_read.sh              # tool_pr_review_view()
+        ├── review_snapshot.sh          # tool_pr_review_snapshot() (PR review data by section, paginated list reads)
         ├── threads.sh                 # _gh_threads_fetch_raw(), _gh_threads_complete_comments(), tool_pr_threads()
         ├── threads_write.sh           # tool_pr_thread_set_resolved(), _gh_review_reply_pending_thread()
         ├── pr.sh                      # tool_pr_view/diff/list/checks/comments/reviews/files/commits()
@@ -268,6 +269,7 @@ own unit tests are Node tests under `plugin-tests/github-mcp/pi/`:
 | `review_common.bats` | REST and GraphQL review/thread JSON normalizers: anchors, ids as strings, single-line `startLine` quirk, outdated threads, false state, and the shared review shape |
 | `review_validate.bats` | Anchor validation helper and `pr_review_validate`: file patch parsing, range checks, missing/unparsable patches, files pagination and cap, tool fetch errors, and files pages or accumulated results larger than the argument size limit |
 | `review_read.bats` | `pr_review_view` pending GraphQL read with `PENDING` comment filtering, submitted REST read with paginated PR-wide comments, PR-scoped lookup failures, the comment pagination cap, and pending reviews, pending comments, or submitted comment pages larger than the argument size limit |
+| `review_snapshot.bats` | `pr_review_snapshot` section selection and normalization, argument and repository validation, page merging, the commit and files limits, `fallback`/`suppress_errors` against malformed responses and GraphQL errors, and dispatch through the read server |
 | `review_draft.bats` | `pr_review_draft` creation and update lifecycle, the draft state table, ownership and input preflights, mid-way and verification failures, `pr_review_delete`, the pending-review `review_id` path of `pr_review_submit`, and draft updates with comments larger than the argument size limit |
 | `thread_tools.bats` | `pr_threads` pagination/normalization/caps including a thread larger than the argument size limit, `pr_thread_set_resolved` response checks, and `pr_review_reply` pending-thread preflight and GraphQL path |
 | `pi/gate.test.ts` | `runGate()`/`runScript()`: exit codes, stderr capture, stdin handling, and the timeout that kills a gate's background children |

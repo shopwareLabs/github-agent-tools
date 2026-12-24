@@ -63,29 +63,30 @@ _gh_review_view_submitted_comments() {
 }
 
 #######################################
-# Report a failed pr_review_view step. A failed gh command answered by fallback
-# returns 0 so the caller can return success; otherwise prints the error unless
-# suppress_errors hides it and returns 1.
+# Report a failed step of a review read tool. A failed gh command answered by
+# fallback returns 0 so the caller can return success; otherwise prints the
+# error unless suppress_errors hides it and returns 1.
 # Globals:
 #   none
 # Arguments:
-#   $1 exit status of the failed step,
-#   $2 error message,
-#   $3 the tool arguments JSON, for fallback,
-#   $4 suppress_errors flag.
+#   $1 tool name, for the error message,
+#   $2 exit status of the failed step,
+#   $3 error message,
+#   $4 the tool arguments JSON, for fallback,
+#   $5 suppress_errors flag.
 # Outputs:
 #   The error message on stdout, or the fallback text.
 # Returns:
 #   0 when fallback answered; 1 otherwise.
 #######################################
 _gh_review_view_report_failure() {
-    local __gh_rvr_exit="$1" __gh_rvr_message="$2" __gh_rvr_args="$3" __gh_rvr_suppress="$4"
+    local __gh_rvr_tool="$1" __gh_rvr_exit="$2" __gh_rvr_message="$3" __gh_rvr_args="$4" __gh_rvr_suppress="$5"
 
     if [[ ${__gh_rvr_exit} -eq 2 ]] && _gh_print_fallback "${__gh_rvr_args}"; then
         return 0
     fi
     if [[ ${__gh_rvr_exit} -ne 2 || "${__gh_rvr_suppress}" != "true" ]]; then
-        printf '%s\n' "Error: pr_review_view: ${__gh_rvr_message}"
+        printf '%s\n' "Error: ${__gh_rvr_tool}: ${__gh_rvr_message}"
     fi
     return 1
 }
@@ -157,7 +158,7 @@ tool_pr_review_view() {
         local pending_lookup pending_exit=0
         _gh_pending_review_fetch pending_lookup "${effective_repo}" "${number}" || pending_exit=$?
         if [[ ${pending_exit} -ne 0 ]]; then
-            _gh_review_view_report_failure "${pending_exit}" "${pending_lookup}" "${args}" "${suppress_errors}"
+            _gh_review_view_report_failure pr_review_view "${pending_exit}" "${pending_lookup}" "${args}" "${suppress_errors}"
             return $?
         fi
         review_json=$(jq -c '.review // null' <<< "${pending_lookup}")
@@ -175,7 +176,7 @@ tool_pr_review_view() {
         _gh_review_view_submitted_comments comments "${effective_repo}" "${number}" "${review_id}" || comments_exit=$?
     fi
     if [[ ${comments_exit} -ne 0 ]]; then
-        _gh_review_view_report_failure "${comments_exit}" "${comments}" "${args}" "${suppress_errors}"
+        _gh_review_view_report_failure pr_review_view "${comments_exit}" "${comments}" "${args}" "${suppress_errors}"
         return $?
     fi
 

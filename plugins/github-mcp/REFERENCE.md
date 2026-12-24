@@ -175,6 +175,39 @@ Thread pages and each thread's comments page separately at 100 items per page. E
 
 Limitations: file-level threads are excluded from anchor validation and carry null line anchors.
 
+### `pr_review_snapshot`
+
+Get the data needed to review a pull request in one call, as a JSON object with one key per section.
+
+```
+Use gh-tooling pr_review_snapshot with number 14642
+Use gh-tooling pr_review_snapshot with number 14642 and sections ["pull_request", "threads", "files"]
+Use gh-tooling pr_review_snapshot with number 14642 and jq_filter ".files[] | {filename, patch}"
+```
+
+**Parameters:**
+- `number` (integer or string, required): Pull request number.
+- `sections` (array, optional): Sections to fetch, from the table below. Default: all seven. Only the listed sections are fetched and only they are keys of the result; `[]` returns `{}`. An unknown or non-array value fails before any request.
+- Repository selection: see [Repository selection](#repository-selection). The local git remote is not used: pass the repository or configure a default one.
+- `jq_filter` (string, optional): Transform the snapshot object.
+- `suppress_errors`, `fallback`: see [Shared Tool Parameters](#shared-tool-parameters).
+
+There is no `max_lines`. Narrow the result with `sections` or `jq_filter`.
+
+| Key              | Content |
+|------------------|---------|
+| `pull_request`   | Object from `gh pr view`: `number`, `title`, `body`, `state`, `author`, `baseRefName`, `headRefName`, `headRefOid`, `url`, `isDraft`, `mergeable`, `labels`, `reviewDecision`, `additions`, `deletions`, `changedFiles`, `createdAt`, `updatedAt`, `closedAt`, `mergedAt` |
+| `issue_comments` | Array of raw REST conversation comment objects |
+| `reviews`        | Array of submitted reviews, each with `review_id`, `id`, `state`, `body`, `commit_id`, `url`, and `author`, normalized as in [`pr_review_view`](#pr_review_view). Reviews in state `PENDING` are left out. |
+| `pending_review` | Your pending review in the same normalized shape, or `null` when you have none. It has no `comments` key; its draft comments are in `threads`. |
+| `threads`        | Array of normalized review threads with their comments, as returned by [`pr_threads`](#pr_threads), including pending draft threads |
+| `commits`        | Array of raw REST commit objects. GitHub returns at most 250 commits for a pull request, so `commits` fails when the list reaches 250. |
+| `files`          | Array of raw REST file objects, including `patch` where GitHub provides one |
+
+`issue_comments`, `reviews`, `commits`, and `files` are read 100 per page until the last page. `threads` has the 50-page limits of [`pr_threads`](#pr_threads). GitHub lists at most 3000 files of a diff, so `files` fails when it needs more than 30 pages or the 30th page is full: the list cannot be proven complete. `commits` fails for the same reason when the fetched list holds 250 or more commits, so a pull request with exactly 250 commits fails too. When either limit fails the call, leave that section out of `sections` and request the others.
+
+A section that fails because of a malformed response, a GraphQL `errors` payload, or a page or commit limit fails the whole call, and no partial object is returned. When a `gh` command fails, including a page fetch, `fallback` returns its text successfully and `suppress_errors` hides the error text of the failed call; without `fallback` that failure fails the whole call as well.
+
 ### `pr_files`
 
 Get changed files with patch content.

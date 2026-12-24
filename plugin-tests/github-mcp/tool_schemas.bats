@@ -263,6 +263,21 @@ load_validator_for() {
     assert_output --partial "matches no oneOf alternative"
 }
 
+@test "pr_review_snapshot section enum accepts every section and refuses an unknown one" {
+    # Fails when the enum loses or misspells a section, or accepts a name it does not allow.
+    load_validator_for "${READ_TOOLS}"
+
+    run validate_tool_arguments "pr_review_snapshot" '{"number": 42, "sections": ["pull_request", "issue_comments", "reviews", "pending_review", "threads", "commits", "files"]}'
+
+    assert_success
+    assert_output ""
+
+    run validate_tool_arguments "pr_review_snapshot" '{"number": 42, "sections": ["diff"]}'
+
+    assert_failure
+    assert_output --partial 'sections[0]="diff"'
+}
+
 @test "review comment schemas enforce range pairing, unknown keys, and a single reply target" {
     # Fails when the read validate comment item drops range pairing or unknown-key checks, or pr_review_reply drops its oneOf.
     load_validator_for "${READ_TOOLS}"
