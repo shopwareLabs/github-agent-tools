@@ -51,9 +51,9 @@ tool_pr_thread_set_resolved() {
         return "${exit}"
     fi
 
-    local returned_id returned_state
-    if ! returned_id=$(printf '%s' "${response}" | jq -er --arg key "${mutation_name}" \
-        '.data[$key].thread.id | strings | select(length > 0)' 2>/dev/null); then
+    local returned_state
+    if ! printf '%s' "${response}" | jq -er --arg key "${mutation_name}" \
+        '.data[$key].thread.id | strings | select(length > 0)' >/dev/null 2>&1; then
         printf '%s\n' "Error: pr_thread_set_resolved: GitHub returned no thread for ${thread_id}"
         return 1
     fi
