@@ -59,7 +59,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
 
       - name: Install npm dependencies
@@ -86,9 +86,17 @@ jobs:
   # The unit tests run against plugin-tests/github-mcp/pi/fake-pi.ts, and Node's type stripping
   # removes the type-only pi imports, so the installed pi release cannot change their result.
   tests:
-    name: Node Unit Tests
+    name: Node Unit Tests (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version:
+          # The engines.node floor in package.json. Raise it in both files together.
+          - '22.19.0'
+          # The Node release the other jobs and npm-publish.yml run.
+          - '26'
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,7 +104,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: ${{ matrix.node-version }}
 
       - name: Node unit tests
         run: npm test
