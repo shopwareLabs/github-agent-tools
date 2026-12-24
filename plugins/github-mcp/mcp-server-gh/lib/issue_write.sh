@@ -33,6 +33,7 @@ tool_issue_create() {
     local labels_json
     labels_json=$(echo "${args}" | jq -c '.labels // []')
     if [[ "${labels_json}" != "[]" ]]; then
+        # shellcheck disable=SC2312  # the array was parsed by jq above
         while IFS= read -r label; do
             cmd+=("--label" "${label}")
         done < <(echo "${labels_json}" | jq -r '.[]')
@@ -41,6 +42,7 @@ tool_issue_create() {
     local assignees_json
     assignees_json=$(echo "${args}" | jq -c '.assignees // []')
     if [[ "${assignees_json}" != "[]" ]]; then
+        # shellcheck disable=SC2312  # the array was parsed by jq above
         while IFS= read -r assignee; do
             cmd+=("--assignee" "${assignee}")
         done < <(echo "${assignees_json}" | jq -r '.[]')
@@ -93,6 +95,7 @@ tool_issue_edit() {
     local labels_json
     labels_json=$(echo "${args}" | jq -c '.labels // []')
     if [[ "${labels_json}" != "[]" ]]; then
+        # shellcheck disable=SC2312  # the array was parsed by jq above
         while IFS= read -r label; do
             cmd+=("--add-label" "${label}")
         done < <(echo "${labels_json}" | jq -r '.[]')
@@ -101,6 +104,7 @@ tool_issue_edit() {
     local assignees_json
     assignees_json=$(echo "${args}" | jq -c '.assignees // []')
     if [[ "${assignees_json}" != "[]" ]]; then
+        # shellcheck disable=SC2312  # the array was parsed by jq above
         while IFS= read -r assignee; do
             cmd+=("--add-assignee" "${assignee}")
         done < <(echo "${assignees_json}" | jq -r '.[]')

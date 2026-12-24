@@ -58,6 +58,7 @@ validate_dropdown() {
 
   # Get current options from file
   local current_options=()
+  # shellcheck disable=SC2312  # extraction failure surfaces as a dropdown mismatch
   while IFS= read -r line; do
     current_options+=("${line}")
   done < <(extract_dropdown_options "${file}" "${dropdown_id}")
@@ -65,6 +66,7 @@ validate_dropdown() {
   # Sort expected options
   local sorted_expected=()
   if [[ ${#expected_options[@]} -gt 0 ]]; then
+    # shellcheck disable=SC2312  # printf and sort cannot fail on array input
     while IFS= read -r line; do
       sorted_expected+=("${line}")
     done < <(printf '%s\n' "${expected_options[@]}" | sort)
@@ -145,6 +147,7 @@ validate_command_issue_template() {
   log_info "Processing command_issue.yml..."
 
   local commands=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     commands+=("${line}")
   done < <(discover_commands)
@@ -158,6 +161,7 @@ validate_skill_issue_template() {
   log_info "Processing skill_issue.yml..."
 
   local skills=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     skills+=("${line}")
   done < <(discover_skills)
@@ -171,6 +175,7 @@ validate_agent_issue_template() {
   log_info "Processing agent_issue.yml..."
 
   local agents=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     agents+=("${line}")
   done < <(discover_agents)
@@ -184,6 +189,7 @@ validate_other_component_template() {
   log_info "Processing plugin_component_other.yml..."
 
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins)
@@ -197,6 +203,7 @@ validate_hook_issue_template() {
   log_info "Processing hook_issue.yml..."
 
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins_with_hooks)
@@ -213,6 +220,7 @@ validate_mcp_issue_template() {
 
   # Validate plugin dropdown
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins_with_mcp)
@@ -222,6 +230,7 @@ validate_mcp_issue_template() {
 
   # Validate mcp-server dropdown
   local servers=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure, surfacing as a dropdown mismatch
   while IFS= read -r line; do
     servers+=("${line}")
   done < <(discover_mcp_servers)

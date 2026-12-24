@@ -61,6 +61,7 @@ tool_release_list() {
     repos_count=$(echo "${args}" | jq '(.repos // []) | length')
     if [[ "${repos_count}" -gt 0 ]]; then
         local r
+        # shellcheck disable=SC2312  # repos_count was parsed by jq above
         while IFS= read -r r; do
             [[ -z "${r}" ]] && continue
             _gh_validate_repo "${r}" || return 1
@@ -129,6 +130,7 @@ tool_release_list() {
         # tags) when requested. One extra API call per result; opt-in only.
         if [[ "${resolve_sha}" == "true" ]]; then
             local tag sha
+            # shellcheck disable=SC2312  # repo_result was produced by jq above
             while IFS= read -r tag; do
                 [[ -z "${tag}" ]] && continue
                 local -a sha_cmd=("gh" "api" "repos/${owner}/${repo_name}/commits/${tag}" "--jq" ".sha")

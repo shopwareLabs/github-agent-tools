@@ -19,6 +19,7 @@ source "${SCRIPT_DIR}/../../shared/api-tool-rules.sh"
 INPUT=$(cat)
 resolve_hook_context "${INPUT}"
 IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
+    # shellcheck disable=SC2312  # a jq failure leaves the endpoint empty, which the hook allows
     printf '%s' "${INPUT}" | jq -r '[
         (.tool_name // ""),
         (.tool_input.endpoint // ""),

@@ -62,6 +62,7 @@ _github_mcp_find_config() {
 
     local dir
     local candidate
+    # shellcheck disable=SC2312  # github_mcp_config_dirs only prints a fixed list
     while IFS= read -r dir; do
         candidate="${base}/${dir}/${config_name}"
         if _github_mcp_try_file "${candidate}"; then

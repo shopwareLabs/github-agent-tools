@@ -50,6 +50,7 @@ update_command_issue_template() {
 
   # Get all commands with plugins
   local commands=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     commands+=("${line}")
   done < <(discover_commands)
@@ -66,6 +67,7 @@ update_skill_issue_template() {
 
   # Get all skills with plugins
   local skills=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     skills+=("${line}")
   done < <(discover_skills)
@@ -82,6 +84,7 @@ update_agent_issue_template() {
 
   # Get all agents with plugins
   local agents=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     agents+=("${line}")
   done < <(discover_agents)
@@ -98,6 +101,7 @@ update_other_component_template() {
 
   # Get all plugins
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins)
@@ -114,6 +118,7 @@ update_hook_issue_template() {
 
   # Get plugins with hooks
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins_with_hooks)
@@ -130,6 +135,7 @@ update_mcp_issue_template() {
 
   # Get plugins with MCP servers
   local plugins=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     plugins+=("${line}")
   done < <(discover_plugins_with_mcp)
@@ -141,6 +147,7 @@ update_mcp_issue_template() {
 
   # Get MCP servers
   local servers=()
+  # shellcheck disable=SC2312  # discover_* prints no lines on failure
   while IFS= read -r line; do
     servers+=("${line}")
   done < <(discover_mcp_servers)

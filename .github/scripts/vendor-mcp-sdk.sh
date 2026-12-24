@@ -141,6 +141,7 @@ download_sdk() {
 
     # A tag that exists but carries no such file, or a proxy error page, both
     # arrive as a 200 with the wrong bytes. The SDK is a shell script.
+    # shellcheck disable=SC2312  # head cannot fail on the file tested above
     if [[ ! -s "${destination}" ]] || ! grep -q '^#!' < <(head -n 1 -- "${destination}"); then
         printf 'Downloaded file is not a shell script: %s\n' "${url}" >&2
         return 1
@@ -175,6 +176,7 @@ main() {
     # shellcheck disable=SC2310  # failure is checked by the || handler
     download_sdk "${version}" "${TMPFILE}" "${expected_sha256}" || exit 1
 
+    # shellcheck disable=SC2312  # the substitution only prints a label
     printf '%s %s at %s\n' \
         "$([[ "${check_only}" == true ]] && printf 'Checking' || printf 'Vendoring')" \
         "${SDK_REPO}/${SDK_FILE}" "${version}"

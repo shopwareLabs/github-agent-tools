@@ -99,6 +99,7 @@ _gh_edit_list_param() {
 
     local -a cmd=("gh" "${type}" "edit" "${number}")
 
+    # shellcheck disable=SC2312  # values_json was parsed by jq above
     while IFS= read -r val; do
         cmd+=("${gh_flag}" "${val}")
     done < <(printf '%s' "${values_json}" | jq -r '.[]')

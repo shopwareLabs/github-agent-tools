@@ -75,6 +75,7 @@ _gh_threads_complete_comments() {
             return 1
         fi
 
+        # shellcheck disable=SC2312  # page JSON is validated by jq just above
         __gh_tc_comments=$(jq -c --argjson more \
             "$(printf '%s' "${__gh_tc_page_json}" | jq -c '.nodes')" \
             '. + $more' <<< "${__gh_tc_comments}")
