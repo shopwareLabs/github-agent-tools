@@ -46,12 +46,12 @@ resolve_hook_context() {
         HOOK_HOST="codex"
     fi
 
-    if [[ "$HOOK_HOST" == "claude" ]]; then
+    if [[ "${HOOK_HOST}" == "claude" ]]; then
         PROJECT_DIR="${CLAUDE_PROJECT_DIR}"
     else
         PROJECT_DIR=""
         if command -v jq &>/dev/null; then
-            PROJECT_DIR=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null || true)
+            PROJECT_DIR=$(printf '%s' "${input}" | jq -r '.cwd // empty' 2>/dev/null || true)
         fi
     fi
 }
@@ -100,9 +100,9 @@ find_mcp_config() {
 #######################################
 parse_hook_input() {
     HOOK_INPUT=$(cat)
-    resolve_hook_context "$HOOK_INPUT"
-    COMMAND=$(printf '%s' "$HOOK_INPUT" | jq -r '.tool_input.command // empty')
-    if [[ -z "$COMMAND" ]]; then
+    resolve_hook_context "${HOOK_INPUT}"
+    COMMAND=$(printf '%s' "${HOOK_INPUT}" | jq -r '.tool_input.command // empty')
+    if [[ -z "${COMMAND}" ]]; then
         exit 0
     fi
 }
@@ -121,21 +121,21 @@ load_mcp_config() {
     local config_prefix="$1"
     ENFORCE_MCP_TOOLS="true"
 
-    find_mcp_config "$config_prefix" || return $?
+    find_mcp_config "${config_prefix}" || return $?
 
-    if [[ -n "$CONFIG_FILE" ]]; then
+    if [[ -n "${CONFIG_FILE}" ]]; then
         # Check if MCP tool enforcement is disabled (default: true)
         # Note: jq's // operator treats false as falsy, so we check explicitly
         local enforce_value
-        if ! enforce_value=$(github_mcp_config_value "$CONFIG_FILE" 'if .enforce_mcp_tools == false then "false" else "true" end' "true"); then
+        if ! enforce_value=$(github_mcp_config_value "${CONFIG_FILE}" 'if .enforce_mcp_tools == false then "false" else "true" end' "true"); then
             return 1
         fi
-        if [[ "$enforce_value" == "false" ]]; then
+        if [[ "${enforce_value}" == "false" ]]; then
             ENFORCE_MCP_TOOLS="false"
         fi
     fi
 
-    if [[ "$ENFORCE_MCP_TOOLS" == "false" ]]; then
+    if [[ "${ENFORCE_MCP_TOOLS}" == "false" ]]; then
         exit 0
     fi
 }

@@ -54,7 +54,7 @@ _sc_budget() {
         return 0
     fi
     _SC_OVER=1
-    _SC_POS=$_SC_LEN
+    _SC_POS=${_SC_LEN}
     return 1
 }
 
@@ -69,7 +69,7 @@ _sc_budget() {
 #   $1 the text.
 #######################################
 _sc_load() {
-    local i=0 k=$_SC_NEXT_CHUNK length=${#1}
+    local i=0 k=${_SC_NEXT_CHUNK} length=${#1}
     _SC_POS=$((k * 256))
     _SC_LEN=$((_SC_POS + length))
     while ((i < length)); do
@@ -91,11 +91,11 @@ _sc_load() {
 _sc_parse_nested() {
     local text=$1
     shift
-    local s_len=$_SC_LEN s_pos=$_SC_POS s_heredocs=$_SC_HEREDOCS s_delim=$_SC_IN_DELIM
-    _sc_load "$text"
+    local s_len=${_SC_LEN} s_pos=${_SC_POS} s_heredocs=${_SC_HEREDOCS} s_delim=${_SC_IN_DELIM}
+    _sc_load "${text}"
     _SC_HEREDOCS=""
     "$@"
-    _SC_LEN=$s_len _SC_POS=$s_pos _SC_HEREDOCS=$s_heredocs _SC_IN_DELIM=$s_delim
+    _SC_LEN=${s_len} _SC_POS=${s_pos} _SC_HEREDOCS=${s_heredocs} _SC_IN_DELIM=${s_delim}
     return 0
 }
 
@@ -124,11 +124,11 @@ _sc_append_source() {
 #   $1 ")" or "}", the closing character.
 #######################################
 _sc_substitution() {
-    local outer=$_SC_HEREDOCS outer_delim=$_SC_IN_DELIM
+    local outer=${_SC_HEREDOCS} outer_delim=${_SC_IN_DELIM}
     _SC_HEREDOCS=""
     _sc_list "$1" 0
-    _SC_HEREDOCS=$outer$_SC_HEREDOCS
-    _SC_IN_DELIM=$outer_delim
+    _SC_HEREDOCS=${outer}${_SC_HEREDOCS}
+    _SC_IN_DELIM=${outer_delim}
     return 0
 }
 
@@ -149,20 +149,20 @@ _sc_list() {
         _sc_budget || break
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
 
-        if [[ $dbl == 1 ]]; then
+        if [[ ${dbl} == 1 ]]; then
             n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-            if [[ $rx == 1 && $in_word == 0 && $c != [[:space:]#] ]]; then
+            if [[ ${rx} == 1 && ${in_word} == 0 && ${c} != [[:space:]#] ]]; then
                 # The operand of =~ is one regular expression: its parentheses nest and its # starts no comment.
                 rx=0
                 _sc_arith 2
                 continue
             fi
-            case $c$n in
+            case ${c}${n} in
                 '<('* | '>('*) ;;
                 '&'* | '|'* | '<'* | '>'* | '('* | ')'*)
                     _sc_word_end
-                    if [[ $dbl == 1 ]]; then
-                        if [[ ($c == '&' || $c == '|') && $n == "$c" ]]; then
+                    if [[ ${dbl} == 1 ]]; then
+                        if [[ (${c} == '&' || ${c} == '|') && ${n} == "${c}" ]]; then
                             _SC_POS=$((_SC_POS + 2))
                         else
                             _SC_POS=$((_SC_POS + 1))
@@ -173,7 +173,7 @@ _sc_list() {
             esac
         fi
 
-        case $c in
+        case ${c} in
             ' ' | $'\t')
                 _sc_word_end
                 _SC_POS=$((_SC_POS + 1))
@@ -181,7 +181,7 @@ _sc_list() {
             $'\n')
                 _sc_word_end
                 _SC_POS=$((_SC_POS + 1))
-                if [[ $hdr != case && $case_pat == 0 ]]; then
+                if [[ ${hdr} != case && ${case_pat} == 0 ]]; then
                     _sc_cmd_end
                 fi
                 _sc_heredocs
@@ -189,9 +189,9 @@ _sc_list() {
             ';')
                 _sc_word_end
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                if [[ $n == ';' || $n == '&' ]]; then
+                if [[ ${n} == ';' || ${n} == '&' ]]; then
                     _SC_POS=$((_SC_POS + 2))
-                    if [[ $n == ';' && ${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1} == '&' ]]; then
+                    if [[ ${n} == ';' && ${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1} == '&' ]]; then
                         _SC_POS=$((_SC_POS + 1))
                     fi
                     _sc_cmd_end
@@ -200,7 +200,7 @@ _sc_list() {
                     fi
                 else
                     _SC_POS=$((_SC_POS + 1))
-                    if [[ $case_pat == 0 ]]; then
+                    if [[ ${case_pat} == 0 ]]; then
                         _sc_cmd_end
                     fi
                 fi
@@ -208,14 +208,14 @@ _sc_list() {
             '&')
                 _sc_word_end
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                if [[ $n == '>' ]]; then
+                if [[ ${n} == '>' ]]; then
                     _SC_POS=$((_SC_POS + 2))
                     if [[ ${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1} == '>' ]]; then
                         _SC_POS=$((_SC_POS + 1))
                     fi
                     redir=1
                 else
-                    if [[ $n == '&' ]]; then
+                    if [[ ${n} == '&' ]]; then
                         _SC_POS=$((_SC_POS + 2))
                     else
                         _SC_POS=$((_SC_POS + 1))
@@ -226,9 +226,9 @@ _sc_list() {
             '|')
                 _sc_word_end
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                if [[ $case_pat == 1 ]]; then
+                if [[ ${case_pat} == 1 ]]; then
                     _SC_POS=$((_SC_POS + 1))
-                elif [[ $n == '|' || $n == '&' ]]; then
+                elif [[ ${n} == '|' || ${n} == '&' ]]; then
                     _SC_POS=$((_SC_POS + 2))
                     _sc_cmd_end
                 else
@@ -238,27 +238,27 @@ _sc_list() {
                 ;;
             '<' | '>')
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                if [[ $n == '(' ]]; then
-                    start=$_SC_POS
+                if [[ ${n} == '(' ]]; then
+                    start=${_SC_POS}
                     _SC_POS=$((_SC_POS + 2))
                     _sc_substitution ")"
-                    _sc_append_source "$start"
+                    _sc_append_source "${start}"
                     in_word=1 plain=0
                     continue
                 fi
-                if [[ $in_word == 1 && $plain == 1 && $word =~ ^([0-9]+|\{[A-Za-z_][A-Za-z0-9_]*\})$ ]]; then
+                if [[ ${in_word} == 1 && ${plain} == 1 && ${word} =~ ^([0-9]+|\{[A-Za-z_][A-Za-z0-9_]*\})$ ]]; then
                     word="" in_word=0
                 else
                     _sc_word_end
                 fi
                 redir=1
-                if [[ $c == '<' && $n == '<' ]]; then
+                if [[ ${c} == '<' && ${n} == '<' ]]; then
                     case ${_SC_CH[(_SC_POS + 2) >> 8]:(_SC_POS + 2) & 255:1} in
                         '<') _SC_POS=$((_SC_POS + 3)) ;;
                         '-') _SC_POS=$((_SC_POS + 3)) redir=2 hd_strip=1 _SC_IN_DELIM=1 ;;
                         *) _SC_POS=$((_SC_POS + 2)) redir=2 hd_strip=0 _SC_IN_DELIM=1 ;;
                     esac
-                elif [[ $n == '>' || $n == '&' || $n == '|' || ($c == '<' && $n == '>') ]]; then
+                elif [[ ${n} == '>' || ${n} == '&' || ${n} == '|' || (${c} == '<' && ${n} == '>') ]]; then
                     _SC_POS=$((_SC_POS + 2))
                 else
                     _SC_POS=$((_SC_POS + 1))
@@ -266,70 +266,70 @@ _sc_list() {
                 ;;
             '(')
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                if [[ $coproc == 2 && $in_word == 0 ]]; then
+                if [[ ${coproc} == 2 && ${in_word} == 0 ]]; then
                     # The word after coproc was its NAME: a compound command follows.
                     words=() nwords=0 coproc=0
                 fi
-                if [[ $case_pat == 1 && $in_word == 0 ]]; then
+                if [[ ${case_pat} == 1 && ${in_word} == 0 ]]; then
                     _SC_POS=$((_SC_POS + 1))
-                elif [[ $in_word == 1 && $assign == 1 && $word == *= ]]; then
+                elif [[ ${in_word} == 1 && ${assign} == 1 && ${word} == *= ]]; then
                     # NAME=( ... ) array elements are words, not commands.
-                    start=$_SC_POS
+                    start=${_SC_POS}
                     _SC_POS=$((_SC_POS + 1))
                     _sc_list ")" 1
-                    _sc_append_source "$start"
+                    _sc_append_source "${start}"
                     plain=0
                 elif _sc_empty_parens; then
                     # name() or function name (): the body that follows is a command.
                     word="" in_word=0 plain=1 assign=0
                     words=()
                     nwords=0
-                elif [[ $in_word == 1 ]]; then
-                    if [[ $word == *[?*+@!] && ! ($word == '!' && $nwords == 0) ]]; then
+                elif [[ ${in_word} == 1 ]]; then
+                    if [[ ${word} == *[?*+@!] && ! (${word} == '!' && ${nwords} == 0) ]]; then
                         # An extglob group such as @(a|b) is part of the word.
-                        start=$_SC_POS
+                        start=${_SC_POS}
                         _SC_POS=$((_SC_POS + 1))
                         _sc_list ")" 1
-                        _sc_append_source "$start"
+                        _sc_append_source "${start}"
                         plain=0
                     else
                         # A keyword such as if or ! ends at "("; the next pass reads it.
                         _sc_word_end
                     fi
-                elif [[ $n == '(' && $nwords == 0 ]]; then
+                elif [[ ${n} == '(' && ${nwords} == 0 ]]; then
                     _SC_POS=$((_SC_POS + 2))
                     _sc_arith 0
-                elif [[ $nwords == 0 ]]; then
+                elif [[ ${nwords} == 0 ]]; then
                     _SC_POS=$((_SC_POS + 1))
-                    _sc_list ")" "$drop"
+                    _sc_list ")" "${drop}"
                 else
                     _SC_POS=$((_SC_POS + 1))
                 fi
                 ;;
             '}')
-                if [[ $term == "}" && $in_word == 0 && $nwords == 0 && $brace == 0 ]]; then
+                if [[ ${term} == "}" && ${in_word} == 0 && ${nwords} == 0 && ${brace} == 0 ]]; then
                     _SC_POS=$((_SC_POS + 1))
                     return 0
                 fi
-                word+=$c
+                word+=${c}
                 in_word=1
                 _SC_POS=$((_SC_POS + 1))
                 ;;
             ')')
                 _sc_word_end
                 _SC_POS=$((_SC_POS + 1))
-                if [[ $case_pat == 1 ]]; then
+                if [[ ${case_pat} == 1 ]]; then
                     case_pat=0
                 else
                     _sc_cmd_end
-                    if [[ $term == ")" ]]; then
+                    if [[ ${term} == ")" ]]; then
                         return 0
                     fi
                 fi
                 ;;
             '#')
-                if [[ $in_word == 1 ]]; then
-                    word+=$c
+                if [[ ${in_word} == 1 ]]; then
+                    word+=${c}
                     _SC_POS=$((_SC_POS + 1))
                 else
                     # The newline that ends the comment still ends the command.
@@ -342,8 +342,8 @@ _sc_list() {
             "\\")
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
                 _SC_POS=$((_SC_POS + 2))
-                if [[ $n != $'\n' ]]; then
-                    word+=$n
+                if [[ ${n} != $'\n' ]]; then
+                    word+=${n}
                     in_word=1 plain=0
                 fi
                 ;;
@@ -366,10 +366,10 @@ _sc_list() {
                 _sc_dollar 0
                 ;;
             '=')
-                if [[ $in_word == 1 && $plain == 1 && $assign == 0 && $nwords == 0 && $word =~ ^[A-Za-z_][A-Za-z0-9_]*\+?$ ]]; then
+                if [[ ${in_word} == 1 && ${plain} == 1 && ${assign} == 0 && ${nwords} == 0 && ${word} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?$ ]]; then
                     assign=1
                 fi
-                word+=$c
+                word+=${c}
                 in_word=1
                 _SC_POS=$((_SC_POS + 1))
                 ;;
@@ -377,10 +377,10 @@ _sc_list() {
                 # Copy the run of characters that need no handling in one step.
                 n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255}
                 n=${n%%[[:space:]\;\&\|\<\>\(\)\#\\\'\"\`\$=]*}
-                if [[ -z $n ]]; then
-                    n=$c
+                if [[ -z ${n} ]]; then
+                    n=${c}
                 fi
-                word+=$n
+                word+=${n}
                 in_word=1
                 _SC_POS=$((_SC_POS + ${#n}))
                 ;;
@@ -414,47 +414,47 @@ _sc_empty_parens() {
 # heredoc delimiter, keyword, header or pattern word, assignment, or command word.
 #######################################
 _sc_word_end() {
-    if [[ $in_word == 0 ]]; then
+    if [[ ${in_word} == 0 ]]; then
         return 0
     fi
-    local w=$word wplain=$plain wassign=$assign cp=$coproc
+    local w=${word} wplain=${plain} wassign=${assign} cp=${coproc}
     word="" in_word=0 plain=1 assign=0 coproc=0
 
-    if [[ $redir == 2 ]]; then
+    if [[ ${redir} == 2 ]]; then
         redir=0 _SC_IN_DELIM=0
         _SC_HEREDOCS+="${hd_strip}${wplain}${w}"$'\n'
         return 0
     fi
-    if [[ $redir == 1 ]]; then
+    if [[ ${redir} == 1 ]]; then
         redir=0
         return 0
     fi
-    if [[ $dbl == 1 ]]; then
-        if [[ $wplain == 1 && $w == "]]" ]]; then
+    if [[ ${dbl} == 1 ]]; then
+        if [[ ${wplain} == 1 && ${w} == "]]" ]]; then
             dbl=0
-        elif [[ $wplain == 1 && $w == "=~" ]]; then
+        elif [[ ${wplain} == 1 && ${w} == "=~" ]]; then
             rx=1
         fi
         return 0
     fi
-    if [[ $case_pat == 1 ]]; then
-        if [[ $wplain == 1 && $w == "esac" ]]; then
+    if [[ ${case_pat} == 1 ]]; then
+        if [[ ${wplain} == 1 && ${w} == "esac" ]]; then
             case_pat=0
             case_depth=$((case_depth - 1))
         fi
         return 0
     fi
-    case $hdr in
+    case ${hdr} in
         'case')
             hdr_n=$((hdr_n + 1))
-            if [[ $hdr_n -ge 2 && $wplain == 1 && $w == "in" ]]; then
+            if [[ ${hdr_n} -ge 2 && ${wplain} == 1 && ${w} == "in" ]]; then
                 hdr="" case_pat=1 case_depth=$((case_depth + 1))
             fi
             return 0
             ;;
         'for')
             hdr_n=$((hdr_n + 1))
-            if [[ $hdr_n == 2 && $wplain == 1 && $w == "do" ]]; then
+            if [[ ${hdr_n} == 2 && ${wplain} == 1 && ${w} == "do" ]]; then
                 hdr=""
             fi
             return 0
@@ -465,25 +465,25 @@ _sc_word_end() {
             ;;
     esac
     # A compound command after the first word of a coproc makes that word its NAME.
-    if [[ $cp == 2 && $wplain == 1 ]]; then
-        case $w in
+    if [[ ${cp} == 2 && ${wplain} == 1 ]]; then
+        case ${w} in
             '{' | 'if' | 'while' | 'until' | 'for' | 'select' | 'case' | '[[') words=() nwords=0 ;;
         esac
     fi
-    if [[ $nwords == 0 && $wassign == 1 ]]; then
+    if [[ ${nwords} == 0 && ${wassign} == 1 ]]; then
         return 0
     fi
-    if [[ $nwords == 0 && $wplain == 1 ]]; then
-        if [[ $after_time == 1 && $w == -p ]]; then
+    if [[ ${nwords} == 0 && ${wplain} == 1 ]]; then
+        if [[ ${after_time} == 1 && ${w} == -p ]]; then
             after_time=2
             return 0
         fi
-        if [[ $after_time -gt 0 && $w == -- ]]; then
+        if [[ ${after_time} -gt 0 && ${w} == -- ]]; then
             after_time=0
             return 0
         fi
         after_time=0
-        case $w in
+        case ${w} in
             'if' | 'then' | 'elif' | 'else' | 'do' | 'while' | 'until' | 'fi' | 'done' | '!')
                 return 0
                 ;;
@@ -523,9 +523,9 @@ _sc_word_end() {
                 ;;
         esac
     fi
-    words[nwords]=$w
+    words[nwords]=${w}
     nwords=$((nwords + 1))
-    if [[ $cp == 1 ]]; then
+    if [[ ${cp} == 1 ]]; then
         coproc=2
     fi
     return 0
@@ -536,10 +536,10 @@ _sc_word_end() {
 # read inside a heredoc delimiter, whose substitutions bash does not run.
 #######################################
 _sc_cmd_end() {
-    if [[ $nwords -gt 0 && $drop == 0 && $_SC_IN_DELIM == 0 ]]; then
+    if [[ ${nwords} -gt 0 && ${drop} == 0 && ${_SC_IN_DELIM} == 0 ]]; then
         local i=0 base=${#SHELL_CMD_WORDS[@]}
-        SHELL_CMD_START[${#SHELL_CMD_START[@]}]=$base
-        SHELL_CMD_COUNT[${#SHELL_CMD_COUNT[@]}]=$nwords
+        SHELL_CMD_START[${#SHELL_CMD_START[@]}]=${base}
+        SHELL_CMD_COUNT[${#SHELL_CMD_COUNT[@]}]=${nwords}
         while ((i < nwords)); do
             SHELL_CMD_WORDS[base + i]=${words[i]}
             i=$((i + 1))
@@ -547,7 +547,7 @@ _sc_cmd_end() {
     fi
     words=()
     nwords=0 redir=0 dbl=0 after_time=0 rx=0 coproc=0 _SC_IN_DELIM=0
-    if [[ $hdr == for || $hdr == function ]]; then
+    if [[ ${hdr} == for || ${hdr} == function ]]; then
         hdr=""
     fi
     return 0
@@ -561,31 +561,31 @@ _sc_cmd_end() {
 #######################################
 _sc_heredocs() {
     local spec strip expand delim line raw body word="" in_word=0 plain=0
-    while [[ -n $_SC_HEREDOCS ]]; do
+    while [[ -n ${_SC_HEREDOCS} ]]; do
         spec=${_SC_HEREDOCS%%$'\n'*}
         _SC_HEREDOCS=${_SC_HEREDOCS#*$'\n'}
         strip=${spec:0:1} expand=${spec:1:1} delim=${spec:2}
         body=""
         while ((_SC_POS < _SC_LEN)); do
             _sc_read_line
-            line=$_SC_LINE raw=$_SC_LINE
+            line=${_SC_LINE} raw=${_SC_LINE}
             # A trailing backslash run of odd length escapes the newline.
-            while [[ $expand == 1 && ${line//\\\\/} == *\\ ]] && ((_SC_POS < _SC_LEN)); do
+            while [[ ${expand} == 1 && ${line//\\\\/} == *\\ ]] && ((_SC_POS < _SC_LEN)); do
                 _sc_read_line
-                line=${line%\\}$_SC_LINE raw+=$'\n'$_SC_LINE
+                line=${line%\\}${_SC_LINE} raw+=$'\n'${_SC_LINE}
             done
-            if [[ $strip == 1 ]]; then
-                while [[ $line == $'\t'* ]]; do
+            if [[ ${strip} == 1 ]]; then
+                while [[ ${line} == $'\t'* ]]; do
                     line=${line#$'\t'}
                 done
             fi
-            if [[ $line == "$delim" ]]; then
+            if [[ ${line} == "${delim}" ]]; then
                 break
             fi
-            body+=$raw$'\n'
+            body+=${raw}$'\n'
         done
-        if [[ $expand == 1 && -n $body ]]; then
-            _sc_parse_nested "$body" _sc_dquote ""
+        if [[ ${expand} == 1 && -n ${body} ]]; then
+            _sc_parse_nested "${body}" _sc_dquote ""
         fi
     done
     return 0
@@ -599,7 +599,7 @@ _sc_squote() {
     while ((_SC_POS < _SC_LEN)); do
         chunk=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255}
         text=${chunk%%\'*}
-        word+=$text
+        word+=${text}
         _SC_POS=$((_SC_POS + ${#text}))
         if ((${#text} < ${#chunk})); then
             _SC_POS=$((_SC_POS + 1))
@@ -618,7 +618,7 @@ _sc_read_line() {
     while ((_SC_POS < _SC_LEN)); do
         chunk=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255}
         part=${chunk%%$'\n'*}
-        _SC_LINE+=$part
+        _SC_LINE+=${part}
         _SC_POS=$((_SC_POS + ${#part}))
         if ((${#part} < ${#chunk})); then
             _SC_POS=$((_SC_POS + 1))
@@ -638,26 +638,26 @@ _sc_dquote() {
     local end=$1 c n
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-        case $c in
+        case ${c} in
             '"' | "'")
                 _SC_POS=$((_SC_POS + 1))
-                if [[ -n $end && $c == "$end" ]]; then
+                if [[ -n ${end} && ${c} == "${end}" ]]; then
                     return 0
                 fi
-                word+=$c
+                word+=${c}
                 ;;
             "\\")
                 n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-                case $n in
+                case ${n} in
                     $'\n')
                         _SC_POS=$((_SC_POS + 2))
                         ;;
                     '$' | '`' | '"' | "\\")
-                        word+=$n
+                        word+=${n}
                         _SC_POS=$((_SC_POS + 2))
                         ;;
                     *)
-                        word+=$c
+                        word+=${c}
                         _SC_POS=$((_SC_POS + 1))
                         ;;
                 esac
@@ -667,7 +667,7 @@ _sc_dquote() {
             *)
                 n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255}
                 n=${n%%[\"\\\$\`]*}
-                word+=$n
+                word+=${n}
                 _SC_POS=$((_SC_POS + ${#n}))
                 ;;
         esac
@@ -683,9 +683,9 @@ _sc_dquote() {
 #######################################
 _sc_dollar() {
     _sc_budget || return 0
-    local dq=$1 start=$_SC_POS n
+    local dq=$1 start=${_SC_POS} n
     n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-    case $n in
+    case ${n} in
         '(')
             if [[ ${_SC_CH[(_SC_POS + 2) >> 8]:(_SC_POS + 2) & 255:1} == '(' ]]; then
                 _SC_POS=$((_SC_POS + 3))
@@ -694,21 +694,21 @@ _sc_dollar() {
                 _SC_POS=$((_SC_POS + 2))
                 _sc_substitution ")"
             fi
-            _sc_append_source "$start"
+            _sc_append_source "${start}"
             ;;
         '{')
             # Bash 5.3 ${ list; } and ${| list; } run a command list.
             n=${_SC_CH[(_SC_POS + 2) >> 8]:(_SC_POS + 2) & 255:1}
             _SC_POS=$((_SC_POS + 2))
-            case $n in
+            case ${n} in
                 '|') _SC_POS=$((_SC_POS + 1)); _sc_substitution "}" ;;
                 ' ' | $'\t' | $'\n') _sc_substitution "}" ;;
-                *) _sc_brace "$dq" ;;
+                *) _sc_brace "${dq}" ;;
             esac
-            _sc_append_source "$start"
+            _sc_append_source "${start}"
             ;;
         "'")
-            if [[ $dq == 1 ]]; then
+            if [[ ${dq} == 1 ]]; then
                 word+='$'
                 _SC_POS=$((_SC_POS + 1))
             else
@@ -718,7 +718,7 @@ _sc_dollar() {
             fi
             ;;
         '"')
-            if [[ $dq == 1 ]]; then
+            if [[ ${dq} == 1 ]]; then
                 word+='$'
                 _SC_POS=$((_SC_POS + 1))
             else
@@ -746,59 +746,59 @@ _sc_ansi_c() {
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
         _SC_POS=$((_SC_POS + 1))
-        if [[ $c == "'" ]]; then
+        if [[ ${c} == "'" ]]; then
             return 0
         fi
-        ch=$c val="" base=0 max=0 digits=""
-        if [[ $c == "\\" ]]; then
+        ch=${c} val="" base=0 max=0 digits=""
+        if [[ ${c} == "\\" ]]; then
             n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
             _SC_POS=$((_SC_POS + 1))
-            ch=$c$n
-            case $n in
-                a | b | f | n | r | t | v) printf -v ch '%b' "\\$n" ;;
+            ch=${c}${n}
+            case ${n} in
+                a | b | f | n | r | t | v) printf -v ch '%b' "\\${n}" ;;
                 e | E) ch=$'\033' ;;
-                "\\" | "'" | '"' | '?') ch=$n ;;
-                [0-7]) base=8 max=3 digits=$n ;;
+                "\\" | "'" | '"' | '?') ch=${n} ;;
+                [0-7]) base=8 max=3 digits=${n} ;;
                 x) base=16 max=2 ;;
                 u) base=16 max=4 ;;
                 U) base=16 max=8 ;;
                 c)
                     n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-                    if [[ -n $n && $n != "'" ]]; then
+                    if [[ -n ${n} && ${n} != "'" ]]; then
                         _SC_POS=$((_SC_POS + 1))
-                        printf -v val '%d' "'$n"
+                        printf -v val '%d' "'${n}"
                         val=$((val & 31))
                     fi
                     ;;
             esac
             while ((base > 0 && ${#digits} < max)); do
                 n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-                case $base$n in
+                case ${base}${n} in
                     8[0-7] | 16[0-9a-fA-F]) ;;
                     *) break ;;
                 esac
-                digits+=$n
+                digits+=${n}
                 _SC_POS=$((_SC_POS + 1))
             done
-            if ((base > 0)) && [[ -n $digits ]]; then
-                val=$(($base#$digits))
+            if ((base > 0)) && [[ -n ${digits} ]]; then
+                val=$((${base}#${digits}))
                 if ((max <= 3)); then
                     val=$((val & 255))
                 fi
             fi
-            if [[ -n $val ]]; then
+            if [[ -n ${val} ]]; then
                 if ((val == 0)); then
                     nul=1
                 elif ((val < 128)); then
-                    printf -v hex '%02x' "$val"
-                    printf -v ch '%b' "\\x$hex"
+                    printf -v hex '%02x' "${val}"
+                    printf -v ch '%b' "\\x${hex}"
                 else
                     ch='?'
                 fi
             fi
         fi
         if ((nul == 0)); then
-            word+=$ch
+            word+=${ch}
         fi
     done
     return 0
@@ -810,26 +810,26 @@ _sc_ansi_c() {
 #   $1 1 inside double quotes, where \" is unescaped too.
 #######################################
 _sc_backtick() {
-    local dq=$1 start=$_SC_POS c n inner=""
+    local dq=$1 start=${_SC_POS} c n inner=""
     _SC_POS=$((_SC_POS + 1))
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-        if [[ $c == '`' ]]; then
+        if [[ ${c} == '`' ]]; then
             _SC_POS=$((_SC_POS + 1))
             break
         fi
-        if [[ $c == "\\" ]]; then
+        if [[ ${c} == "\\" ]]; then
             n=${_SC_CH[(_SC_POS + 1) >> 8]:(_SC_POS + 1) & 255:1}
-            if [[ $n == '`' || $n == '$' || $n == "\\" || ($dq == 1 && $n == '"') ]]; then
-                c=$n
+            if [[ ${n} == '`' || ${n} == '$' || ${n} == "\\" || (${dq} == 1 && ${n} == '"') ]]; then
+                c=${n}
                 _SC_POS=$((_SC_POS + 1))
             fi
         fi
-        inner+=$c
+        inner+=${c}
         _SC_POS=$((_SC_POS + 1))
     done
-    _sc_append_source "$start"
-    _sc_parse_nested "$inner" _sc_list "" 0
+    _sc_append_source "${start}"
+    _sc_parse_nested "${inner}" _sc_list "" 0
     return 0
 }
 
@@ -844,11 +844,11 @@ _sc_backtick() {
 #      operand of =~.
 #######################################
 _sc_arith() {
-    local sub=$1 from=$_SC_POS depth=0 c word="" in_word=0 plain=0
+    local sub=$1 from=${_SC_POS} depth=0 c word="" in_word=0 plain=0
     while ((_SC_POS < _SC_LEN)); do
         _sc_budget || break
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-        case $c in
+        case ${c} in
             '(')
                 depth=$((depth + 1))
                 _SC_POS=$((_SC_POS + 1))
@@ -870,10 +870,10 @@ _sc_arith() {
                         return 0
                     fi
                     _SC_POS=$((from - 1))
-                    if [[ $sub == 1 ]]; then
+                    if [[ ${sub} == 1 ]]; then
                         _sc_substitution ")"
                     else
-                        _sc_list ")" "$drop"
+                        _sc_list ")" "${drop}"
                     fi
                     return 0
                 fi
@@ -907,14 +907,14 @@ _sc_brace() {
     local dq=$1 c word="" in_word=0 plain=0
     while ((_SC_POS < _SC_LEN)); do
         c=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
-        case $c in
+        case ${c} in
             '}')
                 _SC_POS=$((_SC_POS + 1))
                 return 0
                 ;;
             "'")
                 _SC_POS=$((_SC_POS + 1))
-                if [[ $dq == 1 ]]; then
+                if [[ ${dq} == 1 ]]; then
                     _sc_dquote "'"
                 else
                     _sc_squote
@@ -922,7 +922,7 @@ _sc_brace() {
                 ;;
             '<' | '>')
                 _SC_POS=$((_SC_POS + 1))
-                if [[ $dq == 0 && ${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1} == '(' ]]; then
+                if [[ ${dq} == 0 && ${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1} == '(' ]]; then
                     _SC_POS=$((_SC_POS + 1))
                     _sc_substitution ")"
                 fi
@@ -932,8 +932,8 @@ _sc_brace() {
                 _sc_dquote '"'
                 ;;
             "\\") _SC_POS=$((_SC_POS + 2)) ;;
-            '$') _sc_dollar "$dq" ;;
-            '`') _sc_backtick "$dq" ;;
+            '$') _sc_dollar "${dq}" ;;
+            '`') _sc_backtick "${dq}" ;;
             *) _SC_POS=$((_SC_POS + 1)) ;;
         esac
     done

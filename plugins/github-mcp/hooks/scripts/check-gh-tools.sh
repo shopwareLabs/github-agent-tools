@@ -21,13 +21,13 @@ load_mcp_config "gh-tooling" || exit 2
 
 # Explicit == true check mirrors jq boolean handling in common.sh; opt-in, defaults false.
 BLOCK_API_COMMANDS="false"
-if [[ -n "${CONFIG_FILE:-}" && -f "$CONFIG_FILE" ]]; then
-    api_block_value=$(github_mcp_config_value "$CONFIG_FILE" 'if .block_api_commands == true then "true" else "false" end' "false") || exit 2
-    BLOCK_API_COMMANDS="$api_block_value"
+if [[ -n "${CONFIG_FILE:-}" && -f "${CONFIG_FILE}" ]]; then
+    api_block_value=$(github_mcp_config_value "${CONFIG_FILE}" 'if .block_api_commands == true then "true" else "false" end' "false") || exit 2
+    BLOCK_API_COMMANDS="${api_block_value}"
 fi
 
 source "${SCRIPT_DIR}/lib/shell-commands.sh"
-if ! shell_commands_parse "$COMMAND"; then
+if ! shell_commands_parse "${COMMAND}"; then
     printf '%s\n' 'gh-tooling: Could not parse the Bash command within the parser budget. Split it into smaller commands and retry.' >&2
     exit 2
 fi
@@ -52,8 +52,8 @@ gh_collect() {
         if [[ ${SHELL_CMD_WORDS[start]} != gh ]]; then
             continue
         fi
-        GH_STARTS[n]=$start
-        GH_COUNTS[n]=$count
+        GH_STARTS[n]=${start}
+        GH_COUNTS[n]=${count}
         GH_GROUPS[n]=""
         GH_ACTIONS[n]=""
         if ((count > 1)); then
@@ -81,12 +81,12 @@ gh_command() {
     local group=$1 i=0 action
     shift
     while ((i < ${#GH_GROUPS[@]})); do
-        if [[ ${GH_GROUPS[i]} == "$group" ]]; then
+        if [[ ${GH_GROUPS[i]} == "${group}" ]]; then
             if (($# == 0)); then
                 return 0
             fi
             for action in "$@"; do
-                if [[ ${GH_ACTIONS[i]} == "$action" ]]; then
+                if [[ ${GH_ACTIONS[i]} == "${action}" ]]; then
                     return 0
                 fi
             done
@@ -113,43 +113,43 @@ gh_api_collect() {
         end=$((GH_STARTS[i] + GH_COUNTS[i]))
         group=${GH_GROUPS[i]}
         i=$((i + 1))
-        if [[ $group != api ]]; then
+        if [[ ${group} != api ]]; then
             continue
         fi
         endpoint="" method="" body=0
         while ((j < end)); do
             arg=${SHELL_CMD_WORDS[j]}
             j=$((j + 1))
-            case $arg in
+            case ${arg} in
                 --)
-                    if [[ -z $endpoint ]] && ((j < end)); then
+                    if [[ -z ${endpoint} ]] && ((j < end)); then
                         endpoint=${SHELL_CMD_WORDS[j]}
                     fi
                     break
                     ;;
                 --*)
                     flag=${arg%%=*}
-                    value=${arg#"$flag"}
+                    value=${arg#"${flag}"}
                     ;;
                 -?*)
                     arg=${arg#-}
                     # Skip leading -i flags so -iX consumes a method, not an endpoint.
-                    while [[ $arg == i* && $arg != i=* ]]; do
+                    while [[ ${arg} == i* && ${arg} != i=* ]]; do
                         arg=${arg#i}
                     done
                     flag=${arg:0:1}
                     value=${arg:1}
                     ;;
                 *)
-                    if [[ -z $endpoint ]]; then
-                        endpoint=$arg
+                    if [[ -z ${endpoint} ]]; then
+                        endpoint=${arg}
                     fi
                     continue
                     ;;
             esac
-            case $flag in
+            case ${flag} in
                 X | H | q | t | p | f | F | --method | --header | --jq | --template | --preview | --raw-field | --field | --input | --hostname | --cache)
-                    if [[ -n $value ]]; then
+                    if [[ -n ${value} ]]; then
                         value=${value#=}
                     elif ((j < end)); then
                         value=${SHELL_CMD_WORDS[j]}
@@ -158,14 +158,14 @@ gh_api_collect() {
                     ;;
                 *) continue ;;
             esac
-            case $flag in
-                X | --method) method=$value ;;
+            case ${flag} in
+                X | --method) method=${value} ;;
                 f | F | --raw-field | --field | --input) body=1 ;;
             esac
         done
-        GH_API_ENDPOINTS[${#GH_API_ENDPOINTS[@]}]=$endpoint
-        GH_API_METHODS[${#GH_API_METHODS[@]}]=$method
-        GH_API_BODIES[${#GH_API_BODIES[@]}]=$body
+        GH_API_ENDPOINTS[${#GH_API_ENDPOINTS[@]}]=${endpoint}
+        GH_API_METHODS[${#GH_API_METHODS[@]}]=${method}
+        GH_API_BODIES[${#GH_API_BODIES[@]}]=${body}
     done
     return 0
 }
@@ -410,7 +410,7 @@ fi
 # Other gh api calls (runs, issues, search, etc.) are NOT blocked here.
 # ============================================================================
 
-if [[ "$BLOCK_API_COMMANDS" == "true" ]]; then
+if [[ "${BLOCK_API_COMMANDS}" == "true" ]]; then
     gh_api_collect
 
     # Editing an existing comment or review body → comment_edit. Checked before

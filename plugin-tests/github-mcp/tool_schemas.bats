@@ -44,7 +44,7 @@ load_validator_for() {
     run jq -r '.tools[] | .name as $tool | (.inputSchema.properties // {}) | to_entries[]
         | select(.key == "number" or (.key | endswith("_id")) or (.key | endswith("_number")))
         | select(.value.type == "integer")
-        | "\($tool).\(.key) is integer-only"' "$READ_TOOLS" "$WRITE_TOOLS"
+        | "\($tool).\(.key) is integer-only"' "${READ_TOOLS}" "${WRITE_TOOLS}"
 
     assert_success
     assert_output ""
@@ -57,7 +57,7 @@ load_validator_for() {
     run jq -r '.tools[] | .name as $tool | .inputSchema as $schema
         | ($schema.required // [])[] | . as $field
         | select((($schema.properties // {}) | has($field)) | not)
-        | "\($tool) requires \($field) but declares no such property"' "$READ_TOOLS" "$WRITE_TOOLS"
+        | "\($tool) requires \($field) but declares no such property"' "${READ_TOOLS}" "${WRITE_TOOLS}"
 
     assert_success
     assert_output ""
@@ -81,7 +81,7 @@ load_validator_for() {
                         end) | not)))
           )
         | "\($tool).\($field) default \($prop.default | tojson) violates its own schema"' \
-        "$READ_TOOLS" "$WRITE_TOOLS"
+        "${READ_TOOLS}" "${WRITE_TOOLS}"
 
     assert_success
     assert_output ""
@@ -94,7 +94,7 @@ load_validator_for() {
     # without the flag is named here.
     run jq -r '.tools[]
         | select(.inputSchema.additionalProperties != false)
-        | "\(.name) does not set inputSchema.additionalProperties to false"' "$WRITE_TOOLS"
+        | "\(.name) does not set inputSchema.additionalProperties to false"' "${WRITE_TOOLS}"
 
     assert_success
     assert_output ""
@@ -103,7 +103,7 @@ load_validator_for() {
 # --- validator round-trip against the shipped registries ---
 
 @test "a read tool accepts an issue number sent as a string" {
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "issue_view" '{"number": "339", "repo": "shopwareLabs/github-agent-tools"}'
 
@@ -112,7 +112,7 @@ load_validator_for() {
 }
 
 @test "a read tool accepts a project number sent as a string" {
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "project_view" '{"number": "12", "owner": "shopwareLabs"}'
 
@@ -121,7 +121,7 @@ load_validator_for() {
 }
 
 @test "a read tool accepts a project number sent as an integer" {
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "project_view" '{"number": 12, "owner": "shopwareLabs"}'
 
@@ -130,7 +130,7 @@ load_validator_for() {
 }
 
 @test "a write tool accepts sub-issue numbers sent as strings" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "sub_issue_add" '{"issue_number": "339", "sub_issue_number": "340"}'
 
@@ -139,7 +139,7 @@ load_validator_for() {
 }
 
 @test "a write tool accepts sub-issue numbers sent as integers" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "sub_issue_add" '{"issue_number": 339, "sub_issue_number": 340}'
 
@@ -151,7 +151,7 @@ load_validator_for() {
     # body_file is a gh flag with no tool parameter behind it. Before the write
     # schemas were closed it was dropped in silence: the title landed, the body
     # did not, and the call reported success.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_edit" '{"number": 1, "title": "New title", "body_file": "/tmp/body.md"}'
 
@@ -160,7 +160,7 @@ load_validator_for() {
 }
 
 @test "comment_edit refuses fallback, which would report a failed edit as a success" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "comment_edit" '{"url": "o/r/issues/1#issuecomment-2", "body": "x", "fallback": "ok"}'
 
@@ -169,7 +169,7 @@ load_validator_for() {
 }
 
 @test "comment_edit refuses an allow_other_author that is not a boolean" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "comment_edit" '{"url": "o/r/issues/1#issuecomment-2", "body": "x", "allow_other_author": "true"}'
 
@@ -181,7 +181,7 @@ load_validator_for() {
     # The counterpart to the identifier union: limit and max_lines are
     # integer-only on purpose, so the string form must fail rather than reach
     # gh as an unvalidated value.
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "pr_list" '{"limit": "20"}'
 
@@ -192,7 +192,7 @@ load_validator_for() {
 @test "an inline review comment refuses a key it does not declare" {
     # The comment item is passed to the REST review body as-is; a misspelled
     # key would reach GitHub unchecked without additionalProperties:false.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "sied": "LEFT"}]}'
 
@@ -203,7 +203,7 @@ load_validator_for() {
 @test "an inline review comment refuses start_line without start_side" {
     # GitHub needs both halves of a multi-line range; a lone start_line was
     # accepted before the item schema paired them.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2}]}'
 
@@ -213,7 +213,7 @@ load_validator_for() {
 }
 
 @test "an inline review comment accepts a paired start_line and start_side" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2, "start_side": "LEFT"}]}'
 
@@ -224,7 +224,7 @@ load_validator_for() {
 @test "issue_field_set refuses a boolean field value" {
     # The values object becomes issue_field_values; a boolean is not a value
     # any field type accepts, and the schema rejects it before the org lookup.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Points": true}}'
 
@@ -236,7 +236,7 @@ load_validator_for() {
 @test "api_read refuses a non-GET method at the schema" {
     # The tool function refuses non-GET too; the schema now says so before
     # the call reaches it.
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "api_read" '{"endpoint": "rate_limit", "method": "POST"}'
 
@@ -245,7 +245,7 @@ load_validator_for() {
 }
 
 @test "an inline review comment accepts a single-line comment" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "side": "RIGHT"}]}'
 
@@ -254,7 +254,7 @@ load_validator_for() {
 }
 
 @test "an inline review comment refuses start_side without start_line" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_submit" '{"number": 1, "event": "comment", "comments": [{"path": "a", "line": 3, "body": "x", "start_side": "LEFT"}]}'
 
@@ -265,7 +265,7 @@ load_validator_for() {
 
 @test "review comment schemas enforce range pairing, unknown keys, and a single reply target" {
     # Fails when the read validate comment item drops range pairing or unknown-key checks, or pr_review_reply drops its oneOf.
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "pr_review_validate" '{"number": 1, "comments": [{"path": "a", "line": 3, "start_line": 2}]}'
     assert_failure
@@ -280,7 +280,7 @@ load_validator_for() {
     assert_success
     assert_output ""
 
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_reply" '{"number": 1, "body": "x"}'
     assert_failure
@@ -297,7 +297,7 @@ load_validator_for() {
 
 @test "pr_review_draft enforces range pairing and excludes update ids from new anchors" {
     # Fails when a draft comment item accepts an unpaired range or combines an update id with new anchor fields.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "pr_review_draft" '{"number": 1, "comments": [{"path": "a", "line": 3, "body": "x", "start_line": 2}]}'
     assert_failure
@@ -315,7 +315,7 @@ load_validator_for() {
 }
 
 @test "issue_field_set accepts string, number, and string array values at the schema" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Priority": "High", "Points": 2.5, "Teams": ["core", "storefront"]}}'
 
@@ -324,7 +324,7 @@ load_validator_for() {
 }
 
 @test "issue_field_set accepts an empty values object to clear every field" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {}}'
 
@@ -333,7 +333,7 @@ load_validator_for() {
 }
 
 @test "issue_field_set refuses a non-string array element" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_field_set" '{"number": 1, "values": {"Teams": ["core", 3]}}'
 
@@ -343,7 +343,7 @@ load_validator_for() {
 
 @test "api accepts an object body" {
     # Fails if the body is declared as a string alone, which refuses the object form of a payload.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "method": "POST", "body": {"query": "query { viewer { login } }", "variables": {"first": 3}}}'
 
@@ -353,7 +353,7 @@ load_validator_for() {
 
 @test "api accepts a JSON string body" {
     # Fails if the body is declared as an object alone, which refuses a payload the client serialized.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "body": "{\"query\": \"query { viewer { login } }\"}"}'
 
@@ -363,7 +363,7 @@ load_validator_for() {
 
 @test "api refuses an array body" {
     # Fails if the body schema drops its type and lets an array reach gh as a payload.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "body": [1, 2]}'
 
@@ -373,7 +373,7 @@ load_validator_for() {
 
 @test "api refuses a number body" {
     # Fails if the body schema drops its type and lets a number reach gh as a payload.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "api" '{"endpoint": "graphql", "body": 7}'
 
@@ -383,7 +383,7 @@ load_validator_for() {
 
 @test "api_read refuses a body at the schema" {
     # Fails if body is added to the read server's api_read, which is GET-only.
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "api_read" '{"endpoint": "graphql", "body": {"query": "query { viewer { login } }"}}'
 
@@ -392,7 +392,7 @@ load_validator_for() {
 }
 
 @test "api_read accepts an explicit GET method" {
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "api_read" '{"endpoint": "rate_limit", "method": "GET"}'
 
@@ -401,7 +401,7 @@ load_validator_for() {
 }
 
 @test "api_read accepts an omitted method" {
-    load_validator_for "$READ_TOOLS"
+    load_validator_for "${READ_TOOLS}"
 
     run validate_tool_arguments "api_read" '{"endpoint": "rate_limit"}'
 
@@ -410,7 +410,7 @@ load_validator_for() {
 }
 
 @test "issue_close accepts the not_planned reason at the schema" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_close" '{"number": 1, "reason": "not_planned"}'
 
@@ -419,7 +419,7 @@ load_validator_for() {
 }
 
 @test "issue_close accepts the duplicate reason at the schema" {
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_close" '{"number": 1, "reason": "duplicate"}'
 
@@ -430,7 +430,7 @@ load_validator_for() {
 @test "issue_close refuses a reason outside the enum, naming the allowed values" {
     # tool_issue_close does not check the reason itself; this refusal is the
     # only gate before gh.
-    load_validator_for "$WRITE_TOOLS"
+    load_validator_for "${WRITE_TOOLS}"
 
     run validate_tool_arguments "issue_close" '{"number": 1, "reason": "wontfix"}'
 
@@ -442,16 +442,16 @@ load_validator_for() {
 # refusal and a valid multi-word acceptance case.
 _assert_label_name_accepted() {
     local tool="$1" args="$2"
-    load_validator_for "$WRITE_TOOLS"
-    run validate_tool_arguments "$tool" "$args"
+    load_validator_for "${WRITE_TOOLS}"
+    run validate_tool_arguments "${tool}" "${args}"
     assert_success
     assert_output ""
 }
 
 _assert_blank_label_refused() {
     local tool="$1" args="$2"
-    load_validator_for "$WRITE_TOOLS"
-    run validate_tool_arguments "$tool" "$args"
+    load_validator_for "${WRITE_TOOLS}"
+    run validate_tool_arguments "${tool}" "${args}"
     assert_failure
     assert_output --partial 'labels[0]="  " does not match pattern'
 }

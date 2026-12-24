@@ -6,12 +6,12 @@ load 'test_helper/common_setup'
 
 run_session_with_config() {
     local config="$1"
-    setup_config "gh-tooling" "$config"
-    run bash -c 'echo "{}" | bash "$1"' _ "$SESSION_SCRIPT"
+    setup_config "gh-tooling" "${config}"
+    run bash -c 'echo "{}" | bash "$1"' _ "${SESSION_SCRIPT}"
 }
 
 extract_context() {
-    echo "$output" | jq -r '.hookSpecificOutput.additionalContext'
+    echo "${output}" | jq -r '.hookSpecificOutput.additionalContext'
 }
 
 @test "includes write section when enable_write_server is true" {
@@ -19,8 +19,8 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Write"*"gh-tooling-write"* ]]
-    [[ "$context" == *"pr_create"* ]]
+    [[ "${context}" == *"Write"*"gh-tooling-write"* ]]
+    [[ "${context}" == *"pr_create"* ]]
 }
 
 @test "shows write disabled message when enable_write_server is false" {
@@ -28,8 +28,8 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Write operations are disabled"* ]]
-    [[ "$context" != *"pr_create"* ]]
+    [[ "${context}" == *"Write operations are disabled"* ]]
+    [[ "${context}" != *"pr_create"* ]]
 }
 
 @test "shows write disabled when enable_write_server absent" {
@@ -37,7 +37,7 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Write operations are disabled"* ]]
+    [[ "${context}" == *"Write operations are disabled"* ]]
 }
 
 @test "includes label definitions when labels config present" {
@@ -45,10 +45,10 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Label Definitions"* ]]
-    [[ "$context" == *"bug"* ]]
-    [[ "$context" == *"A confirmed bug"* ]]
-    [[ "$context" == *"enhancement"* ]]
+    [[ "${context}" == *"Label Definitions"* ]]
+    [[ "${context}" == *"bug"* ]]
+    [[ "${context}" == *"A confirmed bug"* ]]
+    [[ "${context}" == *"enhancement"* ]]
 }
 
 @test "omits label section when no labels in config" {
@@ -56,7 +56,7 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" != *"Label Definitions"* ]]
+    [[ "${context}" != *"Label Definitions"* ]]
 }
 
 @test "includes new read tools in read section" {
@@ -64,9 +64,9 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"label_list"* ]]
-    [[ "$context" == *"project_list"* ]]
-    [[ "$context" == *"project_view"* ]]
+    [[ "${context}" == *"label_list"* ]]
+    [[ "${context}" == *"project_list"* ]]
+    [[ "${context}" == *"project_view"* ]]
 }
 
 @test "read api described as read-only" {
@@ -74,7 +74,7 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"GET only"* ]]
+    [[ "${context}" == *"GET only"* ]]
 }
 
 @test "frames api_read as a last-resort escape hatch" {
@@ -82,8 +82,8 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Escape hatch"* ]]
-    [[ "$context" == *"api_read"* ]]
+    [[ "${context}" == *"Escape hatch"* ]]
+    [[ "${context}" == *"api_read"* ]]
 }
 
 @test "documents repository selection shapes" {
@@ -91,9 +91,9 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Repository selection"* ]]
-    [[ "$context" == *"repository"* ]]
-    [[ "$context" == *"owner"* ]]
+    [[ "${context}" == *"Repository selection"* ]]
+    [[ "${context}" == *"repository"* ]]
+    [[ "${context}" == *"owner"* ]]
 }
 
 @test "write api framed as last-resort escape hatch when write server enabled" {
@@ -101,5 +101,5 @@ extract_context() {
     assert_success
     local context
     context=$(extract_context)
-    [[ "$context" == *"Escape hatch"*"all HTTP methods"* ]]
+    [[ "${context}" == *"Escape hatch"*"all HTTP methods"* ]]
 }

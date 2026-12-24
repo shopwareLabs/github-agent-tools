@@ -16,7 +16,7 @@ threads_page() {
 
 pending_review_response() {
     local review_id="$1" body="$2" commit_oid="${3:-${PENDING_HEAD_OID}}"
-    jq -cn --arg id "$review_id" --arg body "$body" \
+    jq -cn --arg id "${review_id}" --arg body "${body}" \
         --arg commit_oid "${commit_oid}" \
         --arg pr_id "${PENDING_PR_ID}" --arg head_oid "${PENDING_HEAD_OID}" '
         {data:{repository:{pullRequest:{
@@ -33,8 +33,8 @@ pending_review_response() {
 
 pending_comment_json() {
     local id="$1" dbid="$2" line="$3" body="$4" start_line="${5:-null}"
-    jq -cn --arg id "$id" --arg dbid "$dbid" --argjson line "$line" \
-        --arg body "$body" --argjson start_line "$start_line" '
+    jq -cn --arg id "${id}" --arg dbid "${dbid}" --argjson line "${line}" \
+        --arg body "${body}" --argjson start_line "${start_line}" '
         {id:$id, fullDatabaseId:$dbid, path:"notes.txt", line:$line,
          startLine:$start_line, originalLine:$line, originalStartLine:$start_line,
          body:$body, commit:{oid:"headsha"}, originalCommit:{oid:"origsha"},
@@ -45,8 +45,8 @@ pending_comment_json() {
 
 pending_thread_json() {
     local thread_id="$1" comments_json="$2" line="${3:-8}" start_line="${4:-null}" start_side="${5:-}"
-    jq -cn --arg id "$thread_id" --argjson line "$line" --argjson start_line "$start_line" \
-        --arg start_side "$start_side" --argjson comments "$comments_json" '
+    jq -cn --arg id "${thread_id}" --argjson line "${line}" --argjson start_line "${start_line}" \
+        --arg start_side "${start_side}" --argjson comments "${comments_json}" '
         {id:$id, path:"notes.txt", line:$line,
          startLine:($start_line // $line),
          originalLine:$line, originalStartLine:$start_line,

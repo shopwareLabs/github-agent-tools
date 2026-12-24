@@ -33,7 +33,7 @@ _read_gh_config() {
 
     local log_file_val
     log_file_val=$(github_mcp_config_value "${GH_TOOLING_CONFIG_FILE}" '.log_file // empty' "") || exit 1
-    _configure_extra_log_file "$log_file_val"
+    _configure_extra_log_file "${log_file_val}"
 }
 
 export GH_DEFAULT_REPO GH_TOOLING_CONFIG_FILE
