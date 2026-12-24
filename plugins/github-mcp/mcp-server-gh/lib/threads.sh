@@ -75,16 +75,16 @@ _gh_threads_complete_comments() {
             return 1
         fi
 
-        # shellcheck disable=SC2312  # page JSON is validated by jq just above
-        __gh_tc_comments=$(jq -c --argjson more \
-            "$(printf '%s' "${__gh_tc_page_json}" | jq -c '.nodes')" \
-            '. + $more' <<< "${__gh_tc_comments}")
+        # Accumulated JSON goes to jq on stdin: as an argument, a large thread
+        # exceeds the system's size limit and jq never runs.
+        __gh_tc_comments=$(jq -cs '.[0] + .[1].nodes' \
+            <<< "${__gh_tc_comments}"$'\n'"${__gh_tc_page_json}")
         __gh_tc_has_next=$(printf '%s' "${__gh_tc_page_json}" | jq -r '.has_next')
         __gh_tc_cursor=$(printf '%s' "${__gh_tc_page_json}" | jq -r '.end_cursor')
     done
 
-    __gh_tc_thread=$(jq -c --argjson comments "${__gh_tc_comments}" \
-        '.comments.nodes = $comments' <<< "${__gh_tc_thread}")
+    __gh_tc_thread=$(jq -cs '.[1] as $comments | .[0] | .comments.nodes = $comments' \
+        <<< "${__gh_tc_thread}"$'\n'"${__gh_tc_comments}")
     printf -v "${__gh_tc_var}" '%s' "${__gh_tc_thread}"
 }
 
@@ -154,8 +154,8 @@ _gh_threads_fetch_raw() {
                 printf -v "${__gh_tf_var}" '%s' "${__gh_tf_merged}"
                 return "${__gh_tf_complete_exit}"
             fi
-            __gh_tf_threads=$(jq -c --argjson thread "${__gh_tf_merged}" \
-                '. + [$thread]' <<< "${__gh_tf_threads}")
+            __gh_tf_threads=$(jq -cs '.[0] + [.[1]]' \
+                <<< "${__gh_tf_threads}"$'\n'"${__gh_tf_merged}")
             __gh_tf_i=$((__gh_tf_i + 1))
         done
 

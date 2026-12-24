@@ -1121,3 +1121,40 @@ assert_stdin_jq() {
     refute_output --partial "fb-text"
     assert_no_mutations
 }
+
+@test "pr_review_draft updates a draft whose pending comments are larger than the argument size limit" {
+    # Fails when accumulated pending comments are passed to jq as a command argument: the preflight and update lookup jq never run, the comment update is skipped, and the re-read loses the comments.
+    local big small small_updated thread
+    big=$(pending_comment_json "PRRC_big" "5019260782" 8 "" | jq -c '.body = "x" * 1200000')
+    small=$(pending_comment_json "PRRC_small" "5019260783" 8 "old comment")
+    small_updated=$(pending_comment_json "PRRC_small" "5019260783" 8 "updated comment")
+    thread=$(pending_thread_json "PRRT_1" "[]" 8 null "")
+    GH_STUB_PENDING_OUTPUT=$(pending_review_response "6462632635" "old body")
+    GH_STUB_PENDING_FINAL_OUTPUT=$(pending_review_response "6462632635" "updated body")
+    GH_STUB_THREADS_OUTPUT=$(jq -cs '
+        .[0] + {comments: {nodes: [.[1], .[2]], pageInfo: {hasNextPage: false, endCursor: null}}}
+        | {data: {repository: {pullRequest: {reviewThreads: {nodes: [.], pageInfo: {hasNextPage: false, endCursor: "TEND"}}}}}}
+    ' <<< "${thread}"$'\n'"${big}"$'\n'"${small}")
+    GH_STUB_THREADS_FINAL_OUTPUT=$(jq -cs '
+        .[0] + {comments: {nodes: [.[1], .[2]], pageInfo: {hasNextPage: false, endCursor: null}}}
+        | {data: {repository: {pullRequest: {reviewThreads: {nodes: [.], pageInfo: {hasNextPage: false, endCursor: "TEND"}}}}}}
+    ' <<< "${thread}"$'\n'"${big}"$'\n'"${small_updated}")
+    GH_STUB_UPDATE_REVIEW_OUTPUT=$(update_review_success_output)
+    GH_STUB_UPDATE_COMMENT_OUTPUT=$(update_comment_success_output)
+
+    # Not through run: output carries the oversized comment body.
+    local draft="${BATS_TEST_TMPDIR}/draft.json"
+    tool_pr_review_draft '{
+        "number": 1,
+        "body": "updated body",
+        "comments": [{"comment_id": "5019260783", "body": "updated comment"}]
+    }' > "${draft}"
+
+    assert_mutation_count "updatePullRequestReview(input:" 1
+    assert_mutation_count "updatePullRequestReviewComment(input:" 1
+    assert_arg "id=PRRC_small"
+    assert_arg "body=updated comment"
+    [[ $(cat "${PENDING_COUNT_FILE}") -eq 2 ]] || fail "Expected a final re-read after the mutation"
+    run jq -c '[.review_id, .body, (.comments | map(.body | length)), .comments[1].body]' "${draft}"
+    assert_output '["6462632635","updated body",[1200000,15],"updated comment"]'
+}

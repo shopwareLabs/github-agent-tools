@@ -21,8 +21,6 @@ normalize_graphql_thread() {
     printf '%s' "$1" | _gh_normalize_graphql_review_thread
 }
 
-
-
 @test "REST review comment normalizes anchors, ids, and user into one shape" {
     # Fails when a field is renamed or dropped from the REST comment mapping, or a database id stays numeric.
     local input='{"id":5019271801,"node_id":"PRRC_kwDOWdesYM8AAAABKywCeQ","path":"notes.txt","line":8,"start_line":6,"side":"RIGHT","start_side":"RIGHT","original_line":8,"original_start_line":6,"body":"multiline comment","commit_id":"ae338f6bb67db8211a2b5ad2c82de8d1dd9d3512","original_commit_id":"dc11cab7058ec3f71466306c4ffa82e5ea94e44e","html_url":"https://github.com/O/R/pull/1#discussion_r5019271801","user":{"login":"SpiGAndromeda"},"in_reply_to_id":null}'

@@ -173,6 +173,22 @@ basic_thread() {
     grep -qF "commentsCursor=C1" "${GH_ARGS_FILE}" || fail "Expected comment page cursor, got: $(cat "${GH_ARGS_FILE}")"
 }
 
+@test "pr_threads returns a thread larger than the argument size limit complete" {
+    # Fails when accumulated JSON is passed to jq as a command argument: jq then never runs and the thread disappears.
+    local thread
+    thread=$(basic_thread "PRRT_big" 8 | jq -c '.comments.pageInfo = {hasNextPage: true, endCursor: "C1"}')
+    GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page "[${thread}]" false "TEND")
+    GH_STUB_COMMENTS_C1_OUTPUT=$(comment_node "PRRC_2" "22" "" \
+        | jq -c '.body = "x" * 1200000 | {data:{node:{comments:{nodes:[.], pageInfo:{hasNextPage:false, endCursor:null}}}}}')
+
+    # Not through run: a failure would print megabytes of output.
+    local threads="${BATS_TEST_TMPDIR}/threads.json"
+    MCP_CALL_TMPDIR="${BATS_TEST_TMPDIR}" tool_pr_threads '{"number": 1}' > "${threads}"
+
+    run jq -c 'map(.comments | map(.body | length))' "${threads}"
+    assert_output '[[4,1200000]]'
+}
+
 @test "pr_threads fails when the thread connection reaches the 50-page cap" {
     # Fails when pagination silently returns a truncated thread list at the cap.
     GH_STUB_THREADS_FIRST_OUTPUT=$(threads_page '[]' true "T1")

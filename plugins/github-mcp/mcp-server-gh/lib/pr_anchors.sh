@@ -54,7 +54,7 @@ _gh_pr_anchor_fetch() {
             printf -v "${__gh_paf_var}" '%s' "malformed files page ${__gh_paf_page} for pull request ${__gh_paf_number}"
             return 1
         fi
-        __gh_paf_pages=$(jq -c --argjson page "${__gh_paf_page_out}" '. + [$page]' <<< "${__gh_paf_pages}")
+        __gh_paf_pages=$(jq -cs '.[0] + [.[1]]' <<< "${__gh_paf_pages}"$'\n'"${__gh_paf_page_out}")
         local __gh_paf_count
         __gh_paf_count=$(jq 'length' <<< "${__gh_paf_page_out}")
         if [[ ${__gh_paf_count} -lt 100 ]]; then
@@ -64,8 +64,8 @@ _gh_pr_anchor_fetch() {
     done
 
     local __gh_paf_result
-    __gh_paf_result=$(jq -nc --arg head_sha "${__gh_paf_head}" --argjson files_pages "${__gh_paf_pages}" \
-        '{head_sha: $head_sha, files_pages: $files_pages}')
+    __gh_paf_result=$(jq -cs --arg head_sha "${__gh_paf_head}" \
+        '{head_sha: $head_sha, files_pages: .[0]}' <<< "${__gh_paf_pages}")
     printf -v "${__gh_paf_var}" '%s' "${__gh_paf_result}"
 }
 
@@ -332,10 +332,10 @@ _gh_pr_anchor_validate() {
     done
 
     local __gh_pav_report
-    __gh_pav_report=$(jq -nc \
+    __gh_pav_report=$(jq -c \
         --arg head_sha "${__gh_pav_head}" \
         --argjson files_complete "${__gh_pav_complete}" \
-        --argjson results "[${__gh_pav_results}]" \
-        '{head_sha: $head_sha, files_complete: $files_complete, results: $results}')
+        '{head_sha: $head_sha, files_complete: $files_complete, results: .}' \
+        <<< "[${__gh_pav_results}]")
     printf -v "${__gh_pav_var}" '%s' "${__gh_pav_report}"
 }
