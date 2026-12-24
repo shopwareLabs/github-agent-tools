@@ -190,8 +190,8 @@ _gh_pending_review_fetch() {
     fi
 
     local __gh_prf_result
-    __gh_prf_result=$(jq -nc --arg pr_id "${__gh_prf_pr_id}" --arg head_oid "${__gh_prf_head}" --argjson review "${__gh_prf_review}" \
-        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: $review}')
+    __gh_prf_result=$(jq -c --arg pr_id "${__gh_prf_pr_id}" --arg head_oid "${__gh_prf_head}" \
+        '{pull_request_id: $pr_id, head_ref_oid: $head_oid, review: .}' <<< "${__gh_prf_review}")
     printf -v "${__gh_prf_var}" '%s' "${__gh_prf_result}"
 }
 
@@ -222,7 +222,7 @@ _gh_normalize_array() {
             printf -v "${__gh_na_var}" '%s' "${__gh_na_i}"
             return 1
         fi
-        __gh_na_result=$(jq -c --argjson item "${__gh_na_norm}" '. + [$item]' <<< "${__gh_na_result}")
+        __gh_na_result=$(jq -cs '.[0] + [.[1]]' <<< "${__gh_na_result}"$'\n'"${__gh_na_norm}")
         __gh_na_i=$((__gh_na_i + 1))
     done
     printf -v "${__gh_na_var}" '%s' "${__gh_na_result}"
