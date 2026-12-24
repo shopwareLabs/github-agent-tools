@@ -50,6 +50,7 @@ stub_project_field_list() {
     while (($#)); do
         case "$1" in
             --limit | -L) limit="$2"; shift ;;
+            *) ;;
         esac
         shift
     done

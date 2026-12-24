@@ -53,6 +53,7 @@ mcp_before_tool_call() {
     local host="claude"
     case "${GITHUB_MCP_HOST:-}" in
         pi | codex) host="${GITHUB_MCP_HOST}" ;;
+        *) ;;
     esac
     github_mcp_block_message "${host}" "${rule%%$'\n'*}" "${rule#*$'\n'}" "api ${method} ${endpoint}"
     return 1

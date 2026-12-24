@@ -161,6 +161,7 @@ gh_api_collect() {
             case ${flag} in
                 X | --method) method=${value} ;;
                 f | F | --raw-field | --field | --input) body=1 ;;
+                *) ;;
             esac
         done
         GH_API_ENDPOINTS[${#GH_API_ENDPOINTS[@]}]=${endpoint}

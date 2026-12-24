@@ -170,6 +170,7 @@ _sc_list() {
                         continue
                     fi
                     ;;
+                *) ;;
             esac
         fi
 
@@ -463,11 +464,13 @@ _sc_word_end() {
             hdr=""
             return 0
             ;;
+        *) ;;
     esac
     # A compound command after the first word of a coproc makes that word its NAME.
     if [[ ${cp} == 2 && ${wplain} == 1 ]]; then
         case ${w} in
             '{' | 'if' | 'while' | 'until' | 'for' | 'select' | 'case' | '[[') words=() nwords=0 ;;
+            *) ;;
         esac
     fi
     if [[ ${nwords} == 0 && ${wassign} == 1 ]]; then
@@ -521,6 +524,7 @@ _sc_word_end() {
                 dbl=1
                 return 0
                 ;;
+            *) ;;
         esac
     fi
     words[nwords]=${w}
@@ -770,6 +774,7 @@ _sc_ansi_c() {
                         val=$((val & 31))
                     fi
                     ;;
+                *) ;;
             esac
             while ((base > 0 && ${#digits} < max)); do
                 n=${_SC_CH[_SC_POS >> 8]:_SC_POS & 255:1}
