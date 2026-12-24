@@ -37,6 +37,7 @@ tool_issue_view() {
 
     _gh_resolve_owner_repo_optional "${args}" || return 1
     local effective_repo=""
+    # shellcheck disable=SC2154  # _GH_OWNER and _GH_REPO are set by _gh_resolve_owner_repo_optional
     [[ -n "${_GH_OWNER}" ]] && effective_repo="${_GH_OWNER}/${_GH_REPO}"
     _gh_require_repo_or_git "${effective_repo}" || return 1
 

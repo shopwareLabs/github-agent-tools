@@ -23,4 +23,4 @@ Read `plugins/github-mcp/AGENTS.md` §Testing and place the test in the suite th
 
 ## Post-Step-6
 
-Run `shellcheck --shell=bash` on every edited `.sh`, `.bats`, or `.bash` file; CI lints all of `plugins/`, `plugin-tests/`, and `.github/scripts/`. After editing a `.ts` test or fixture, run `npm run typecheck` and `npm run lint`; `eslint.config.mjs` carries a dedicated block for `plugin-tests/**/*.ts`.
+Run `shellcheck --shell=bash` on every edited `.sh`, `.bats`, or `.bash` file; CI lints all of `plugins/`, `plugin-tests/`, and `.github/scripts/`. Suppress ShellCheck findings caused by BATS scaffolding (SC2034, SC2154, SC2329) in `plugin-tests/.shellcheckrc`, not the root `.shellcheckrc`; ShellCheck reads only the nearest rcfile, so that file repeats the root settings. After editing a `.ts` test or fixture, run `npm run typecheck` and `npm run lint`; `eslint.config.mjs` carries a dedicated block for `plugin-tests/**/*.ts`.

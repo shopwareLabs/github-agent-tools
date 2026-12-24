@@ -45,6 +45,7 @@ tool_pr_review_validate() {
 
     _gh_resolve_owner_repo_optional "${args}" || return 1
     local effective_repo=""
+    # shellcheck disable=SC2154  # _GH_OWNER and _GH_REPO are set by _gh_resolve_owner_repo_optional
     [[ -n "${_GH_OWNER}" ]] && effective_repo="${_GH_OWNER}/${_GH_REPO}"
     _gh_require_repo "${effective_repo}" || return 1
     _gh_validate_repo "${effective_repo}" || return 1

@@ -68,6 +68,7 @@ tool_release_list() {
         done < <(echo "${args}" | jq -r '.repos[]')
     else
         _gh_resolve_owner_repo "${args}" || return 1
+        # shellcheck disable=SC2154  # _GH_OWNER and _GH_REPO are set by _gh_resolve_owner_repo
         repo_list+=("${_GH_OWNER}/${_GH_REPO}")
     fi
 

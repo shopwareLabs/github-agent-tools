@@ -95,11 +95,13 @@ check_dependencies() {
 
 # File validation
 validate_files() {
+  # shellcheck disable=SC2154  # MARKETPLACE_JSON is exported by the entry scripts
   if [[ ! -f "${MARKETPLACE_JSON}" ]]; then
     log_error "marketplace.json not found at ${MARKETPLACE_JSON}"
     exit 2
   fi
 
+  # shellcheck disable=SC2154  # TEMPLATES_DIR is exported by the entry scripts
   if [[ ! -d "${TEMPLATES_DIR}" ]]; then
     log_error "Issue templates directory not found at ${TEMPLATES_DIR}"
     exit 2

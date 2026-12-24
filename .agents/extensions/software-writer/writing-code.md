@@ -44,6 +44,7 @@
   - Read config through `github_mcp_config_value` (`shared/config-file.sh`), which must fail on malformed JSON; never add `2>/dev/null || echo <default>` around config `jq`, because malformed config must fail instead of silently changing enforcement or tool output.
   - Pass server-qualified tool names (`mcp__gh-tooling__<tool>` or `mcp__gh-tooling-write__<tool>`) to `block_tool`, including every name in an ` or ` list; `github_mcp_api_tool_rule` returns qualified names, so Claude Code and Codex display names qualify and bare names only work through pi's rewrite path.
   - Blocking rules in `hooks/scripts/check-gh-tools.sh` match parsed commands through `gh_command`, `gh_api_command` and `gh_api_read`, never raw command text: raw matching blocks quoted or commented `gh` text and misses commands inside substitutions, loops and compound commands.
+  - A `# shellcheck disable=` directive covers the smallest scope that silences the finding and carries a trailing justification, e.g. `# shellcheck disable=SC2154  # set by _gh_resolve_repo`; ShellCheck does not require the comment, so a bare disable hides a finding with no explanation.
 - `comments.preserve_patterns` =
   - `# shellcheck disable=…` and `# shellcheck source=…` directives, preserving justification comments where present
   - The tool-list header line in `plugins/github-mcp/mcp-server-gh/lib/*.sh` (`# Tools: <names>`, `# Read: <names>`, `# Write: <names>`, or the combined `# Read: <names>  |  Write: <names>`)
