@@ -4,23 +4,13 @@
 bats_require_minimum_version 1.11.0
 
 load 'test_helper/common_setup'
-load 'test_helper/review_fixtures'
 
 setup() {
     log() { :; }
     GH_DEFAULT_REPO="shopware/shopware"
     GH_TOOLING_CONFIG_FILE=""
-    MCP_CALL_TMPDIR="${BATS_TEST_TMPDIR}"
-    export MCP_CALL_TMPDIR
     source "${GH_LIB_DIR}/common.sh"
-    source "${GH_LIB_DIR}/graphql.sh"
     source "${GH_LIB_DIR}/review_json.sh"
-
-    GH_STUB_PENDING_REVIEW_OUTPUT=""
-    gh() {
-        [[ -z "${GH_STUB_PENDING_REVIEW_OUTPUT}" ]] || printf '%s\n' "${GH_STUB_PENDING_REVIEW_OUTPUT}"
-        return 0
-    }
 }
 
 normalize_rest_review_comment() {
@@ -30,8 +20,6 @@ normalize_rest_review_comment() {
 normalize_graphql_thread() {
     printf '%s' "$1" | _gh_normalize_graphql_review_thread
 }
-
-
 
 @test "REST review comment normalizes anchors, ids, and user into one shape" {
     # Fails when a field is renamed or dropped from the REST comment mapping, or a database id stays numeric.
