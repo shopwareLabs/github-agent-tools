@@ -30,7 +30,9 @@ IFS=$'\t' read -r TOOL_NAME ENDPOINT METHOD < <(
 [[ -z "${ENDPOINT}" ]] && exit 0
 
 TOOL_INPUT=$(printf '%s' "${INPUT}" | jq -c '.tool_input // {}')
+# shellcheck disable=SC2311  # helper is a single command, so errexit cannot differ
 HAS_BODY=$(github_mcp_api_has_body "${TOOL_INPUT}")
+# shellcheck disable=SC2311  # helper is a single command, so errexit cannot differ
 GRAPHQL_QUERY=$(github_mcp_api_graphql_query "${TOOL_INPUT}")
 
 # Determine read vs write server
@@ -38,13 +40,16 @@ IS_WRITE="false"
 if [[ "${TOOL_NAME}" == *"gh-tooling-write"* || "${TOOL_NAME}" == *"gh_tooling_write"* ]]; then
     IS_WRITE="true"
 fi
+# shellcheck disable=SC2311  # helper is a single command, so errexit cannot differ
 METHOD=$(github_mcp_api_effective_method "${METHOD}" "${HAS_BODY}" "${IS_WRITE}")
 
 # Load config
+# shellcheck disable=SC2310  # load_mcp_config returns its status explicitly
 load_mcp_config "gh-tooling" || exit 2
 
 [[ -n "${CONFIG_FILE}" && -f "${CONFIG_FILE}" ]] || exit 0
 blocking_status=0
+# shellcheck disable=SC2310  # github_mcp_api_tool_blocking returns blocking status
 if github_mcp_api_tool_blocking "${CONFIG_FILE}" "${IS_WRITE}"; then
     blocking_status=0
 else
@@ -57,6 +62,7 @@ elif [[ ${blocking_status} -ne 0 ]]; then
 fi
 
 COMMAND="api ${METHOD} ${ENDPOINT}"
+# shellcheck disable=SC2310,SC2311  # github_mcp_api_tool_rule returns a rule or failure status
 if RULE=$(github_mcp_api_tool_rule "${METHOD}" "${ENDPOINT}" "${IS_WRITE}" "${GRAPHQL_QUERY}"); then
     block_tool "${RULE%%$'\n'*}" "${RULE#*$'\n'}"
 fi
