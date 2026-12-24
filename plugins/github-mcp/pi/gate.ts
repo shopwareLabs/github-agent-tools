@@ -9,10 +9,10 @@ export interface ScriptResult {
 export type GateResult = { block: true; reason: string } | { block: false };
 
 /**
- * Runs `bash <script>` with `input` as JSON on stdin. Never rejects: a failed spawn or the timeout
- * resolves `{ code: null, stdout: "", stderr: "" }`. A script that exits without reading all of its
- * input still reports its own exit code. On timeout the script's whole process group is killed.
- */
+Runs `bash <script>` with `input` as JSON on stdin. Never rejects: a failed spawn or the timeout
+resolves `{ code: null, stdout: "", stderr: "" }`. A script that exits without reading all of its
+input still reports its own exit code. On timeout the script's whole process group is killed.
+*/
 export function runScript(script: string, input: unknown, timeoutMs: number): Promise<ScriptResult> {
   return new Promise((resolve) => {
     const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_MCP_HOST: "pi" };
@@ -71,9 +71,9 @@ export function runScript(script: string, input: unknown, timeoutMs: number): Pr
 }
 
 /**
- * Runs a hook gate script. Exit code 2 blocks with the trimmed stderr as the reason; any other
- * outcome, including a timeout or a failed spawn, does not block. Never rejects.
- */
+Runs a hook gate script. Exit code 2 blocks with the trimmed stderr as the reason; any other
+outcome, including a timeout or a failed spawn, does not block. Never rejects.
+*/
 export async function runGate(script: string, input: unknown, timeoutMs: number): Promise<GateResult> {
   const { code, stderr } = await runScript(script, input, timeoutMs);
   return code === 2 ? { block: true, reason: stderr.trim() } : { block: false };

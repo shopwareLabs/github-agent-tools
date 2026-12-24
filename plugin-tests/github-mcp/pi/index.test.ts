@@ -26,9 +26,9 @@ function handler(handlers: Map<string, Handler>, name: string): Handler {
 }
 
 /**
- * Loads a copy of the extension whose session-start.sh is replaced by `scriptBody`, starts a
- * session, and returns the system prompt sections the next agent start receives.
- */
+Loads a copy of the extension whose session-start.sh is replaced by `scriptBody`, starts a
+session, and returns the system prompt sections the next agent start receives.
+*/
 async function sectionsAfterSessionStart(t: TestContext, scriptBody: string): Promise<Record<string, string>> {
   const dir = makeTemporaryDirectory(t);
   for (const part of ["pi", "hooks", "shared"]) {

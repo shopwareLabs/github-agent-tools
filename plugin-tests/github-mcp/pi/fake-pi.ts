@@ -11,9 +11,9 @@ function noop(): void {
 }
 
 /**
- * Registers `extension` on a fake pi that records every event handler instead of running it and
- * ignores MCP server registrations.
- */
+Registers `extension` on a fake pi that records every event handler instead of running it and
+ignores MCP server registrations.
+*/
 export function registerOnFakePi(extension: (pi: ExtensionAPI) => void): FakePi {
   const handlers = new Map<string, Handler>();
   const pi = {
