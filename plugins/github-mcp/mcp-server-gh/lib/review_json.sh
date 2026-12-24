@@ -178,6 +178,7 @@ _gh_pending_review_fetch() {
     fi
 
     local __gh_prf_review="null"
+    # shellcheck disable=SC2312  # the JSON was produced by jq above
     if [[ $(printf '%s' "${__gh_prf_nodes}" | jq 'length') -gt 0 ]]; then
         local __gh_prf_node __gh_prf_norm
         __gh_prf_node=$(printf '%s' "${__gh_prf_nodes}" | jq -c '.[0]')

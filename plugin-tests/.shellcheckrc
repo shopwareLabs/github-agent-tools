@@ -1,6 +1,6 @@
 # ShellCheck reads only the nearest .shellcheckrc, so the root settings are repeated here
-# and SC2034, SC2154 and SC2329 are added for the BATS scaffolding.
+# and SC2034, SC2154, SC2312 and SC2329 are added for the BATS scaffolding.
 source-path=SCRIPTDIR
 external-sources=true
-disable=SC1091,SC2034,SC2154,SC2329
-enable=add-default-case,avoid-negated-conditions,avoid-nullary-conditions,check-set-e-suppressed,check-unassigned-uppercase,deprecate-which,quote-safe-variables,require-double-brackets,require-double-equals,require-variable-braces,useless-use-of-cat
+disable=SC1091,SC2034,SC2154,SC2312,SC2329
+enable=add-default-case,avoid-negated-conditions,avoid-nullary-conditions,check-extra-masked-returns,check-set-e-suppressed,check-unassigned-uppercase,deprecate-which,quote-safe-variables,require-double-brackets,require-double-equals,require-variable-braces,useless-use-of-cat

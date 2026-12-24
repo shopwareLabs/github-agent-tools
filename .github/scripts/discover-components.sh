@@ -47,6 +47,7 @@ fi
 # Sorted alphabetically
 discover_plugins() {
   echo "[INFO] Discovering published plugins from marketplace.json..." >&2
+  # shellcheck disable=SC2312  # a jq failure yields an empty plugin list
   jq -r '.plugins[] | .name' "${MARKETPLACE_JSON}" | sort
 }
 
@@ -59,6 +60,7 @@ discover_commands() {
   echo "[INFO] Discovering commands with plugins..." >&2
   local commands=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/commands/...
     local plugin_path
@@ -87,6 +89,7 @@ discover_skills() {
   echo "[INFO] Discovering skills with plugins..." >&2
   local skills=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/skills/...
     local plugin_path
@@ -115,6 +118,7 @@ discover_agents() {
   echo "[INFO] Discovering agents with plugins..." >&2
   local agents=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/agents/...
     local plugin_path
@@ -142,6 +146,7 @@ discover_plugins_with_hooks() {
   echo "[INFO] Discovering plugins with hooks..." >&2
   local plugins=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     local plugin_path
     plugin_path=$(dirname "$(dirname "${file}")")
@@ -164,6 +169,7 @@ discover_mcp_servers() {
   echo "[INFO] Discovering MCP servers with plugins..." >&2
   local servers=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     # Extract plugin name from path: plugins/category/plugin-name/.mcp.json
     local plugin_path
@@ -173,6 +179,7 @@ discover_mcp_servers() {
 
     # Extract server names from .mcp.json using jq
     local server_names
+    # shellcheck disable=SC2312  # a malformed .mcp.json yields no server names
     server_names=$(jq -r '.mcpServers | keys[]' "${file}" 2>/dev/null | sort -u)
 
     while IFS= read -r server; do
@@ -195,6 +202,7 @@ discover_plugins_with_mcp() {
   echo "[INFO] Discovering plugins with MCP servers..." >&2
   local plugins=()
 
+  # shellcheck disable=SC2312  # find errors are suppressed by design
   while IFS= read -r -d '' file; do
     local plugin_path
     plugin_path=$(dirname "${file}")

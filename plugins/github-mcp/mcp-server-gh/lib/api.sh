@@ -124,6 +124,7 @@ ${jq_filter}
     local __raw __exit=0
     # Stream the payload straight to gh so a string body keeps its exact bytes.
     if [[ "${has_body}" == "true" ]]; then
+        # shellcheck disable=SC2312  # the args JSON was parsed by jq above
         _gh_run_split __raw "${mode}" api "${cmd[@]}" < <(printf '%s' "${args}" | jq -jr '.body') || __exit=$?
     else
         _gh_run_split __raw "${mode}" api "${cmd[@]}" || __exit=$?

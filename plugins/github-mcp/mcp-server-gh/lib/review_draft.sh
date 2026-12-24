@@ -260,6 +260,7 @@ tool_pr_review_draft() {
     # No pending review: apply the create rows of the draft state table.
     if [[ "${target_review}" == "null" ]]; then
         if [[ -z "${body}" ]]; then
+            # shellcheck disable=SC2312  # the JSON was produced by jq above
             if [[ $(printf '%s' "${comments_json}" | jq 'length') -gt 0 ]]; then
                 printf '%s\n' "Error: pr_review_draft: creating a draft requires a non-empty body"
             else
@@ -273,6 +274,7 @@ tool_pr_review_draft() {
             printf '%s\n' "Error: pr_review_draft: comment_id ${create_update_id} is not in the pending review draft for pull request ${number}; nothing was changed"
             return 1
         fi
+        # shellcheck disable=SC2312  # the JSON was produced by jq above
         if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
             local create_val create_val_exit=0
             _gh_review_draft_validate_new create_val "${effective_repo}" "${number}" "${new_json}" "${head_oid}" || create_val_exit=$?
@@ -288,6 +290,7 @@ tool_pr_review_draft() {
         fi
 
         local threads_part=""
+        # shellcheck disable=SC2312  # the JSON was produced by jq above
         if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
             local threads_literal
             threads_literal=$(printf '%s' "${new_json}" | jq -r '
@@ -364,6 +367,7 @@ tool_pr_review_draft() {
     local updates_to_apply
     updates_to_apply=$(printf '%s' "${resolved_updates}" | jq -c '[.[] | select(.body != .existing_body)]')
 
+    # shellcheck disable=SC2312  # the JSON was produced by jq above
     if [[ $(printf '%s' "${new_json}" | jq 'length') -gt 0 ]]; then
         local draft_val draft_val_exit=0 draft_commit
         draft_commit=$(jq -r '.commit_id // empty' <<< "${target_review}")

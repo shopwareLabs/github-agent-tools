@@ -25,6 +25,7 @@ extract_dropdown_options() {
   local dropdown_id="$2"
 
   # Extract options from YAML using awk
+  # shellcheck disable=SC2312  # extraction failure surfaces as a dropdown mismatch
   awk -v id="${dropdown_id}" '
     BEGIN { in_dropdown=0; in_options=0 }
 
