@@ -33,7 +33,7 @@ tool_job_view() {
     _gh_run_split __raw read job_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }
@@ -80,7 +80,7 @@ tool_job_logs() {
     _gh_run_split __raw read job_logs "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     # Strip before post-processing so grep_pattern, max_lines and tail_lines see
     # clean text rather than colour codes wrapped around the words they match.
@@ -120,7 +120,7 @@ tool_job_annotations() {
     _gh_run_split __raw read job_annotations "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }

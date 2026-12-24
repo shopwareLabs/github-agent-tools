@@ -51,7 +51,7 @@ tool_project_list() {
     _gh_run_split __raw read project_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -102,7 +102,7 @@ tool_project_view() {
     fi
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
 
     local merged
@@ -212,7 +212,7 @@ tool_project_item_add() {
     _gh_run_split __raw write project_item_add "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return "${__exit}"
     fi
     printf '%s\n' "${__raw}"
 }
@@ -285,7 +285,7 @@ tool_project_status_set() {
     _gh_run_split __raw write project_status_set "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || printf '%s\n' "${__raw}"; return "${__exit}"
     fi
     printf '%s\n' "${__raw}"
 }

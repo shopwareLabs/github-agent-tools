@@ -51,7 +51,7 @@ tool_pr_view() {
     fi
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -101,7 +101,7 @@ tool_pr_diff() {
     _gh_run_split __raw read pr_diff "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
 
     # gh pr diff has no native file filter — extract the matching file's
@@ -161,7 +161,7 @@ tool_pr_list() {
     _gh_run_split __raw read pr_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
@@ -198,7 +198,7 @@ tool_pr_checks() {
     _gh_run_split __raw read pr_checks "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -238,7 +238,7 @@ tool_pr_comments() {
     _gh_run_split __raw read pr_comments "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -274,7 +274,7 @@ tool_pr_reviews() {
     _gh_run_split __raw read pr_reviews "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "" "" 0 0 false false "${max_lines}" "" || return $?
 }
@@ -308,7 +308,7 @@ tool_pr_files() {
     _gh_run_split __raw read pr_files "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }
@@ -342,7 +342,7 @@ tool_pr_commits() {
     _gh_run_split __raw read pr_commits "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }

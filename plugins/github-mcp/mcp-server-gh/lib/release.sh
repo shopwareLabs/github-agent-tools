@@ -110,7 +110,7 @@ tool_release_list() {
         if [[ ${__exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
             [[ "${suppress_errors}" == "true" ]] && continue
-            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
         fi
 
         repo_result=$(echo "${__raw}" | jq -c \

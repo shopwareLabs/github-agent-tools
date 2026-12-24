@@ -22,19 +22,19 @@
 #
 
 # Prevent direct execution - this is a library script
-if [ "${BASH_SOURCE[0]}" == "${0}" ]; then
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   echo "Error: This script is a library and should be sourced, not executed directly." >&2
   echo "Usage: source discover-components.sh" >&2
   exit 1
 fi
 
 # Validate required environment variables
-if [ -z "$REPO_ROOT" ]; then
+if [[ -z "$REPO_ROOT" ]]; then
   echo "Error: REPO_ROOT environment variable is not set" >&2
   return 1
 fi
 
-if [ -z "$MARKETPLACE_JSON" ]; then
+if [[ -z "$MARKETPLACE_JSON" ]]; then
   echo "Error: MARKETPLACE_JSON environment variable is not set" >&2
   return 1
 fi
@@ -73,7 +73,7 @@ discover_commands() {
     commands+=("$plugin_name / /$cmd_name")
   done < <(find "$REPO_ROOT/plugins" -type f -path "*/commands/*.md" -print0 2>/dev/null)
 
-  if [ ${#commands[@]} -gt 0 ]; then
+  if [[ ${#commands[@]} -gt 0 ]]; then
     printf '%s\n' "${commands[@]}" | sort -u
   fi
 }
@@ -101,7 +101,7 @@ discover_skills() {
     skills+=("$plugin_name / $skill_name")
   done < <(find "$REPO_ROOT/plugins" -type f -path "*/skills/*/SKILL.md" -print0 2>/dev/null)
 
-  if [ ${#skills[@]} -gt 0 ]; then
+  if [[ ${#skills[@]} -gt 0 ]]; then
     printf '%s\n' "${skills[@]}" | sort -u
   fi
 }
@@ -129,7 +129,7 @@ discover_agents() {
     agents+=("$plugin_name / $agent_name")
   done < <(find "$REPO_ROOT/plugins" -type f -path "*/agents/*.md" -print0 2>/dev/null)
 
-  if [ ${#agents[@]} -gt 0 ]; then
+  if [[ ${#agents[@]} -gt 0 ]]; then
     printf '%s\n' "${agents[@]}" | sort -u
   fi
 }
@@ -150,7 +150,7 @@ discover_plugins_with_hooks() {
     plugins+=("$plugin_name")
   done < <(find "$REPO_ROOT/plugins" -type f -name "hooks.json" -print0 2>/dev/null)
 
-  if [ ${#plugins[@]} -gt 0 ]; then
+  if [[ ${#plugins[@]} -gt 0 ]]; then
     printf '%s\n' "${plugins[@]}" | sort -u
   fi
 }
@@ -176,13 +176,13 @@ discover_mcp_servers() {
     server_names=$(jq -r '.mcpServers | keys[]' "$file" 2>/dev/null | sort -u)
 
     while IFS= read -r server; do
-      if [ -n "$server" ]; then
+      if [[ -n "$server" ]]; then
         servers+=("$plugin_name / $server")
       fi
     done <<< "$server_names"
   done < <(find "$REPO_ROOT/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
 
-  if [ ${#servers[@]} -gt 0 ]; then
+  if [[ ${#servers[@]} -gt 0 ]]; then
     printf '%s\n' "${servers[@]}" | sort -u
   fi
 }
@@ -203,7 +203,7 @@ discover_plugins_with_mcp() {
     plugins+=("$plugin_name")
   done < <(find "$REPO_ROOT/plugins" -type f -name ".mcp.json" -print0 2>/dev/null)
 
-  if [ ${#plugins[@]} -gt 0 ]; then
+  if [[ ${#plugins[@]} -gt 0 ]]; then
     printf '%s\n' "${plugins[@]}" | sort -u
   fi
 }

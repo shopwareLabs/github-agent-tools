@@ -94,7 +94,7 @@ tool_pr_review_submit() {
         _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${submit_payload}") || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
         fi
         local response_state response_id
         response_state=$(printf '%s' "${__raw}" | jq -r '.state // ""' 2>/dev/null) || response_state=""
@@ -131,7 +131,7 @@ tool_pr_review_submit() {
         _gh_run_split __raw write pr_review_submit "${cmd[@]}" || __exit=$?
         if [[ ${__exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
         fi
         echo "${__raw}"
         return 0
@@ -208,7 +208,7 @@ tool_pr_review_submit() {
     _gh_run_split __raw write pr_review_submit "${cmd[@]}" < <(printf '%s' "${review_body}") || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }
@@ -250,7 +250,7 @@ tool_pr_comment() {
     _gh_run_split __raw write pr_comment "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }
@@ -302,7 +302,7 @@ tool_pr_review_reply() {
     _gh_run_split __raw write pr_review_reply "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     echo "${__raw}"
 }

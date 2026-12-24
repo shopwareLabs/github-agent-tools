@@ -72,7 +72,7 @@ tool_issue_view() {
         fi
         if [[ ${__exit} -ne 0 ]]; then
             _gh_print_fallback "${args}" && return 0
-            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+            [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
         fi
 
         if [[ "${with_field_values}" != "true" ]]; then
@@ -86,7 +86,7 @@ tool_issue_view() {
     rest=$(_gh_issue_rest_issue "${effective_repo}" "${number}" "${suppress_errors}") || __fv_exit=$?
     if [[ ${__fv_exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        echo "${rest}"; return ${__fv_exit}
+        echo "${rest}"; return "${__fv_exit}"
     fi
 
     # A response this tool cannot decode is its own failure, not the failed API
@@ -123,7 +123,7 @@ _gh_issue_rest_issue() {
     _gh_run_split __raw read issue_view "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"
-        return ${__exit}
+        return "${__exit}"
     fi
     echo "${__raw}"
 }
@@ -210,7 +210,7 @@ tool_issue_list() {
     _gh_run_split __raw read issue_list "${cmd[@]}" || __exit=$?
     if [[ ${__exit} -ne 0 ]]; then
         _gh_print_fallback "${args}" && return 0
-        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return ${__exit}
+        [[ "${suppress_errors}" == "true" ]] || echo "${__raw}"; return "${__exit}"
     fi
     _gh_post_process "${__raw}" "${jq_filter}" "" 0 0 false false "" "" || return $?
 }
