@@ -1018,6 +1018,7 @@ _gh_resolve_owner_repo() {
 #   (the protocol layer's own reader requires the single object); 1 otherwise.
 #######################################
 _gh_require_tools_list() {
+    # shellcheck disable=SC2154  # MCP_TOOLS_LIST_FILE is set by the server entry scripts
     if ! jq -e -s 'length == 1 and (.[0] | type) == "object" and (.[0].tools | type) == "array"' \
         -- "${MCP_TOOLS_LIST_FILE}" >/dev/null 2>&1; then
         log "ERROR" "Tools list is missing or invalid: ${MCP_TOOLS_LIST_FILE}"

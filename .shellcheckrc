@@ -3,7 +3,7 @@ external-sources=true
 # SC1091: sources use computed paths to sibling plugin dirs (${SHARED_DIR}, ${GH_LIB_DIR});
 #   shellcheck strips a single expansion and resolves to ./file.sh, which misses. set -euo
 #   pipefail makes missing-source failures loud at runtime.
-# plugin-tests/.shellcheckrc repeats these settings and adds the SC2034/SC2329 disables
-#   for the BATS scaffolding: ShellCheck reads only the nearest rcfile.
+# plugin-tests/.shellcheckrc repeats these settings and adds the SC2034, SC2154 and SC2329
+#   disables for the BATS scaffolding: ShellCheck reads only the nearest rcfile.
 disable=SC1091
 enable=add-default-case,avoid-negated-conditions,avoid-nullary-conditions,check-unassigned-uppercase,deprecate-which,quote-safe-variables,require-double-brackets,require-double-equals,require-variable-braces,useless-use-of-cat

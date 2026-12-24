@@ -17,6 +17,7 @@ tool_repo_tree() {
     _gh_validate_jq_filter "${jq_filter}" || return 1
 
     _gh_resolve_owner_repo "${args}" || return 1
+    # shellcheck disable=SC2154  # _GH_OWNER, _GH_REPO, _GH_REF and _GH_PATH are set by _gh_resolve_owner_repo
     local owner="${_GH_OWNER}" repo="${_GH_REPO}" ref="${_GH_REF}" path="${_GH_PATH}"
 
     _gh_validate_path "${path}" || return 1
@@ -128,6 +129,7 @@ tool_repo_file() {
         # at the target path reads as a complete one. A failed download now also
         # leaves any existing file at that path alone.
         _gh_partial_create "${download_to}" || return 1
+        # shellcheck disable=SC2154  # _GH_DL_TMP is set by _gh_partial_create
         local __tmp_dl="${_GH_DL_TMP}"
 
         local __exit=0 __dl_err=""
