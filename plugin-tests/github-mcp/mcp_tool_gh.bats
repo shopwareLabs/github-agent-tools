@@ -1664,7 +1664,7 @@ bats_test_function --description "search_commits: an unbalanced double quote is 
     }
     run tool_workflow_jobs '{"workflow":"CI","job":"phpstan"}'
     assert_success
-    # Should contain both jobs
+    # Should contain each run's job
     local output_json
     output_json=$(echo "${output}" | jq 'length')
     [[ "${output_json}" == "2" ]] || {

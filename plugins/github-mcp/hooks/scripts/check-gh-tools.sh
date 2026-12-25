@@ -2,7 +2,7 @@
 # Dev Tooling MCP Enforcer (GitHub CLI)
 # =========================================================
 # Blocks common gh CLI bash commands in favor of gh-tooling MCP tools.
-# Controlled by two fields in .mcp-gh-tooling.json:
+# Controlled by these fields in .mcp-gh-tooling.json:
 #   enforce_mcp_tools: true (default) - blocks high-level gh subcommands
 #   block_api_commands: true (opt-in)  - additionally blocks 'gh api' calls for
 #                                        endpoints covered by dedicated MCP tools

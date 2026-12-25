@@ -116,7 +116,7 @@ cancel_tool_call() {
     local dest_a="${DL_DIR}/shopware/shopware/a.json"
     local dest_b="${DL_DIR}/shopware/shopware/b.json"
 
-    # Two matches: the first download completes, the second blocks mid-write.
+    # Stub matches: the first download completes, the second blocks mid-write.
     # The cancel waits for the second file's partial body, so it lands there.
     gh() {
         if [[ "$1" == "api" && "$2" == "--help" ]]; then

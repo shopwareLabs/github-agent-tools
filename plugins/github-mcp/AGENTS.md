@@ -19,7 +19,7 @@ plugins/github-mcp/
 │   └── gate.ts                         # runScript()/runGate(): spawns a hook script, parses its result
 │
 ├── hooks/                              # HOOKS (MCP tool enforcement)
-│   ├── hooks.json                      # Hook configuration (SessionStart + PreToolUse x3)
+│   ├── hooks.json                      # Hook configuration (SessionStart + PreToolUse)
 │   ├── prompts/
 │   │   ├── mcp-tool-directives.md      # SessionStart prompt template: MCP tool listing and usage rules
 │   │   ├── write-operations-enabled.md # {{WRITE_SECTION}} filler when enable_write_server is true
@@ -86,7 +86,7 @@ plugins/github-mcp/
 ## Component Overview
 
 This plugin provides:
-- **Two MCP Servers** via `.mcp.json` in Claude Code and inline `mcpServers` in
+- **MCP Servers** via `.mcp.json` in Claude Code and inline `mcpServers` in
   `.codex-plugin/plugin.json` in Codex:
   - `gh-tooling` (read) - read-only GitHub tools (PRs, issues, CI, commits, search, repo, releases, labels, projects, read-only API)
   - `gh-tooling-write` (write) - write tools (PR lifecycle, reviews, issues, issue types/fields, labels, assignees, sub-issues, projects, full API). Gated by `enable_write_server` config flag.
@@ -100,7 +100,7 @@ This plugin provides:
 - All hook types configurable via `enforce_mcp_tools: false` in `.mcp-gh-tooling.json`
 - **pi Extension** via `pi/index.ts` (the package entry point declared in root `package.json`'s
   `pi.extensions`), loaded only by pi:
-  - Registers both MCP servers with `exposure: "codemode"`, same command scripts as Claude Code and
+  - Registers the MCP servers with `exposure: "codemode"`, same command scripts as Claude Code and
     Codex; the model calls the tools from scripts of pi's `codemode` tool
   - Runs `session-start.sh` on `session_start` and stores its directive for `before_agent_start`
   - Runs `check-gh-tools.sh`/`check-api-tools.sh` on `tool_call` through `pi/gate.ts`'s
@@ -192,7 +192,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 8. Update README.md and REFERENCE.md
 
 **Modifying the pi extension:**
-1. `pi/index.ts` registers the servers, runs the SessionStart directive, and wires the two gates —
+1. `pi/index.ts` registers the servers, runs the SessionStart directive, and wires the gates —
    it calls the same scripts as `hooks/hooks.json`, so a new blocked command or a directive change
    needs no change here
 2. `pi/gate.ts` only spawns a script and interprets its exit code; change it only to change how a
@@ -208,7 +208,7 @@ Where gh's stdout is a value the tool parses (an ID, a SHA, a JSON listing) rath
 - Every host launches the same server scripts; do not fork the MCP implementation by host
 - The Codex launcher locates the installed plugin but leaves `cwd` unset so the server inherits the
   active project directory used for GitHub repository inference and project config discovery
-- Hook has three enforcement layers: `enforce_mcp_tools` (default `true`) blocks high-level subcommands; `block_api_commands` (default `false`, opt-in) blocks `gh api` bash calls; `block_api_tool_read`/`block_api_tool_write` (default `false`, opt-in) blocks MCP API tool bypass. The servers apply the `block_api_tool_*` endpoint rules too, through the SDK's `mcp_before_tool_call`, so a client without the hooks is covered
+- Hook has these enforcement layers: `enforce_mcp_tools` (default `true`) blocks high-level subcommands; `block_api_commands` (default `false`, opt-in) blocks `gh api` bash calls; `block_api_tool_read`/`block_api_tool_write` (default `false`, opt-in) blocks MCP API tool bypass. The servers apply the `block_api_tool_*` endpoint rules too, through the SDK's `mcp_before_tool_call`, so a client without the hooks is covered
 
 ## Integration with Other Plugins
 
