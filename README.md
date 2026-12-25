@@ -58,7 +58,7 @@ Or install from git:
 pi install git:github.com/shopwareLabs/github-agent-tools
 ```
 
-Run one of the two, never both: installing from both sources loads the extension twice.
+Run only one install command: installing from both sources loads the extension twice.
 
 A new pi session or `/reload` loads the package.
 
@@ -71,7 +71,7 @@ The read server (`gh-tooling`) is always active. The write server (`gh-tooling-w
 
 | Component  | Description                                                                                          |
 |------------|------------------------------------------------------------------------------------------------------|
-| 🔌 MCP     | Two servers: `gh-tooling` (read tools) and `gh-tooling-write` (write tools, gated)                    |
+| 🔌 MCP     | MCP servers: `gh-tooling` (read tools) and `gh-tooling-write` (write tools, gated)                    |
 | 🪝 Hooks   | SessionStart directive + PreToolUse enforcement that redirects `gh` bash calls to the MCP tools       |
 | 🧭 Setup   | Optional interactive setup skill for Claude Code, Codex, and pi                                |
 

@@ -2,7 +2,7 @@
 
 > **Experimental Community Project**: Maintained by Shopware Labs, not an official Shopware product. Not affiliated with, endorsed by, or sponsored by GitHub, Anthropic, OpenAI, or any other platform or AI provider. Provider and product names are used only to describe compatibility. Provided as-is without warranty.
 
-GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull requests, issues, CI runs, jobs, commits, search, labels, projects, and repository file browsing. Two MCP servers: a read server (always active) and a write server (opt-in). Configuration-optional: works without a config file when `gh` is authenticated.
+GitHub CLI tools via MCP (Model Context Protocol). Wraps the `gh` CLI for pull requests, issues, CI runs, jobs, commits, search, labels, projects, and repository file browsing. MCP servers: a read server (always active) and a write server (opt-in). Configuration-optional: works without a config file when `gh` is authenticated.
 
 ## Features
 
@@ -192,9 +192,9 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 
 ## Tools Reference
 
-35 read tools + 29 write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
+Read and write tools organized by category. See [REFERENCE.md](./REFERENCE.md) for full parameter docs and examples, including [shared failure-handling parameters](./REFERENCE.md#shared-tool-parameters).
 
-### Read Server (gh-tooling) -- 35 tools
+### Read Server (gh-tooling)
 
 | Category       | Tools                                                                           |
 |----------------|---------------------------------------------------------------------------------|
@@ -211,7 +211,7 @@ Servers select their config file at startup, then read `repo`, `log_file`, and `
 | Projects       | `project_list`, `project_view`                                                  |
 | Raw API        | `api_read` (GET only)                                                           |
 
-### Write Server (gh-tooling-write) -- 29 tools
+### Write Server (gh-tooling-write)
 
 | Category     | Tools                                                                        |
 |--------------|------------------------------------------------------------------------------|
@@ -264,7 +264,7 @@ The label descriptions appear in the session context only -- they do not modify 
 
 ## MCP Tool Enforcement
 
-This plugin enforces MCP tool usage through three layers:
+This plugin enforces MCP tool usage through these layers:
 
 ### Layer 1: SessionStart Hook
 
@@ -459,7 +459,7 @@ documentation asks, because pi loads the extension against its own copy and does
 
 ### `jq_filter` Rejected Without `fields`
 
-Seven read tools need `fields` before a filter has JSON to run on, and `issue_view` also accepts `with_field_values` in its place. Pass one of them alongside the filter -- see [REFERENCE.md](./REFERENCE.md) §Shared Tool Parameters.
+Read tools that print a human-readable summary need `fields` before a filter has JSON to run on, and `issue_view` also accepts `with_field_values` in its place. Pass one of them alongside the filter -- see [REFERENCE.md](./REFERENCE.md) §Shared Tool Parameters.
 
 ### Write Server Not Showing Tools
 

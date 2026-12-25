@@ -17,7 +17,7 @@ setup() {
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
 
-    # Stub responds per endpoint: the tool makes two gh api calls per run.
+    # Stub responds per endpoint, one case per gh api call.
     gh() {
         printf '%s\n' "$@" >> "${GH_ARGS_FILE}"
         case "$*" in

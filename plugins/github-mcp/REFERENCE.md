@@ -19,7 +19,7 @@ A successful call builds its result from what `gh` prints on stdout. Notices `gh
 
 Tools that produce structured JSON output also accept `jq_filter` (string) for filtering and transforming results with full jq expression syntax. A syntax check runs before execution to give early feedback on invalid expressions.
 
-`pr_view`, `pr_list`, `run_view`, `run_list`, `issue_view`, `issue_list`, and `search` only emit JSON when `fields` is set; without it the underlying `gh` command prints a human-readable summary. On those seven, a `jq_filter` passed without `fields` is rejected before the call, with an error naming both. `issue_view` also emits JSON under `with_field_values: true`, which satisfies the requirement on its own.
+`pr_view`, `pr_list`, `run_view`, `run_list`, `issue_view`, `issue_list`, and `search` only emit JSON when `fields` is set; without it the underlying `gh` command prints a human-readable summary. On those tools, a `jq_filter` passed without `fields` is rejected before the call, with an error naming both. `issue_view` also emits JSON under `with_field_values: true`, which satisfies the requirement on its own.
 
 Tools with large text output (`run_logs`, `job_logs`, `pr_diff`) additionally accept:
 
@@ -187,7 +187,7 @@ Use gh-tooling pr_review_snapshot with number 14642 and jq_filter ".files[] | {f
 
 **Parameters:**
 - `number` (integer or string, required): Pull request number.
-- `sections` (array, optional): Sections to fetch, from the table below. Default: all seven. Only the listed sections are fetched and only they are keys of the result; `[]` returns `{}`. An unknown or non-array value fails before any request.
+- `sections` (array, optional): Sections to fetch, from the table below. Default: all sections. Only the listed sections are fetched and only they are keys of the result; `[]` returns `{}`. An unknown or non-array value fails before any request.
 - Repository selection: see [Repository selection](#repository-selection). The local git remote is not used: pass the repository or configure a default one.
 - `jq_filter` (string, optional): Transform the snapshot object.
 - `suppress_errors`, `fallback`: see [Shared Tool Parameters](#shared-tool-parameters).
@@ -264,11 +264,11 @@ Use gh-tooling issue_view with number 8498 and with_field_values true
 with `with_field_values`. `max_lines` counts the issue and its comments together,
 so a long body can leave the comments out.
 
-The issue and its comments come from two `gh` calls. If the comments call fails,
+The issue and its comments come from separate `gh` calls. If the comments call fails,
 the whole call fails, or returns `fallback`; the tool never returns the issue
 without its comments. Known limits, which apply to `pr_view` with `comments` too:
 
-- A comment posted or deleted between the two calls makes the issue's
+- A comment posted or deleted between those calls makes the issue's
   `comments:` count disagree with the list that follows.
 - `gh` leaves hidden (minimized) comments out of the list, so an issue whose only
   comments are hidden shows a count but no separator.
@@ -303,7 +303,7 @@ reading the clone's remote failed, includes gh's message unless `suppress_errors
 
 Types and fields are independent. GitHub lets an organization pin fields to a type, but that pinning
 only drives the web UI: any organization field can be set on an issue of any type, so this tool
-reports the two lists side by side instead of nesting fields under types.
+reports the lists side by side instead of nesting fields under types.
 
 `type` and `field` match one name exactly, case-insensitively, and each narrows only its own list. A
 name that matches nothing is an error rather than an empty list.
@@ -454,7 +454,7 @@ Use gh-tooling search with search "attribute entity" and state "closed"
 Use gh-tooling search with search "\"custom field\" label:\"good first issue\"" and type "issues"
 ```
 
-**Search expressions** (`search`, `search_repos`, `search_commits`): each word is its own keyword, so a result has to match all of them, in any order. Double quotes keep a phrase together (`"custom field"`), also as a qualifier value (`label:"good first issue"`). A `search` with an unmatched `"` fails before `gh` runs. `gh` cannot pass three forms through: a negated phrase (`-"exact phrase"` becomes a phrase that starts with `-`; use `NOT "exact phrase"`), a quoted single word (`"OR"` becomes the operator), and a phrase containing `:`.
+**Search expressions** (`search`, `search_repos`, `search_commits`): each word is its own keyword, so a result has to match all of them, in any order. Double quotes keep a phrase together (`"custom field"`), also as a qualifier value (`label:"good first issue"`). A `search` with an unmatched `"` fails before `gh` runs. `gh` cannot pass these forms through: a negated phrase (`-"exact phrase"` becomes a phrase that starts with `-`; use `NOT "exact phrase"`), a quoted single word (`"OR"` becomes the operator), and a phrase containing `:`.
 
 ### `search_code`
 
@@ -469,7 +469,7 @@ Use gh-tooling search_code with search "addClass" and repo "shopware/shopware" a
 
 **Parameters:**
 - `search` (string, required): Code search expression, matched as exact text (no regex). Unlike the other search tools, the whole value is one phrase.
-- `owner` (string, optional): Limit to repositories owned by this user/org, instead of the configured default repo. With a bare repo name in `repo`, the two form `owner/repo`.
+- `owner` (string, optional): Limit to repositories owned by this user/org, instead of the configured default repo. With a bare repo name in `repo`, `owner` and `repo` form `owner/repo`.
 - `repo` (string, optional): Limit to this repository, as `owner/repo` or as a bare name together with `owner`. An `owner` passed with an `owner/repo` value must name the same owner.
 - `language` (string, optional): Filter by language (e.g. `php`, `typescript`).
 - `extension` (string, optional): Filter by file extension (e.g. `php`, `ts`).
@@ -511,7 +511,7 @@ Use gh-tooling search_commits with search "fix cart" and author "mitelg" and aut
 **Parameters:**
 - `search` (string, required): Commit message search expression; see [Search expressions](#search).
 - `repo` (string, optional): Limit to this repository, as `owner/repo` or as a bare name together with `owner`. An `owner` passed with an `owner/repo` value must name the same owner.
-- `owner` (string, optional): Limit to repositories owned by this user/org, instead of the configured default repo. With a bare repo name in `repo`, the two form `owner/repo`.
+- `owner` (string, optional): Limit to repositories owned by this user/org, instead of the configured default repo. With a bare repo name in `repo`, `owner` and `repo` form `owner/repo`.
 - `author` (string, optional): Filter by commit author username.
 - `committer` (string, optional): Filter by committer username.
 - `author_date` (string, optional): Date range (e.g. `>2024-01-01`, `2024-01-01..2024-06-30`).
@@ -811,7 +811,7 @@ Use gh-tooling-write pr_reopen with number 14642
 
 Submit a review on a pull request, optionally batching inline code comments in a single call. Mirrors the web UI flow: start a review, attach line comments, submit with an event.
 
-Three paths:
+Paths:
 - With `review_id`, submits that existing pending review through `POST /pulls/N/reviews/ID/events`. The tool reads the review on the pull request first and requires state `PENDING`; it sends the event and, when `body` is given, a body override. `request_changes` requires a non-empty effective body from `body` or the pending review's body. The response must carry the state expected for the event (`APPROVED`, `CHANGES_REQUESTED`, or `COMMENTED`). `review_id` cannot be combined with `comments`.
 - Without `review_id` and without `comments`, acts as a plain event-only review submission (uses `gh pr review`).
 - With `comments`, validates every new anchor against the PR head before posting to the REST reviews endpoint. `commit_id` defaults to the PR head; a `commit_id` other than the PR head is `unknown` and is refused together with invalid or unknown anchors, with no POST. Use ```suggestion blocks inside a comment body for one-click suggested changes.
@@ -952,7 +952,7 @@ Accepted `url` forms, each with or without a leading `https://github.com/` (`htt
 
 Before editing, the tool reads the comment (`GET`). For a conversation comment or an inline review comment it checks that the comment belongs to the issue or PR `N` in the URL: the comment's `issue_url` must end in `/issues/N` (PR conversation comments also use `/issues/N`), or its `pull_request_url` in `/pulls/N`. A comment of another issue or PR is an error naming both numbers, and nothing is edited. A review summary is read from `GET repos/OWNER/REPO/pulls/N/reviews/ID`, which carries the PR number in its path. A failed read, including a 404 on a conversation comment or a review summary, is an error with gh's message and no edit.
 
-For the two inline review comment forms, a 404 on that read means the comment is not a submitted one, or the token has no access to the repository. The comment can still be in your own unsubmitted (pending) review, which the REST endpoint does not return. The tool then reads the pending reviews of PR `N` through GraphQL (the first 100 reviews, each with its first 100 comments) and searches every returned review for the comment's `fullDatabaseId`. When none matches, it reads further comment pages of a review that reports more, up to 50 pages (5,000 comments) in all. It edits a match with the `updatePullRequestReviewComment` mutation and returns the comment's `url`. No author check runs for a match: GitHub refuses to edit another user's comment, and that refusal is the mutation's error. When the lookup finds no match or fails, the error states both facts: `Error: comment_edit: GET repos/OWNER/REPO/pulls/comments/ID returned 404 (not found, or no access to the repository); pending-review lookup on PR N: <the lookup's error, or "no matching comment in your pending review">`. A failed page and reaching the page limit are lookup errors. A mutation that fails is an error that starts with the same 404 statement, followed by `pending-review comment edit failed: ...`; a mutation that succeeds without a URL is the same 404 statement followed by the sent-but-no-URL message described below. A read that fails with anything other than a 404 is an error too. A failed read, lookup page, or mutation makes no further call.
+For the inline review comment forms, a 404 on that read means the comment is not a submitted one, or the token has no access to the repository. The comment can still be in your own unsubmitted (pending) review, which the REST endpoint does not return. The tool then reads the pending reviews of PR `N` through GraphQL (the first 100 reviews, each with its first 100 comments) and searches every returned review for the comment's `fullDatabaseId`. When none matches, it reads further comment pages of a review that reports more, up to 50 pages (5,000 comments) in all. It edits a match with the `updatePullRequestReviewComment` mutation and returns the comment's `url`. No author check runs for a match: GitHub refuses to edit another user's comment, and that refusal is the mutation's error. When the lookup finds no match or fails, the error states both facts: `Error: comment_edit: GET repos/OWNER/REPO/pulls/comments/ID returned 404 (not found, or no access to the repository); pending-review lookup on PR N: <the lookup's error, or "no matching comment in your pending review">`. A failed page and reaching the page limit are lookup errors. A mutation that fails is an error that starts with the same 404 statement, followed by `pending-review comment edit failed: ...`; a mutation that succeeds without a URL is the same 404 statement followed by the sent-but-no-URL message described below. A read that fails with anything other than a 404 is an error too. A failed read, lookup page, or mutation makes no further call.
 
 Author check: unless `allow_other_author` is `true`, the tool takes the `node_id` from the read of the comment or review summary and asks GitHub, in one GraphQL query (`node(id: ID) { ... on Comment { viewerDidAuthor } }`), whether the authenticated user wrote it. Any answer other than `viewerDidAuthor: true` (`false`, or no value) is an error that names the author (the read's `user.login`, or "a deleted user" when the read names no login) and says to pass `allow_other_author: true`, and nothing is edited. A read without a `node_id`, or a failed query, is an error and nothing is edited. With `allow_other_author: true` the tool sends no query and skips the check. A comment found through the pending-review lookup is not checked and sends no author query: the lookup searches every pending review it returns for the comment's ID, and GitHub's mutation refuses another author's comment.
 

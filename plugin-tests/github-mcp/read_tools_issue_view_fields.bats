@@ -16,8 +16,8 @@ setup() {
 
     GH_ARGS_FILE="${BATS_TEST_TMPDIR}/gh_args"
 
-    # The tool makes at most two calls per run: gh issue view for the requested
-    # fields, gh api for the type and field values.
+    # Calls per run: gh issue view for the requested fields, gh api for the type
+    # and field values.
     gh() {
         printf '%s\n' "$*" >> "${GH_ARGS_FILE}"
         case "$*" in

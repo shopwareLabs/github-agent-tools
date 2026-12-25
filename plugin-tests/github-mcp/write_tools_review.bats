@@ -34,7 +34,6 @@ setup() {
         call_n=$(find "${BATS_TEST_TMPDIR}" -maxdepth 1 -name 'gh_argv.*' | wc -l | tr -d ' ')
         printf '%s\0' "$@" > "${BATS_TEST_TMPDIR}/gh_argv.$((call_n + 1))"
         # Runaway guard: a looping lookup ends here instead of hanging the suite.
-        # The page-limit test makes 51 calls.
         if [[ "${call_n}" -ge 60 ]]; then
             echo "stub: more than 60 gh calls" >&2
             return 99
@@ -477,7 +476,7 @@ assert_gh_not_called() {
     [[ ! -s "${GH_ARGS_FILE}" ]] || fail "Expected no gh call, got: $(cat "${GH_ARGS_FILE}")"
 }
 
-# The one gh invocation, compared whole: endpoint, method, body field, and jq filter.
+# The gh invocation, compared whole: endpoint, method, body field, and jq filter.
 assert_gh_args_equal() {
     local expected="$1" actual
     actual=$(cat "${GH_ARGS_FILE}")

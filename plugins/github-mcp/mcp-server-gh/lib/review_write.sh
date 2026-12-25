@@ -4,7 +4,7 @@
 
 # Submit a review on a pull request, optionally with inline comments.
 #
-# Three execution paths:
+# Execution paths:
 #   review_id            → `gh api repos/.../pulls/<num>/reviews/<id>/events -X POST --input -`
 #                          (submits an existing pending review, optional body override)
 #   A. No comments       → `gh pr review <num> --approve|--request-changes|--comment [--body ...]`

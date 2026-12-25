@@ -289,7 +289,7 @@ _gh_command_output() {
 # --comments for its comments. Without a TTY, gh prints only the comments when
 # given --comments, so the preview needs a call of its own. Each call's stderr
 # is kept out of its output, so a gh warning can never pass for a comment.
-# Known limits: the two calls are separate requests, so a comment posted
+# Known limits: the calls are separate requests, so a comment posted
 # between them can make the preview's comment count disagree with the list;
 # gh leaves hidden (minimized) comments out of the list.
 # Arguments:
@@ -301,7 +301,7 @@ _gh_command_output() {
 #   printed any. On failure, the failed call's stderr, or its stdout when
 #   stderr is empty.
 # Returns:
-#   0 when both calls succeed, otherwise the failed call's exit status.
+#   0 when the calls succeed, otherwise the failed call's exit status.
 #######################################
 _gh_view_with_comments() {
     local tool_name="$1" separator="$2"

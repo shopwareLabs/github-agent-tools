@@ -6,7 +6,7 @@ This repository packages the `github-mcp` plugin — GitHub CLI tools delivered 
 own installable marketplace, alongside a small optional `github-mcp-extension-setup` helper. It was extracted
 from [shopwareLabs/ai-coding-tools](https://github.com/shopwareLabs/ai-coding-tools).
 
-> **Plugin name vs. server names.** The installable plugin is `github-mcp`, but its two MCP
+> **Plugin name vs. server names.** The installable plugin is `github-mcp`, but its MCP
 > servers keep their original IDs `gh-tooling` (read) and `gh-tooling-write` (write). So you
 > install `github-mcp@github-agent-tools`, while `/mcp` and `.mcp-gh-tooling.json` use the raw
 > server IDs. Claude Code exposes names such as `mcp__plugin_github-mcp_gh-tooling__…`; Codex and
@@ -48,7 +48,7 @@ directly — treat them as you would any source file. For `github-mcp` these are
 
 The `github-mcp` plugin ships MCP servers, hooks, and (for pi) the extension that adapts them —
 no skills, slash commands, or agents.
-The separate `github-mcp-extension-setup` plugin ships one skill (`setting-up-github-mcp-extension`); its `skills/*/SKILL.md`
+The separate `github-mcp-extension-setup` plugin ships the `setting-up-github-mcp-extension` skill; its `skills/*/SKILL.md`
 is a runtime file. If `github-mcp` gains its own `skills/*/SKILL.md`, `commands/*.md`, or
 `agents/*.md` later, those are runtime files too.
 
@@ -89,7 +89,7 @@ and release version aligned, while allowing host-specific component registration
 
 ## Plugin Components
 
-`github-mcp` uses two component types:
+`github-mcp` uses these component types:
 
 - **MCP Servers** (`.mcp.json`, `.codex-plugin/plugin.json`, and `mcp-server-gh/`) — a read server
   (always active) and a write server (gated by `enable_write_server`).
@@ -206,7 +206,7 @@ npm test               # pi extension unit tests
 
 Tests live in `plugin-tests/<name>/` mirroring the plugin structure and load the shared helper at
 `plugin-tests/test_helper/common_setup.bash` (it resolves the repo root by walking up to `.bats/`).
-CI (`.github/workflows/ci.yml`) runs three jobs. The `node` job runs in a matrix over the oldest
+CI (`.github/workflows/ci.yml`) runs these jobs. The `node` job runs in a matrix over the oldest
 supported pi version and the release pinned in `package.json` `devDependencies`. Each leg runs on
 Node 26 and runs `npm ci`, the type-check and ESLint. Raise the oldest version in `ci.yml` and update
 the supported-versions statement in `plugins/github-mcp/README.md` §Supported versions. The `tests`
@@ -222,7 +222,7 @@ the issue-template dropdowns.
 - [ ] `claude plugin validate .` passes
 - [ ] Codex marketplace add, list, and plugin install smoke test passes
 - [ ] `github-mcp` version bumped in its Claude Code and Codex manifests and root `package.json`
-      with a CHANGELOG entry; `github-mcp-extension-setup` version bumped in its two manifests and
+      with a CHANGELOG entry; `github-mcp-extension-setup` version bumped in its manifests and
       CHANGELOG with a matching skill version when it changes
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes

@@ -6,7 +6,7 @@
 # List an organization's issue types and issue fields as one JSON document.
 # Types and fields are independent: GitHub pins fields to types for the web UI
 # only, and any org field can be set on an issue of any type, so this tool
-# reports the two lists side by side rather than nesting fields under types.
+# reports the lists side by side rather than nesting fields under types.
 # Maps to: gh api orgs/<org>/issue-types and gh api orgs/<org>/issue-fields
 # Arguments:
 #   JSON args string.

@@ -755,7 +755,7 @@ bats_test_function \
     "mcp__plugin_github-mcp_gh-tooling__repo_tree or mcp__plugin_github-mcp_gh-tooling__repo_file"
 
 # Fails when the conversation comments route falls through unblocked, or the
-# message drops one of the two calls or suggests with_comments, which leaves
+# message drops a suggested call or suggests with_comments, which leaves
 # hidden comments out.
 gh_api_conversation_blocks() {
     gh_api_hook_blocks "$1" 'pr_review_snapshot with number and sections ["issue_comments"]'
